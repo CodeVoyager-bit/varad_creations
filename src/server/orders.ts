@@ -377,6 +377,9 @@ export async function cancelOrder(actor: Actor, id: string, reason: string) {
     const set: Record<string, unknown> = {
       stock: o.stock === "deducted" ? "deducted" : "released",
       reservationExpiresAt: null,
+      exception: null,
+      // an unanswered substitution dies with the order; approving it later would move stock twice
+      ...(o.substitution?.status === "pending" ? { substitution: null } : {}),
       cancelReason: reason.slice(0, 300),
       cancelledBy: actor.role === "customer" ? "customer" : actor.role === "system" ? "system" : "admin",
     };
@@ -384,7 +387,7 @@ export async function cancelOrder(actor: Actor, id: string, reason: string) {
     if (o.paymentStatus === "awaiting_payment" || o.paymentStatus === "cod_due") {
       set.paymentStatus = "void";
       await ledger(o, { type: "payment_voided", amountPaise: 0, by: actor.id, byRole: actor.role, note: "Order cancelled before payment" }, s);
-    } else if (refundable > 0 && ["paid", "collection_recorded", "partially_refunded"].includes(o.paymentStatus)) {
+    } else if (refundable > 0 && ["paid", "collection_recorded", "partially_refunded", "refund_pending"].includes(o.paymentStatus)) {
       set.paymentStatus = "refund_pending";
       set.refundPendingPaise = o.refundPendingPaise + refundable;
       await ledger(o, { type: "refund_initiated", amountPaise: refundable, by: actor.id, byRole: actor.role, note: `Order cancelled: ${reason}` }, s);
@@ -394,6 +397,9 @@ export async function cancelOrder(actor: Actor, id: string, reason: string) {
     await setStatus(o, "cancelled", actor, s, set, reason);
   });
   await audit(actor, "order.cancel", "order", id, reason);
+  // the last open stop of a delivery batch may just have gone (imported here: delivery imports this module)
+  const batchId = (await C.orders.findOne({ _id: new ObjectId(id) }, { projection: { "delivery.batchId": 1 } }))?.delivery.batchId;
+  if (batchId) await (await import("./delivery")).maybeCompleteBatch(batchId);
 }
 
 /** Admin: delivery failed -> reschedule for a new batch. */
@@ -469,6 +475,7 @@ export async function proposeSubstitution(actor: Actor, id: string, changes: { i
 export async function decideSubstitution(actor: Actor, id: string, approve: boolean) {
   await withTxn(async (s) => {
     const o = await mustFind(id, s, { userId: actor.id, "substitution.status": "pending" });
+    if (!["confirmed", "packing"].includes(o.status)) throw new AppError("This order can no longer be changed.");
     const sub = o.substitution!;
     const now = new Date();
     if (!approve) {

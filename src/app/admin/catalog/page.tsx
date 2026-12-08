@@ -1,7 +1,7 @@
 import { saveBrandA, saveCategoryA } from "@/app/actions/admin";
 import { ActionForm } from "@/components/admin-ui";
 import { ImagePicker } from "@/components/image-picker";
-import { Badge, Button, Card, Field, Input, Select } from "@/components/ui";
+import { Badge, Button, Card, Field, Input, Choice } from "@/components/ui";
 import { C } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import type { BrandDoc, CategoryDoc } from "@/lib/types";
@@ -18,12 +18,7 @@ function CategoryForm({ c }: { c?: CategoryDoc }) {
       <Field label="Slug">
         <Input name="slug" defaultValue={c?.slug} />
       </Field>
-      <Field label="Type">
-        <Select name="kind" defaultValue={c?.kind ?? "food"}>
-          <option value="food">Food</option>
-          <option value="nonfood">Non-food</option>
-        </Select>
-      </Field>
+      <Choice label="Type" name="kind" defaultValue={c?.kind ?? "food"} options={[["food", "Food"], ["nonfood", "Non-food"]]} className="sm:col-span-2" />
       <Field label="Order">
         <Input name="sortOrder" type="number" defaultValue={c?.sortOrder ?? 0} />
       </Field>
@@ -38,7 +33,7 @@ function CategoryForm({ c }: { c?: CategoryDoc }) {
       </Field>
       <div className="sm:col-span-3">
         <span className="mb-1 block text-sm font-medium text-ink-700">Category image</span>
-        <ImagePicker name="image" current={c?.image} label="Upload image" />
+        <ImagePicker key={c?.image} name="image" current={c?.image} label="Upload image" />
       </div>
       <div className="flex items-end sm:col-span-3">
         <Button size="sm" variant={c ? "secondary" : "primary"}>
@@ -67,7 +62,7 @@ function BrandForm({ b }: { b?: BrandDoc }) {
       </label>
       <div className="sm:col-span-3">
         <span className="mb-1 block text-sm font-medium text-ink-700">Brand logo</span>
-        <ImagePicker name="logo" current={b?.logo} label="Upload logo" />
+        <ImagePicker key={b?.logo} name="logo" current={b?.logo} label="Upload logo" />
       </div>
       <Field label="SEO description" className="sm:col-span-3">
         <Input name="seoDescription" defaultValue={b?.seo?.description} />

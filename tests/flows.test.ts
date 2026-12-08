@@ -2,8 +2,8 @@ import { ObjectId } from "mongodb";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { C, client, db, ensureIndexes } from "@/lib/db";
 import type { Actor } from "@/server/core";
-import { buildQuote, cancelOrder, confirmOrder, markReady, placeOrder, processReservationExpiries, startPacking } from "@/server/orders";
-import { completeRefund, reconcileCod, submitUpiReference, verifyUpiPayment } from "@/server/payments";
+import { buildQuote, cancelOrder, confirmOrder, decideSubstitution, markReady, placeOrder, processReservationExpiries, proposeSubstitution, startPacking } from "@/server/orders";
+import { completeRefund, initiateRefund, reconcileCod, submitUpiReference, verifyUpiPayment } from "@/server/payments";
 import { createBatch, markDelivered, partnerOrder, pickUpBatch } from "@/server/delivery";
 import { partnerBatches, redeemInvite } from "@/server/delivery-access";
 import { receiveStock } from "@/server/inventory";
@@ -247,5 +247,78 @@ describe("COD, dispatch and delivery partners", () => {
     await markDelivered({ id: u.id, role: "delivery" }, u, id, { confirm: true, cod: { method: "upi", amountPaise: o.pricing.totalPaise, reference: "UPI1" } });
     const fresh = await C.users.findOne({ _id: tmp!._id });
     expect(await partnerBatches({ ...u, activeBatchId: fresh!.activeBatchId, accessExpiresAt: fresh!.accessExpiresAt })).toBeNull();
+  });
+});
+
+describe("bug bash regressions", () => {
+  const paid = async (c: Awaited<ReturnType<typeof customer>>, v: string, qty: number, ref: string) => {
+    const o = await place(c, v, qty);
+    const id = o._id.toHexString();
+    await submitUpiReference(c.actor, id, { reference: ref });
+    await verifyUpiPayment(admin, id, { amountPaise: o.pricing.totalPaise });
+    return { o, id };
+  };
+
+  it("a substitution can't be approved after the order is cancelled (stock stays right)", async () => {
+    const v = await product(10);
+    const c = await customer();
+    const { id } = await paid(c, v, 3, "SUBREF0001");
+    await confirmOrder(admin, id);
+    await proposeSubstitution(admin, id, [{ index: 0, qty: 1 }]);
+    await cancelOrder(admin, id, "customer asked");
+    expect((await order(id))!.substitution).toBeNull();
+    await expect(decideSubstitution(c.actor, id, true)).rejects.toThrow();
+    expect(await variant(v)).toMatchObject({ available: 10, reserved: 0 });
+  });
+
+  it("cancelling with a partial refund pending queues the rest of the money", async () => {
+    const v = await product(10);
+    const c = await customer();
+    const { o, id } = await paid(c, v, 3, "PARTREF001");
+    await confirmOrder(admin, id);
+    await initiateRefund(admin, id, 10000, "damaged pack");
+    await cancelOrder(admin, id, "out of area");
+    expect((await order(id))!.refundPendingPaise).toBe(o.pricing.totalPaise);
+    // the admin confirms exactly what they saw and sent
+    await expect(completeRefund(admin, id, "R1", 10000)).rejects.toThrow(/pending refund is now/);
+    await completeRefund(admin, id, "R1", o.pricing.totalPaise);
+    expect((await order(id))!.paymentStatus).toBe("refunded");
+  });
+
+  it("one UPI transaction can't confirm two orders", async () => {
+    const v = await product(10);
+    const [a, b] = [await customer(), await customer()];
+    await paid(a, v, 1, "SAMEUTR001");
+    const second = await place(b, v, 1);
+    await submitUpiReference(b.actor, second._id.toHexString(), { reference: "SAMEUTR001" });
+    await expect(verifyUpiPayment(admin, second._id.toHexString(), { amountPaise: second.pricing.totalPaise })).rejects.toThrow(/already confirmed order/);
+  });
+
+  it("expired batches are never dispatched", async () => {
+    const v = await product(4); // LATE and EARLY, 2 each
+    const c = await customer();
+    const { id } = await paid(c, v, 3, "EXPIRY0001");
+    await confirmOrder(admin, id);
+    await startPacking(admin, id);
+    await C.batches.updateOne({ variantId: new ObjectId(v), batchNo: "EARLY" }, { $set: { expiryDate: new Date(Date.now() - 86400_000) } });
+    // only 2 unexpired units for a 3-unit order: dispatch is blocked, nothing moves
+    await expect(markReady(admin, id)).rejects.toThrow(/expired/i);
+    expect((await C.batches.findOne({ variantId: new ObjectId(v), batchNo: "LATE" }))!.qty).toBe(2);
+    await receiveStock(admin, { variantId: v, qty: 5, batchNo: "FRESH", expiryDate: new Date(Date.now() + 120 * 86400_000) });
+    await markReady(admin, id);
+    expect((await order(id))!.items[0].batches!.map((x) => x.batchNo)).not.toContain("EARLY");
+  });
+
+  it("cancelling a batch's last open stop ends the batch and frees the partner", async () => {
+    const v = await product(4);
+    const c = await customer();
+    const o = await place(c, v, 1, { paymentMethod: "cod" });
+    const id = o._id.toHexString();
+    await confirmOrder(admin, id);
+    await startPacking(admin, id);
+    await markReady(admin, id);
+    const { batch } = await createBatch(admin, { orderIds: [id], partner: { type: "temporary", name: "Temp Two", phone: "9833333333", accessHours: 4 } });
+    await cancelOrder(admin, id, "customer cancelled");
+    expect((await C.deliveryBatches.findOne({ _id: batch._id }))!.status).toBe("completed");
   });
 });

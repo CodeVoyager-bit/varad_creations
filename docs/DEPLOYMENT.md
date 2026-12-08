@@ -23,7 +23,7 @@ See `.env.example`. Production must have `MONGODB_URI`, `BETTER_AUTH_SECRET`, `N
    ADMIN_PASSWORD='a-long-unique-password' npm run admin:create -- --name "Owner Name" --phone 98XXXXXXXX
    ```
    Do **not** run `seed:demo` against production (it refuses when `NODE_ENV`/`VERCEL_ENV` is production).
-3. Sign in at `/login`. You'll be sent to `/admin/security` to enrol an authenticator app (mandatory for admins in production). Store the backup codes.
+3. Sign in at `/login`. Admin sign-in is phone + password only, so use a long password that is used nowhere else. Add more admins under Admin → **Admins**; each new person sets their own password with “Forgot password”.
 4. Admin → **Settings**: legal name, FSSAI number, GSTIN (or leave blank if not registered), support email, hours, grievance officer, **UPI ID + payee name**, issue-report window and refund processing days, service-area pincodes (the starter list is unverified), logo. The dashboard's launch checklist disappears when everything is filled.
 5. Admin → **Brands & categories**, **Products** (pack sizes, MRP, price, net quantity, label details copied from packs, photos), **Inventory** (receive stock with batch + expiry). Tupperware/non-food categories stay hidden until you tick "Visible".
 6. Admin → **Policies & SEO**: review each draft with a lawyer/CA, save, publish.
@@ -45,8 +45,8 @@ See `.env.example`. Production must have `MONGODB_URI`, `BETTER_AUTH_SECRET`, `N
 ## 6. Security notes
 
 - Every admin/delivery/customer page and server action re-checks the session, role and ownership on the server. Proxy redirects are only a convenience.
-- Admins: TOTP 2FA required (production), sessions expire after 12 h, all changes go to the audit log (prices, stock, payments, refunds, settings, content, deliveries, users, customer-record views, file views, CSV exports).
-- Rate limits: Better Auth (sign-in, reset, TOTP, invite redemption — stored in MongoDB) plus app-level limits on registration OTPs (per IP and per number), checkout, UPI submissions, support requests, location lookups.
+- Admins: phone + password (no second factor), sessions expire after 12 h, all changes go to the audit log (prices, stock, payments, refunds, settings, content, deliveries, users, customer-record views, file views, CSV exports).
+- Rate limits: Better Auth (sign-in, reset, invite redemption — stored in MongoDB) plus app-level limits on registration OTPs (per IP and per number), checkout, UPI submissions, support requests, location lookups.
 - Account enumeration: sign-in errors are generic; password-reset responses are identical whether or not the number exists; registration reveals an existing account only after the OTP proves ownership.
 - Uploads: JPEG/PNG/WebP only, detected from file bytes, ≤5 MB; SVG rejected.
 - Private responses send `Cache-Control: private, no-store`; the service worker caches only the offline page.

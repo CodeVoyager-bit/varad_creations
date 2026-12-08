@@ -53,7 +53,7 @@ export default async function Settings() {
           </Field>
           <div className="sm:col-span-2">
             <span className="mb-1 block text-sm font-medium text-ink-700">Logo</span>
-            <ImagePicker name="logo" current={s.logoUrl} label="Upload logo" hint="PNG with transparent background works best · JPEG, PNG or WebP · up to 5 MB" />
+            <ImagePicker key={s.logoUrl} name="logo" current={s.logoUrl} label="Upload logo" hint="PNG with transparent background works best · JPEG, PNG or WebP · up to 4 MB" />
           </div>
           {s.logoUrl && (
             <label className="flex items-center gap-2 text-sm">

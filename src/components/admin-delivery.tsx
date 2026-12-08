@@ -2,7 +2,7 @@
 import { useState } from "react";
 import type { AdminResult } from "@/app/actions/admin";
 import { ActionForm, InviteLink } from "./admin-ui";
-import { Button, Field, Input, Select } from "./ui";
+import { Button, Field, Input, Choice } from "./ui";
 
 export function BatchCreator({ action, orders, partners }: { action: (fd: FormData) => Promise<AdminResult>; orders: { id: string; label: string }[]; partners: { id: string; name: string }[] }) {
   const [type, setType] = useState<"permanent" | "temporary">(partners.length ? "permanent" : "temporary");
@@ -31,15 +31,7 @@ export function BatchCreator({ action, orders, partners }: { action: (fd: FormDa
           ))}
         </div>
         {type === "permanent" ? (
-          <Field label="Partner">
-            <Select name="partnerId" required>
-              {partners.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          <Choice label="Partner" name="partnerId" required options={partners.map((p) => [p.id, p.name] as const)} />
         ) : (
           <div className="grid gap-2 sm:grid-cols-3">
             <Field label="Name">

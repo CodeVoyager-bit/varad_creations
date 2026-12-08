@@ -2,8 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ObjectId } from "mongodb";
 import { adjustStockA, moveBatchA, receiveStockA } from "@/app/actions/admin";
-import { ActionForm, Disclosure } from "@/components/admin-ui";
-import { Badge, Button, Card, Field, fmtDate, Input, Select } from "@/components/ui";
+import { ActionForm, Disclosure, QuickPick } from "@/components/admin-ui";
+import { Badge, Button, Card, Field, fmtDate, Input, Choice } from "@/components/ui";
 import { C } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import type { BatchStatus } from "@/lib/types";
@@ -88,6 +88,7 @@ export default async function VariantStock({ params }: PageProps<"/admin/invento
             <Field label="Reason (required)">
               <Input name="reason" required placeholder="Monthly stock count" />
             </Field>
+            <QuickPick name="reason" options={["Stock count", "Damaged", "Sample / own use", "Entry mistake"]} />
             <Button size="sm" variant="secondary">
               Adjust
             </Button>
@@ -106,17 +107,12 @@ export default async function VariantStock({ params }: PageProps<"/admin/invento
               </p>
               {MOVES[b.status].length > 0 && (
                 <Disclosure label="Move units">
-                  <ActionForm action={moveBatchA} className="flex flex-wrap items-end gap-2">
+                  <ActionForm key={`${b._id}-${b.qty}`} action={moveBatchA} className="flex flex-wrap items-end gap-2">
                     <input type="hidden" name="batchId" value={String(b._id)} />
                     <Input name="qty" type="number" min={1} max={b.qty} defaultValue={b.qty} className="w-24" aria-label="Quantity" />
-                    <Select name="to" className="w-56" aria-label="Move to">
-                      {MOVES[b.status].map(([to, l]) => (
-                        <option key={to} value={to}>
-                          {l}
-                        </option>
-                      ))}
-                    </Select>
+                    <Choice label="Move to" name="to" options={MOVES[b.status]} className="w-full" />
                     <Input name="reason" required placeholder="Reason" className="w-56" />
+                    <QuickPick name="reason" options={["Damaged pack", "Past expiry", "Customer return", "Checked and fine"]} />
                     <Button size="sm">Move</Button>
                   </ActionForm>
                 </Disclosure>

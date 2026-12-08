@@ -51,9 +51,12 @@ export async function releaseLines(lines: Line[], orderId: ObjectId, s: ClientSe
 const sortFefo = (a: StockBatchDoc, b: StockBatchDoc) =>
   (a.expiryDate?.getTime() ?? Infinity) - (b.expiryDate?.getTime() ?? Infinity) || a.receivedAt.getTime() - b.receivedAt.getTime();
 
-/** Takes qty from sellable batches, earliest expiry first. Returns what it took. */
+/** Takes qty from sellable, unexpired batches, earliest expiry first. Returns what it took. */
 async function takeFefo(variantId: ObjectId, qty: number, s: ClientSession) {
-  const batches = (await C.batches.find({ variantId, status: "sellable", qty: { $gt: 0 } }, { session: s }).toArray()).sort(sortFefo);
+  const now = new Date();
+  const all = await C.batches.find({ variantId, status: "sellable", qty: { $gt: 0 } }, { session: s }).toArray();
+  const expired = all.some((b) => b.expiryDate && b.expiryDate <= now);
+  const batches = all.filter((b) => !b.expiryDate || b.expiryDate > now).sort(sortFefo);
   const taken: { batchId: ObjectId; batchNo: string; expiryDate?: Date; qty: number }[] = [];
   let left = qty;
   for (const b of batches) {
@@ -63,7 +66,7 @@ async function takeFefo(variantId: ObjectId, qty: number, s: ClientSession) {
     taken.push({ batchId: b._id, batchNo: b.batchNo, expiryDate: b.expiryDate, qty: n });
     left -= n;
   }
-  return { taken, short: left };
+  return { taken, short: left, expired };
 }
 
 /** Allocated stock physically leaves: reserved decreases, batches decrease earliest-expiry first. */
@@ -72,7 +75,8 @@ export async function deductForOrder(order: OrderDoc, s: ClientSession, by: stri
   for (const it of order.items) {
     const r = await C.variants.updateOne({ _id: it.variantId, reserved: { $gte: it.qty } }, { $inc: { reserved: -it.qty } }, { session: s });
     if (r.modifiedCount !== 1) throw new AppError(`Stock records for ${it.name} (${it.variantLabel}) don't match. Check inventory before dispatch.`);
-    const { taken, short } = await takeFefo(it.variantId, it.qty, s);
+    const { taken, short, expired } = await takeFefo(it.variantId, it.qty, s);
+    if (short && expired) throw new AppError(`Only expired stock is left for ${it.name} (${it.variantLabel}). Receive fresh stock or propose a substitution; nothing was dispatched.`);
     if (short) await raiseAlert("batch_shortfall", `${order.number}: ${short} unit(s) of ${it.name} ${it.variantLabel} had no batch record.`, it.variantId.toHexString());
     items.push({ ...it, batches: taken.map(({ batchNo, expiryDate, qty }) => ({ batchNo, expiryDate, qty })) });
   }
@@ -178,14 +182,15 @@ export async function expireBatches(now = new Date()) {
   for (const b of due) {
     await withTxn(async (s) => {
       const v = await C.variants.findOne({ _id: b.variantId }, { session: s });
-      const n = Math.min(b.qty, v?.available ?? 0);
+      const qty = (await C.batches.findOne({ _id: b._id }, { session: s }))?.qty ?? 0; // may have been picked since
+      const n = Math.min(qty, v?.available ?? 0);
       if (n > 0) {
         await C.variants.updateOne({ _id: b.variantId }, { $inc: { available: -n } }, { session: s });
         await C.batches.updateOne({ _id: b._id }, { $inc: { qty: -n } }, { session: s });
         await C.batches.insertOne({ _id: new ObjectId(), variantId: b.variantId, batchNo: b.batchNo, expiryDate: b.expiryDate, qty: n, status: "expired", receivedAt: now, note: "Auto-segregated on expiry" }, { session: s });
         await move("expire", [{ variantId: b.variantId, qty: n }], s, { reason: "expiry", batchId: b._id });
       }
-      if (b.qty - n > 0) await raiseAlert("expired_reserved", `Batch ${b.batchNo}: ${b.qty - n} expired unit(s) are reserved for open orders. Substitute before packing.`, b._id.toHexString());
+      if (qty - n > 0) await raiseAlert("expired_reserved", `Batch ${b.batchNo}: ${qty - n} expired unit(s) are reserved for open orders. Substitute before packing.`, b._id.toHexString());
     });
   }
   return due.length;

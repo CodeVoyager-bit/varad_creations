@@ -34,12 +34,13 @@ export async function submitReview(user: { id: string; name: string }, input: { 
   );
 }
 
-export async function moderateReview(actor: Actor, id: string, approve: boolean) {
+/** `seenAt` is the review's timestamp as the admin saw it, so an edit made meanwhile isn't published unread. */
+export async function moderateReview(actor: Actor, id: string, approve: boolean, seenAt?: string) {
   if (!ObjectId.isValid(id)) throw new AppError("Review not found.", "not_found");
   const r = await C.reviews.findOneAndUpdate(
-    { _id: new ObjectId(id) },
+    { _id: new ObjectId(id), ...(seenAt ? { createdAt: new Date(seenAt) } : {}) },
     { $set: { status: approve ? "approved" : "rejected", moderatedAt: new Date(), moderatedBy: actor.id } },
   );
-  if (!r) throw new AppError("Review not found.", "not_found");
+  if (!r) throw new AppError("This review was changed after you opened the page. Reload and read it again.", "stale");
   await audit(actor, approve ? "review.approved" : "review.rejected", "review", id, `${r.rating}★ by ${r.name}`);
 }

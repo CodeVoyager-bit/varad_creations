@@ -47,14 +47,14 @@ export default async function AdminOrders({ searchParams }: PageProps<"/admin/or
       </div>
       <nav className="scrollbar-none flex gap-1 overflow-x-auto" aria-label="Order filters">
         {TABS.map(([k, l]) => (
-          <Link key={k} href={`/admin/orders?tab=${k}`} aria-current={k === tab[0] ? "page" : undefined} className={cx("shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold", k === tab[0] ? "bg-burgundy-600 text-white" : "bg-white text-ink-700")}>
+          <Link key={k} href={`/admin/orders?tab=${k}`} aria-current={k === tab[0] ? "page" : undefined} className={cx("shrink-0 rounded-full px-3.5 py-2.5 text-sm font-semibold md:py-1.5", k === tab[0] ? "bg-burgundy-600 text-white" : "bg-white text-ink-700")}>
             {l}
           </Link>
         ))}
       </nav>
       {orders.length ? (
         <div className="overflow-x-auto rounded-2xl bg-white shadow-[var(--shadow-card)]">
-          <table className="w-full min-w-[720px] text-sm">
+          <table className="stack w-full min-w-[720px] text-sm">
             <thead className="border-b border-cream-200 text-left text-xs uppercase text-ink-500">
               <tr>
                 <th className="p-3">Order</th>
@@ -87,7 +87,7 @@ export default async function AdminOrders({ searchParams }: PageProps<"/admin/or
                     <span className="mt-1 block text-xs uppercase text-ink-500">{o.paymentMethod}</span>
                   </td>
                   <td className="p-3 text-right font-semibold tabular-nums">{rupees(o.pricing.totalPaise)}</td>
-                  <td className={cx("p-3 text-xs", o.expectedBy && new Date(o.expectedBy) < new Date() && !["delivered", "cancelled"].includes(o.status) ? "font-semibold text-danger-600" : "text-ink-500")}>
+                  <td data-label="Due" className={cx("p-3 text-xs", o.expectedBy && new Date(o.expectedBy) < new Date() && !["delivered", "cancelled"].includes(o.status) ? "font-semibold text-danger-600" : "text-ink-500")}>
                     {o.expectedBy ? fmtDate(o.expectedBy) : "—"}
                   </td>
                 </tr>

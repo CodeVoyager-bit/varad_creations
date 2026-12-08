@@ -46,6 +46,38 @@ export async function createPartner(actor: Actor, i: { name: string; phone: stri
   return u;
 }
 
+/**
+ * Gives someone admin access. A new number gets an account with no usable password (they set
+ * their own with "Forgot password"); an existing customer keeps theirs.
+ */
+export async function addAdmin(actor: Actor, i: { name: string; phone: string }) {
+  const phone = normalizePhone(i.phone);
+  if (!phone) throw new AppError("Enter a valid 10-digit Indian mobile number.");
+  const u = await C.users.findOne({ phoneNumber: phone });
+  if (!u) {
+    if (i.name.trim().length < 2) throw new AppError("Enter their name.");
+    const created = await createPhoneUser({ name: i.name, phone, role: "admin" });
+    await audit(actor, "admin.add", "user", created.id, created.name);
+    return { name: created.name, existing: false };
+  }
+  if (u.role === "admin") throw new AppError(`${u.name} is already an admin.`);
+  if (u.role === "delivery") throw new AppError("This number belongs to a delivery partner. Use a different number for admin access.");
+  if (u.disabled) throw new AppError("That account is disabled, so it can't be made an admin.");
+  await C.users.updateOne({ _id: u._id }, { $set: { role: "admin", updatedAt: new Date() } });
+  await endUserSessions(u._id.toHexString()); // they sign in again as an admin
+  await audit(actor, "admin.add", "user", u._id.toHexString(), `${u.name} (existing customer)`);
+  return { name: u.name, existing: true };
+}
+
+/** Back to an ordinary customer account. Nobody can remove themself, so one admin always remains. */
+export async function removeAdmin(actor: Actor, userId: string) {
+  if (userId === actor.id) throw new AppError("You can't remove your own admin access. Ask another admin.");
+  const u = ObjectId.isValid(userId) ? await C.users.findOneAndUpdate({ _id: new ObjectId(userId), role: "admin" }, { $set: { role: "customer", updatedAt: new Date() } }) : null;
+  if (!u) throw new AppError("Admin not found.");
+  await endUserSessions(userId);
+  await audit(actor, "admin.remove", "user", userId, u.name);
+}
+
 export async function setUserDisabled(actor: Actor, userId: string, disabled: boolean) {
   const u = await C.users.findOne({ _id: new ObjectId(userId) });
   if (!u) throw new AppError("User not found.");

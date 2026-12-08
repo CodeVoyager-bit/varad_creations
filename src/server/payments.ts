@@ -59,17 +59,21 @@ export async function verifyUpiPayment(actor: Actor, id: string, i: { amountPais
   if (o.paymentMethod !== "upi") throw new AppError("Not a UPI order.");
   if (i.amountPaise !== o.pricing.totalPaise)
     throw new AppError("The received amount must match the order total. If it differs, request clarification from the customer instead.");
+  // one bank credit must not confirm two orders
+  const reused = o.upi?.reference && (await C.paymentEvents.findOne({ type: "upi_verified", reference: o.upi.reference, orderId: { $ne: o._id } }));
+  if (reused) throw new AppError(`UPI transaction ${o.upi!.reference} already confirmed order ${reused.orderNumber}. Ask the customer for the right transaction ID.`);
   const now = new Date();
   const set = { amountReceivedPaise: i.amountPaise, "upi.verifiedBy": actor.id, "upi.verifiedAt": now };
   await withTxn(async (s) => {
     if (o.status === "cancelled") {
       // money arrived for an order that no longer exists: record it and open a refund
       if (!["void", "verification_pending", "awaiting_payment"].includes(o.paymentStatus)) throw new AppError("Payment already recorded.");
-      await C.orders.updateOne(
+      const r = await C.orders.updateOne(
         { _id: o._id, paymentStatus: o.paymentStatus },
         { $set: { ...set, paymentStatus: "refund_pending", refundPendingPaise: i.amountPaise, exception: null }, $push: { timeline: { at: now, event: "Late payment received — refund opened", by: actor.name } } },
         { session: s },
       );
+      if (!r.modifiedCount) throw new AppError("Payment already recorded.");
       await ledger(o, { type: "upi_verified", amountPaise: i.amountPaise, method: "upi", reference: o.upi?.reference, note: i.note, by: actor.id, byRole: "admin" }, s);
       await ledger(o, { type: "refund_initiated", amountPaise: i.amountPaise, by: actor.id, byRole: "admin", note: "Payment received after cancellation" }, s);
       return;
@@ -139,9 +143,12 @@ export async function initiateRefund(actor: Actor, id: string, amountPaise: numb
   await audit(actor, "refund.initiate", "order", id, `₹${amountPaise / 100}: ${reason}`);
 }
 
-export async function completeRefund(actor: Actor, id: string, reference: string) {
+/** `expectedPaise` is the amount the admin saw (and sent): it must still be what's pending. */
+export async function completeRefund(actor: Actor, id: string, reference: string, expectedPaise?: number) {
   if (!reference.trim()) throw new AppError("Enter the refund transaction reference.");
   const o = await find(id, { paymentStatus: "refund_pending" });
+  if (expectedPaise !== undefined && expectedPaise !== o.refundPendingPaise)
+    throw new AppError(`The pending refund is now ₹${(o.refundPendingPaise / 100).toFixed(2)}, not what this page showed. Reload and send the difference before confirming.`);
   const refunded = o.refundedPaise + o.refundPendingPaise;
   await setPayment(
     o,

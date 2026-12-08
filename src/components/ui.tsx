@@ -1,8 +1,19 @@
 import Link from "next/link";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, FormEvent, ReactNode } from "react";
 import type { Tone } from "@/lib/order-rules";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
+
+/**
+ * Submit handler for forms that call a server action. Use it instead of <form action={fn}>:
+ * React 19 resets such a form after every submit, success or not, which threw away typed
+ * input and snapped dropdowns back to their old value.
+ */
+export const onFormSubmit = (fn: (fd: FormData, form: HTMLFormElement) => void) => (e: FormEvent<HTMLFormElement>) => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  fn(new FormData(form, (e.nativeEvent as SubmitEvent).submitter), form);
+};
 
 const btnBase =
   "inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl font-semibold transition-[transform,background-color,color,border-color] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 select-none";
@@ -15,7 +26,7 @@ const btnVariants = {
   danger: "bg-danger-600 text-white hover:brightness-95",
   success: "bg-leaf-600 text-white hover:bg-leaf-700",
 };
-const btnSizes = { sm: "h-9 px-3 text-sm", md: "h-11 px-4 text-[15px]", lg: "h-12 px-5 text-base" };
+const btnSizes = { sm: "h-11 px-3.5 text-sm md:h-9 md:px-3", md: "h-11 px-4 text-[15px]", lg: "h-12 px-5 text-base" };
 
 export type ButtonProps = ComponentProps<"button"> & { variant?: keyof typeof btnVariants; size?: keyof typeof btnSizes; block?: boolean };
 
@@ -64,6 +75,27 @@ export function Input(p: ComponentProps<"input">) {
 export function Select(p: ComponentProps<"select">) {
   return <select {...p} className={cx(inputClass, "pr-8", p.className)} />;
 }
+/** Tap-to-choose instead of a dropdown: every option is visible and one tap away. */
+export function Choice({ label, name, options, defaultValue, required, hint, className }: { label: string; name: string; options: readonly (readonly [string, string])[]; defaultValue?: string; required?: boolean; hint?: ReactNode; className?: string }) {
+  const picked = defaultValue ?? options[0]?.[0]; // like a <select>, the first option unless told otherwise
+  return (
+    <fieldset className={cx("min-w-0", className)}>
+      <legend className="mb-1 block text-sm font-medium text-ink-700">{label}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map(([value, text]) => (
+          <label key={value} className="cursor-pointer">
+            <input type="radio" name={name} value={value} defaultChecked={value === picked} required={required} className="peer sr-only" />
+            <span className="flex min-h-11 items-center rounded-xl border border-cream-300 bg-white px-3.5 text-sm font-medium text-ink-700 transition-colors peer-checked:border-ink-900 peer-checked:bg-ink-900 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-saffron-500 md:min-h-9">
+              {text}
+            </span>
+          </label>
+        ))}
+      </div>
+      {hint && <p className="mt-1 text-xs text-ink-500">{hint}</p>}
+    </fieldset>
+  );
+}
+
 export function Textarea(p: ComponentProps<"textarea">) {
   return <textarea {...p} className={cx(inputClass, "h-auto min-h-24 py-2", p.className)} />;
 }
@@ -172,6 +204,7 @@ const paths = {
   store: <path d="M3 9l1.5-5h15L21 9M3 9v11h18V9M3 9h18M9 20v-6h6v6" />,
   history: <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" />,
   star: <path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.85L12 16.9l-5.25 2.75 1-5.85L3.5 9.7l5.9-.9z" />,
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   heart: <path d="M12 20s-7.5-4.6-9.2-9.4A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 9.2 4C19.5 15.4 12 20 12 20z" />,
   share: <path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />,
 };

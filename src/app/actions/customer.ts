@@ -58,9 +58,14 @@ export async function saveAddress(input: AddressInput) {
     if (!svc.ok) throw new AppError(svc.reason);
     const doc = { ...a, phone, userId: user.id, label: a.label || "Home", isDefault: !!a.isDefault };
     delete (doc as { id?: string }).id;
+    const noPin = doc.lat == null || doc.lng == null;
+    if (noPin) {
+      delete doc.lat;
+      delete doc.lng;
+    }
     if (doc.isDefault) await C.addresses.updateMany({ userId: user.id }, { $set: { isDefault: false } });
     if (a.id) {
-      const r = await C.addresses.updateOne({ _id: new ObjectId(a.id), userId: user.id }, { $set: doc });
+      const r = await C.addresses.updateOne({ _id: new ObjectId(a.id), userId: user.id }, { $set: doc, ...(noPin ? { $unset: { lat: "", lng: "" } } : {}) });
       if (!r.matchedCount) throw new AppError("Address not found.");
       return { id: a.id };
     }

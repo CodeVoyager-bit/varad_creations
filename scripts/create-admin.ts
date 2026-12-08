@@ -3,8 +3,7 @@
  *
  *   npm run admin:create -- --name "Owner Name" --phone 98XXXXXXXX
  *
- * The password is read from ADMIN_PASSWORD or prompted. After the first sign-in the admin
- * must enrol an authenticator app (two-factor) before the admin portal opens.
+ * The password is read from ADMIN_PASSWORD or prompted.
  */
 import { createInterface } from "node:readline/promises";
 import { client, ensureIndexes } from "@/lib/db";
@@ -28,7 +27,7 @@ async function main() {
   if (password.length < 12) throw new Error("Admin password must be at least 12 characters.");
   await ensureIndexes();
   const u = await createPhoneUser({ name, phone, password, role: "admin" });
-  console.log(`Admin created: ${u.name} (${u.id}). Sign in at /login, then set up two-factor at /admin/security.`);
+  console.log(`Admin created: ${u.name} (${u.id}). Sign in at /login.`);
 }
 
 main()

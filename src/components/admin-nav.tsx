@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useRef } from "react";
 import { authClient } from "@/lib/auth-client";
 import { cx, Icon } from "./ui";
 
@@ -28,7 +29,7 @@ const SECONDARY: [string, string, IconName][] = [
   ["/admin/reports", "Reports", "chart"],
   ["/admin/audit", "Audit", "history"],
   ["/admin/settings", "Settings", "settings"],
-  ["/admin/security", "Security", "shield"],
+  ["/admin/team", "Admins", "shield"],
 ];
 
 const useActive = () => {
@@ -92,21 +93,76 @@ export function AdminRail() {
   );
 }
 
-/** Phones: one scrollable pill row with every section, operations first. */
-export function AdminMobileNav() {
+/** Phones: the daily jobs sit under the thumb; everything else is one tap away in "More". */
+const BOTTOM: [string, string, IconName][] = [
+  ["/admin", "Home", "home"],
+  ["/admin/orders", "Orders", "doc"],
+  ["/admin/payments", "Payments", "wallet"],
+  ["/admin/delivery", "Delivery", "truck"],
+];
+const MORE: [string, string, IconName][] = [["/admin/products", "Products", "cart"], ["/admin/inventory", "Stock", "box"], ...SECONDARY];
+
+export function AdminBottomNav() {
   const active = useActive();
+  const router = useRouter();
+  const sheet = useRef<HTMLDialogElement>(null);
+  const close = () => sheet.current?.close();
+  const tab = (on: boolean) => cx("flex h-16 cursor-pointer flex-col items-center justify-center gap-0.5 text-xs font-medium", on ? "text-ink-900" : "text-ink-500");
+  const pill = (on: boolean) => cx("grid h-7 w-12 place-items-center rounded-full", on && "bg-ink-900 text-white");
+  const inMore = MORE.some(([h]) => active(h));
   return (
-    <nav aria-label="Admin sections" className="scrollbar-none -mx-3 mt-3 flex gap-1.5 overflow-x-auto px-3 pb-1 md:hidden">
-      {[...PRIMARY, ...SECONDARY.map(([h, l]) => [h, l] as [string, string])].map(([h, l]) => (
-        <Link
-          key={h}
-          href={h}
-          aria-current={active(h) ? "page" : undefined}
-          className={cx("shrink-0 rounded-full px-4 py-2.5 text-sm font-medium ring-1", active(h) ? "bg-ink-900 text-white ring-ink-900" : "bg-white text-ink-700 ring-black/5")}
-        >
-          {l}
-        </Link>
-      ))}
-    </nav>
+    <>
+      <nav aria-label="Admin sections" className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-black/5 bg-white/95 pb-[var(--safe-bottom)] backdrop-blur md:hidden">
+        {BOTTOM.map(([h, l, i]) => (
+          <Link key={h} href={h} aria-current={active(h) ? "page" : undefined} className={tab(active(h))}>
+            <span className={pill(active(h))}>
+              <Icon name={i} className="size-5" />
+            </span>
+            {l}
+          </Link>
+        ))}
+        <button type="button" onClick={() => sheet.current?.showModal()} aria-haspopup="dialog" className={tab(inMore)}>
+          <span className={pill(inMore)}>
+            <Icon name="menu" className="size-5" />
+          </span>
+          More
+        </button>
+      </nav>
+      <dialog ref={sheet} className="sheet" aria-label="All admin sections" onClick={(e) => e.target === sheet.current && close()}>
+        <div className="space-y-3 p-4">
+          <div className="flex items-center justify-between">
+            <p className="font-display text-lg font-bold">All sections</p>
+            <button type="button" onClick={close} aria-label="Close" className="grid size-11 cursor-pointer place-items-center rounded-full bg-cream-200">
+              <Icon name="close" className="size-4" />
+            </button>
+          </div>
+          <ul className="grid grid-cols-3 gap-2">
+            {MORE.map(([h, l, i]) => (
+              <li key={h}>
+                <Link href={h} onClick={close} aria-current={active(h) ? "page" : undefined} className={cx("flex h-20 flex-col items-center justify-center gap-1.5 rounded-2xl text-[13px] font-medium", active(h) ? "bg-ink-900 text-white" : "bg-cream-100 text-ink-900")}>
+                  <Icon name={i} className="size-6" />
+                  {l}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="grid grid-cols-2 gap-2">
+            <Link href="/" onClick={close} className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-cream-300 font-semibold">
+              <Icon name="store" className="size-5" /> View store
+            </Link>
+            <button
+              type="button"
+              onClick={async () => {
+                await authClient.signOut();
+                router.replace("/login");
+              }}
+              className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-cream-300 font-semibold text-danger-600"
+            >
+              <Icon name="logout" className="size-5" /> Sign out
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </>
   );
 }

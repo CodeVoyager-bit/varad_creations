@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { fromIstInput, toIstInput } from "@/lib/ist";
+import { safeNext } from "@/lib/safe-next";
 import { evaluateCoupon, priceCart, type CouponRule, type QuoteLine } from "@/lib/pricing";
 import { canMoveOrder, canMovePayment } from "@/lib/order-rules";
 import { toPaise } from "@/lib/money";
@@ -115,5 +117,17 @@ describe("money parsing", () => {
     expect(toPaise("0.29")).toBe(29);
     expect(() => toPaise("-1")).toThrow();
     expect(() => toPaise("1.234")).toThrow();
+  });
+});
+
+describe("bug bash: redirects and India time", () => {
+  it("only returns to pages on this site after sign-in", () => {
+    expect(safeNext("/checkout?x=1")).toBe("/checkout?x=1");
+    for (const bad of ["//evil.example", "/\\evil.example", "/\t/evil.example", "/..//evil.example", "https://evil.example", "evil", null]) expect(safeNext(bad)).toBeNull();
+  });
+  it("reads and shows coupon times as India time whatever the server's zone", () => {
+    expect(fromIstInput("2026-12-31T18:00")!.toISOString()).toBe("2026-12-31T12:30:00.000Z");
+    expect(toIstInput(new Date("2026-12-31T12:30:00.000Z"))).toBe("2026-12-31T18:00");
+    expect(fromIstInput("")).toBeNull();
   });
 });

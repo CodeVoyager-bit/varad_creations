@@ -12,7 +12,7 @@ import { AppError } from "./core";
  * authenticated route with short-lived signed links.
  */
 
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // Vercel rejects request bodies over 4.5 MB
 const TYPES: Record<string, { ext: string; magic: (b: Buffer) => boolean }> = {
   "image/jpeg": { ext: "jpg", magic: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
   "image/png": { ext: "png", magic: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
@@ -22,7 +22,7 @@ const TYPES: Record<string, { ext: string; magic: (b: Buffer) => boolean }> = {
 /** Trusts the bytes, not the browser-supplied type. SVG is rejected (can carry script). */
 async function readImage(file: File) {
   if (!(file instanceof File) || file.size === 0) throw new AppError("Choose an image.");
-  if (file.size > MAX_IMAGE_BYTES) throw new AppError("Image must be 5 MB or smaller.");
+  if (file.size > MAX_IMAGE_BYTES) throw new AppError("Image must be 4 MB or smaller.");
   const buf = Buffer.from(await file.arrayBuffer());
   const type = Object.entries(TYPES).find(([, t]) => t.magic(buf));
   if (!type) throw new AppError("Only JPEG, PNG or WebP images are allowed.");

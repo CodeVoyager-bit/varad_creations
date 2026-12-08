@@ -1,15 +1,18 @@
 import { saveCouponA } from "@/app/actions/admin";
-import { ActionForm, Disclosure } from "@/components/admin-ui";
+import { ActionForm, Disclosure, QuickPick } from "@/components/admin-ui";
 import { ChipSelect } from "@/components/chip-select";
-import { Badge, Button, Card, Field, Input, Select } from "@/components/ui";
+import { Badge, Button, Card, Field, Input, Choice } from "@/components/ui";
 import { C } from "@/lib/db";
 import { rupees } from "@/lib/money";
 import { requireAdmin } from "@/lib/session";
+import { toIstInput } from "@/lib/ist";
 import type { CouponDoc } from "@/lib/types";
+import { nowMs } from "@/server/core";
 
 export const metadata = { title: "Coupons" };
 
-const d = (x?: Date | null) => (x ? x.toISOString().slice(0, 16) : "");
+/** end of the day, India time, `days` from today */
+const endIn = (days: number) => `${toIstInput(new Date(nowMs() + days * 86400_000)).slice(0, 10)}T23:59`;
 
 type Named = { _id: import("mongodb").ObjectId; name: string };
 
@@ -43,12 +46,7 @@ function CouponForm({ c, cats, brands, products }: { c?: CouponDoc; cats: Named[
           <Field label="Code">
             <Input name="code" defaultValue={c?.code} required autoComplete="off" spellCheck={false} placeholder="e.g. DIWALI50…" className="font-mono uppercase" />
           </Field>
-          <Field label="Type">
-            <Select name="type" defaultValue={c?.type ?? "fixed"}>
-              <option value="fixed">Fixed ₹ off</option>
-              <option value="percent">Percent off</option>
-            </Select>
-          </Field>
+          <Choice label="Type" name="type" defaultValue={c?.type ?? "fixed"} options={[["fixed", "₹ off"], ["percent", "% off"]]} />
           <Field label="Value" hint="₹ for fixed, % for percent">
             <Input name="value" inputMode="decimal" defaultValue={c ? (c.type === "fixed" ? c.value / 100 : c.value) : ""} required />
           </Field>
@@ -72,11 +70,14 @@ function CouponForm({ c, cats, brands, products }: { c?: CouponDoc; cats: Named[
             <Input name="perCustomerLimit" type="number" min={1} defaultValue={c?.perCustomerLimit ?? ""} />
           </Field>
           <Field label="Starts" hint="Blank = immediately">
-            <Input name="startsAt" type="datetime-local" defaultValue={d(c?.startsAt)} />
+            <Input name="startsAt" type="datetime-local" defaultValue={toIstInput(c?.startsAt)} />
           </Field>
           <Field label="Ends" hint="Blank = no end date">
-            <Input name="endsAt" type="datetime-local" defaultValue={d(c?.endsAt)} />
+            <Input name="endsAt" type="datetime-local" defaultValue={toIstInput(c?.endsAt)} />
           </Field>
+          <div className="sm:col-span-full">
+            <QuickPick name="endsAt" options={[["Ends in 7 days", endIn(7)], ["Ends in 30 days", endIn(30)], ["No end date", ""]]} />
+          </div>
         </div>
       </Section>
       <Section title="Applies to">
@@ -103,11 +104,14 @@ export default async function Coupons() {
   await requireAdmin();
   const [coupons, products, cats, brands] = await Promise.all([
     C.coupons.find({}).sort({ createdAt: -1 }).toArray(),
-    C.products.find({ status: "active" }, { projection: { name: 1, brandId: 1 } }).sort({ name: 1 }).toArray(),
+    C.products.find({}, { projection: { name: 1, brandId: 1, status: 1 } }).sort({ name: 1 }).toArray(),
     C.categories.find({}).toArray(),
     C.brands.find({}).toArray(),
   ]);
-  const productOpts = products.map((p) => ({ value: String(p._id), label: `${p.name} · ${brands.find((b) => b._id.equals(p.brandId))?.name ?? ""}` }));
+  const picked = new Set(coupons.flatMap((c) => c.eligibleProductIds.map(String)));
+  const productOpts = products
+    .filter((p) => p.status === "active" || picked.has(String(p._id)))
+    .map((p) => ({ value: String(p._id), label: `${p.name} · ${brands.find((b) => b._id.equals(p.brandId))?.name ?? ""}${p.status === "active" ? "" : ` (${p.status})`}` }));
   return (
     <div className="space-y-4">
       <h1 className="text-[1.75rem] font-semibold tracking-tight text-ink-900">Coupons</h1>

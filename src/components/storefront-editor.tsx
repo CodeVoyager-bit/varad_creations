@@ -13,7 +13,8 @@ export function StorefrontEditor({ initial }: { initial: StorefrontContent }) {
   const [c, setC] = useState<StorefrontContent>(initial);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
-  const setBanner = (i: number, b: Partial<Banner>) => setC({ ...c, banners: c.banners.map((x, k) => (k === i ? { ...x, ...b } : x)) });
+  // functional update: the image upload finishes later and must not restore an older copy
+  const setBanner = (i: number, b: Partial<Banner>) => setC((prev) => ({ ...prev, banners: prev.banners.map((x, k) => (k === i ? { ...x, ...b } : x)) }));
   const setCol = (i: number, b: Partial<Collection>) => setC({ ...c, collections: c.collections.map((x, k) => (k === i ? { ...x, ...b } : x)) });
 
   return (
@@ -40,7 +41,7 @@ export function StorefrontEditor({ initial }: { initial: StorefrontContent }) {
               <ImagePicker
                 current={b.image}
                 label="Upload banner image"
-                hint="Wide image, at least 1600 px across · up to 5 MB"
+                hint="Wide image, at least 1600 px across · up to 4 MB"
                 onFiles={([f]) => {
                   const fd = new FormData();
                   fd.set("file", f);

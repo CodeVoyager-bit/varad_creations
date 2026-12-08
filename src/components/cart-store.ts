@@ -22,6 +22,8 @@ export interface CartState {
   coupon?: string;
   pincode?: string;
   area?: string;
+  /** idempotency key for placing exactly these lines; dropped whenever the lines change */
+  orderKey?: string;
 }
 
 const KEY = "vc-cart-v1";
@@ -42,6 +44,7 @@ function load() {
 }
 
 function save(next: CartState) {
+  if (next.lines !== state.lines) delete next.orderKey; // a changed cart is a new order
   state = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
@@ -65,6 +68,9 @@ const snapshot = () => {
   load();
   return state;
 };
+
+/** false during server render and hydration, so device-only lists don't flash an empty state */
+export const useHydrated = () => useSyncExternalStore(subscribe, () => true, () => false);
 
 export function useCart() {
   return useSyncExternalStore(subscribe, snapshot, () => EMPTY);
@@ -92,6 +98,14 @@ export const cart = {
   },
   setLocation(pincode: string, area?: string) {
     save({ ...snapshot(), pincode, area });
+  },
+  /** Retries and double taps reuse it, so only one order is created; a new cart gets a new one. */
+  orderKey() {
+    const s = snapshot();
+    if (s.orderKey) return s.orderKey;
+    const orderKey = crypto.randomUUID();
+    save({ ...s, orderKey });
+    return orderKey;
   },
   clear() {
     const s = snapshot();

@@ -1,11 +1,12 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { placeOrderAction } from "@/app/actions/customer";
 import { rupees } from "@/lib/money";
 import { AddressForm, type SavedAddress } from "./address-form";
 import { BillSummary, FreeDeliveryBar, useQuote } from "./cart-view";
-import { cart } from "./cart-store";
+import { cart, useHydrated } from "./cart-store";
 import { Button, ButtonLink, cx, EmptyState, Notice, Textarea } from "./ui";
 
 export function CheckoutView({ addresses, user, windowHours, upiMinutes, upiReady }: { addresses: SavedAddress[]; user: { name: string; phone?: string }; windowHours: number; upiMinutes: number; upiReady: boolean }) {
@@ -17,9 +18,9 @@ export function CheckoutView({ addresses, user, windowHours, upiMinutes, upiRead
   const [note, setNote] = useState("");
   const [err, setErr] = useState("");
   const [placing, start] = useTransition();
-  // one key per checkout visit: retries and double taps reuse it, so only one order is created
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
 
+  const hydrated = useHydrated();
+  if (!hydrated) return <div className="h-64" />;
   if (!s.lines.length) return <EmptyState title="Your cart is empty" action={<ButtonLink href="/products">Start shopping</ButtonLink>} />;
 
   const issues = q?.lines.some((l) => l.issue) || (q?.quote.coupon && !q.quote.coupon.ok);
@@ -29,13 +30,16 @@ export function CheckoutView({ addresses, user, windowHours, upiMinutes, upiRead
     setErr("");
     start(async () => {
       const r = await placeOrderAction({
-        idempotencyKey,
+        idempotencyKey: cart.orderKey(),
         items: s.lines.map((l) => ({ variantId: l.variantId, qty: l.qty })),
         couponCode: s.coupon,
         addressId,
         paymentMethod: method,
         expectedTotalPaise: q.quote.totalPaise,
         customerNote: note || undefined,
+      }).catch((e) => {
+        if (!(e instanceof TypeError) && navigator.onLine) throw e;
+        return { ok: false as const, error: "No connection. Tap Place order again when you're back online — it won't create a second order.", code: "offline" };
       });
       if (!r.ok) {
         setErr(r.error);
@@ -43,6 +47,7 @@ export function CheckoutView({ addresses, user, windowHours, upiMinutes, upiRead
         return;
       }
       cart.clear();
+      setNote("");
       router.replace(`/orders/${r.orderId}?placed=1`);
     });
   }
@@ -140,13 +145,20 @@ export function CheckoutView({ addresses, user, windowHours, upiMinutes, upiRead
             <div className="h-28 animate-pulse rounded-xl bg-cream-100" />
           )}
         </section>
-        {issues && <Notice tone="warn">Some items or the coupon need attention. Please go back to your cart.</Notice>}
-        {err && <Notice tone="bad">{err}</Notice>}
         <p className="text-xs text-ink-500">
           Delivery within {windowHours} hours of order confirmation. {method === "upi" ? "For UPI, confirmation follows payment verification." : "COD orders are confirmed by the shop after you place them."}
         </p>
         {/* stays reachable above the bottom nav on phones */}
         <div className="fixed inset-x-0 bottom-[calc(3.5rem+var(--safe-bottom))] z-20 border-t border-cream-300 bg-cream-50/95 px-4 py-2 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
+          {issues && (
+            <Notice tone="warn">
+              {q?.quote.coupon && !q.quote.coupon.ok ? `Coupon ${cart.get().coupon}: ${q.quote.coupon.reason}` : "Some items are no longer available in the quantity you chose."}{" "}
+              <Link href="/cart" className="font-semibold underline">
+                Review your cart
+              </Link>
+            </Notice>
+          )}
+          {err && <Notice tone="bad">{err}</Notice>}
           <Button size="lg" block onClick={place} disabled={placing || quoting || !q || !addressId || adding || !!issues}>
             {placing ? "Placing order…" : q ? `Place order · ${rupees(q.quote.totalPaise)}` : "Place order"}
           </Button>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { AdminMobileNav, AdminRail, AdminTopNav } from "@/components/admin-nav";
+import { AdminBottomNav, AdminRail, AdminTopNav } from "@/components/admin-nav";
 import { Icon, PageLoading } from "@/components/ui";
 import { C } from "@/lib/db";
 import { getSession } from "@/lib/session";
@@ -28,7 +28,7 @@ async function HeaderChips() {
         <Icon name="bell" className="size-5" />
         {todo > 0 && <span className="absolute right-1.5 top-1.5 grid min-w-5 place-items-center rounded-full bg-burgundy-600 px-1 text-[11px] font-bold text-white">{todo}</span>}
       </Link>
-      <Link href="/admin/security" className="flex items-center gap-2 rounded-full bg-white py-1 pl-1 pr-1 ring-1 ring-black/5 hover:bg-cream-50 sm:pr-4">
+      <Link href="/account" title="My account and password" className="flex items-center gap-2 rounded-full bg-white py-1 pl-1 pr-1 ring-1 ring-black/5 hover:bg-cream-50 sm:pr-4">
         <span aria-hidden className="grid size-9 place-items-center rounded-full bg-gradient-to-br from-saffron-400 to-burgundy-600 text-sm font-bold text-white">
           {s.user.name.trim()[0]?.toUpperCase()}
         </span>
@@ -68,11 +68,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </Suspense>
           </div>
         </div>
-        <Suspense>
-          <AdminMobileNav />
-        </Suspense>
       </header>
-      <div className="flex gap-5 px-3 pb-16 pt-3 md:px-5">
+      <div className="flex gap-5 px-3 pb-28 pt-3 md:px-5 md:pb-16">
         <Suspense>
           <AdminRail />
         </Suspense>
@@ -80,6 +77,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <Suspense fallback={<PageLoading />}>{children}</Suspense>
         </main>
       </div>
+      {/* outside the blurred header, which would otherwise trap a fixed bar inside it */}
+      <Suspense>
+        <AdminBottomNav />
+      </Suspense>
     </div>
   );
 }

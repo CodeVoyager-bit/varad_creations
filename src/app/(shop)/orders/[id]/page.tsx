@@ -57,7 +57,8 @@ async function OrderDetail({ params, searchParams }: PageProps<"/orders/[id]">) 
       <Link href="/orders" className="text-sm font-semibold text-burgundy-700">
         ← All orders
       </Link>
-      {placed && (
+      {/* only while still true: not after paying, confirming or cancelling */}
+      {placed && o.status === "placed" && (o.paymentMethod === "cod" || o.paymentStatus === "awaiting_payment") && (
         <Notice tone={o.paymentMethod === "upi" ? "warn" : "good"} title={o.paymentMethod === "upi" ? "Order placed — payment pending" : "Order placed"}>
           {o.paymentMethod === "upi"
             ? "Complete the UPI payment below and submit your transaction ID. Your order is confirmed after we verify the payment."

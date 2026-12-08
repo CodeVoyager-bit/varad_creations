@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { redirect } from "next/navigation";
 import { updateTag } from "next/cache";
 import { C } from "@/lib/db";
+import { fromIstInput } from "@/lib/ist";
 import { toPaise } from "@/lib/money";
 import { actorOf, requireAdmin } from "@/lib/session";
 import type { BatchStatus, CouponDoc, PolicyContent, StorefrontContent } from "@/lib/types";
@@ -17,7 +18,7 @@ import { completeRefund, initiateRefund, markNoPayment, reconcileCod, requestCla
 import { loadSettings } from "@/server/settings";
 import { savePublicImage } from "@/server/storage";
 import { TAGS } from "@/server/storefront";
-import { createPartner, setUserDisabled } from "@/server/users";
+import { addAdmin, createPartner, removeAdmin, setUserDisabled } from "@/server/users";
 import { siteUrl } from "@/lib/site";
 
 export type AdminResult = { ok: true; message?: string; data?: Record<string, string> } | { ok: false; error: string };
@@ -30,7 +31,7 @@ const money = (fd: FormData, k: string) => toPaise(str(fd, k) || "0");
 const optMoney = (fd: FormData, k: string) => (str(fd, k) ? toPaise(str(fd, k)) : null);
 const optDate = (fd: FormData, k: string) => (str(fd, k) ? new Date(str(fd, k)) : null);
 
-/** Every admin action: server-side role + 2FA + session-age check, then expected errors become messages. */
+/** Every admin action: server-side role + session-age check, then expected errors become messages. */
 async function admin(fn: (a: ReturnType<typeof actorOf>) => Promise<string | void | { message?: string; data?: Record<string, string> }>): Promise<AdminResult> {
   const user = await requireAdmin();
   try {
@@ -47,10 +48,23 @@ async function admin(fn: (a: ReturnType<typeof actorOf>) => Promise<string | voi
 
 const stockChanged = () => updateTag(TAGS.catalog);
 
-// ---------- reviews ----------
-export const reviewDecision = async (id: string, approve: boolean) =>
+// ---------- admins ----------
+export const addAdminA = async (fd: FormData) =>
   admin(async (a) => {
-    await moderateReview(a, id, approve);
+    // typed twice: a wrong number here would hand a stranger the store
+    const digits = (k: string) => str(fd, k).replace(/\D/g, "");
+    if (digits("phone") !== digits("phone2")) throw new AppError("The two mobile numbers don't match.");
+    const r = await addAdmin(a, { name: str(fd, "name"), phone: str(fd, "phone") });
+    return r.existing
+      ? `${r.name} already had an account and is now an admin. They sign in with their usual password.`
+      : `${r.name} is now an admin. Ask them to open ${siteUrl}/forgot-password, enter their mobile number and set a password.`;
+  });
+export const removeAdminA = async (userId: string) => admin(async (a) => (await removeAdmin(a, userId), "Admin access removed."));
+
+// ---------- reviews ----------
+export const reviewDecision = async (id: string, approve: boolean, seenAt: string) =>
+  admin(async (a) => {
+    await moderateReview(a, id, approve, seenAt);
     updateTag(TAGS.catalog);
     return approve ? "Approved — it's now on the product page." : "Rejected — it won't be shown.";
   });
@@ -104,7 +118,7 @@ export const clarifyPayment = async (id: string, fd: FormData) => admin(async (a
 export const noPayment = async (id: string, fd: FormData) => admin(async (a) => void (await markNoPayment(a, id, str(fd, "note") || "No payment found")));
 export const reconcile = async (fd: FormData) => admin(async (a) => `${await reconcileCod(a, fd.getAll("ids").map(String), opt(fd, "note"))} collection(s) settled.`);
 export const refundStart = async (id: string, fd: FormData) => admin(async (a) => void (await initiateRefund(a, id, money(fd, "amount"), str(fd, "reason"))));
-export const refundDone = async (id: string, fd: FormData) => admin(async (a) => void (await completeRefund(a, id, str(fd, "reference"))));
+export const refundDone = async (id: string, fd: FormData) => admin(async (a) => void (await completeRefund(a, id, str(fd, "reference"), int(fd, "expected"))));
 
 // ---------- catalog ----------
 const seoOf = (fd: FormData) => ({ title: opt(fd, "seoTitle"), description: opt(fd, "seoDescription") });
@@ -265,8 +279,8 @@ export const saveCouponA = async (fd: FormData) =>
       value,
       minSubtotalPaise: money(fd, "minSubtotal"),
       maxDiscountPaise: optMoney(fd, "maxDiscount"),
-      startsAt: optDate(fd, "startsAt"),
-      endsAt: optDate(fd, "endsAt"),
+      startsAt: fromIstInput(str(fd, "startsAt")),
+      endsAt: fromIstInput(str(fd, "endsAt")),
       usageLimit: limit("usageLimit"),
       perCustomerLimit: limit("perCustomerLimit"),
       eligibleProductIds: ids("products"),

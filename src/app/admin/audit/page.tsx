@@ -32,7 +32,7 @@ export default async function Audit({ searchParams }: PageProps<"/admin/audit">)
         ))}
       </nav>
       <div className="overflow-x-auto rounded-2xl bg-white shadow-[var(--shadow-card)]">
-        <table className="w-full min-w-[640px] text-sm">
+        <table className="stack w-full min-w-[640px] text-sm">
           <tbody>
             {rows.map((r) => (
               <tr key={String(r._id)} className="border-b border-cream-100 align-top">

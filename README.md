@@ -2,7 +2,7 @@
 
 Customer storefront, admin portal and delivery-partner app for Varad Creation (Sadhana Society, Hadapsar, Pune): branded packaged Indori namkeen, snacks, bakery items and pickles, delivered across Pune and PCMC.
 
-- **Stack:** Next.js 16 (App Router, Cache Components, TypeScript), Tailwind CSS 4, MongoDB (native driver, transactions), Better Auth (phone + password, TOTP for admins), MiniMoth OTP, Cloudinary (photos), Vercel Cron.
+- **Stack:** Next.js 16 (App Router, Cache Components, TypeScript), Tailwind CSS 4, MongoDB (native driver, transactions), Better Auth (phone + password), MiniMoth OTP, Cloudinary (photos), Vercel Cron.
 - **Docs:** [Deployment & operations](docs/DEPLOYMENT.md) · [Compliance notes & launch checklist](docs/COMPLIANCE.md)
 
 ## Run it locally

@@ -40,7 +40,6 @@ export interface AuthUserDoc extends Document {
   accessExpiresAt?: Date | null;
   activeBatchId?: string | null;
   disabled?: boolean;
-  twoFactorEnabled?: boolean;
   createdAt: Date;
 }
 

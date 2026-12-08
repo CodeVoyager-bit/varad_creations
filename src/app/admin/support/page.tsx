@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ObjectId } from "mongodb";
 import { supportAck, supportResolve } from "@/app/actions/admin";
-import { ActionButton, ActionForm } from "@/components/admin-ui";
+import { ActionButton, ActionForm, QuickPick } from "@/components/admin-ui";
 import { Badge, Button, Card, EmptyState, fmtDate, Input } from "@/components/ui";
 import { C } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
@@ -52,7 +52,8 @@ export default async function Support() {
                     Acknowledge
                   </ActionButton>
                 )}
-                <ActionForm action={supportResolve.bind(null, String(t._id))} className="flex flex-1 gap-2">
+                <ActionForm action={supportResolve.bind(null, String(t._id))} className="flex flex-1 flex-wrap gap-2">
+                  <QuickPick name="resolution" options={["Refunded", "Replacement will be sent", "Explained on phone"]} />
                   <Input name="resolution" placeholder="Resolution shown to the customer" required />
                   <Button size="sm">Resolve</Button>
                 </ActionForm>

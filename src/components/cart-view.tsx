@@ -5,7 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import { quoteCart, type CartQuote } from "@/app/actions/public";
 import { rupees } from "@/lib/money";
 import { fromPrice, type ShopProduct } from "@/lib/shop-types";
-import { cart, MAX_QTY, useCart, type CartLine, type CartState } from "./cart-store";
+import { cart, MAX_QTY, useCart, useHydrated, type CartLine, type CartState } from "./cart-store";
 import { PackArt, ProductCard } from "./product-card";
 import { Button, ButtonLink, cx, EmptyState, Icon, Input, Notice } from "./ui";
 
@@ -165,11 +165,14 @@ export function CartView({ suggestions = [] }: { suggestions?: ShopProduct[] }) 
       if (local && local.pricePaise !== sv.unitPricePaise) cart.setQty({ ...local, pricePaise: sv.unitPricePaise, mrpPaise: sv.mrpPaise }, local.qty);
     });
   }, [q]);
+  const hydrated = useHydrated();
+  if (!hydrated) return <div className="h-64" />;
   if (!s.lines.length)
     return <EmptyState title="Your cart is empty" body="Browse our Indori favourites and add a few packs." action={<ButtonLink href="/products">Start shopping</ButtonLink>} />;
 
   const issues = new Map(q?.lines.filter((l) => l.issue).map((l) => [l.variantId, { kind: l.issue!, available: l.available }]));
-  const blocked = !q || issues.size > 0 || (q.quote.coupon && !q.quote.coupon.ok);
+  // signed out, a coupon can fail only because we don't know who they are yet, so never block sign-in on it
+  const blocked = !q || issues.size > 0 || (q.signedIn && q.quote.coupon && !q.quote.coupon.ok);
   return (
     <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_360px] md:items-start">
       <div className="min-w-0 space-y-3">

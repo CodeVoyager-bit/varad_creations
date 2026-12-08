@@ -31,7 +31,7 @@ export default async function Reviews({ searchParams }: { searchParams: Promise<
       </div>
       <nav className="flex flex-wrap gap-1">
         {TABS.map(([k, l]) => (
-          <Link key={k} href={`/admin/reviews?tab=${k}`} className={cx("rounded-full px-3 py-1.5 text-sm font-semibold", tab === k ? "bg-burgundy-600 text-white" : "bg-white")}>
+          <Link key={k} href={`/admin/reviews?tab=${k}`} className={cx("rounded-full px-3.5 py-2.5 text-sm font-semibold md:py-1.5", tab === k ? "bg-burgundy-600 text-white" : "bg-white")}>
             {l} ({counts.find((c) => c._id === k)?.n ?? 0})
           </Link>
         ))}
@@ -68,12 +68,12 @@ export default async function Reviews({ searchParams }: { searchParams: Promise<
                   </div>
                   <div className="flex shrink-0 gap-2">
                     {r.status !== "approved" && (
-                      <ActionButton size="sm" action={reviewDecision.bind(null, String(r._id), true)}>
+                      <ActionButton size="sm" action={reviewDecision.bind(null, String(r._id), true, r.createdAt.toISOString())}>
                         Publish
                       </ActionButton>
                     )}
                     {r.status !== "rejected" && (
-                      <ActionButton size="sm" variant="secondary" action={reviewDecision.bind(null, String(r._id), false)}>
+                      <ActionButton size="sm" variant="secondary" action={reviewDecision.bind(null, String(r._id), false, r.createdAt.toISOString())}>
                         {r.status === "approved" ? "Unpublish" : "Reject"}
                       </ActionButton>
                     )}

@@ -7,7 +7,8 @@ import { ledger } from "./orders";
 import { createPhoneUser } from "./users";
 
 const INVITE_TTL_HOURS = 2;
-const RESOLVED: OrderDoc["status"][] = ["delivered", "delivery_failed", "rescheduled", "cancelled"];
+// not "rescheduled": rescheduling takes an order out of its batch, so one still in a batch is waiting for pickup
+const RESOLVED: OrderDoc["status"][] = ["delivered", "delivery_failed", "cancelled"];
 
 type PartnerChoice = { type: "permanent"; userId: string } | { type: "temporary"; name: string; phone: string; accessHours: number };
 
@@ -128,7 +129,7 @@ async function endTempAccess(b: DeliveryBatchDoc) {
   await endUserSessions(b.partnerId);
 }
 
-async function maybeCompleteBatch(batchId?: ObjectId) {
+export async function maybeCompleteBatch(batchId?: ObjectId) {
   if (!batchId) return;
   const b = await C.deliveryBatches.findOne({ _id: batchId, status: ACTIVE_BATCH });
   if (!b) return;

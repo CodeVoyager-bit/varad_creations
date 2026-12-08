@@ -3,14 +3,14 @@ import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { APIError, createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { nextCookies } from "better-auth/next-js";
-import { phoneNumber, twoFactor } from "better-auth/plugins";
+import { phoneNumber } from "better-auth/plugins";
 import { ObjectId } from "mongodb";
 import { after } from "next/server";
 import { z } from "zod";
 import { client, db } from "./db";
 import { otpMode, sendOtp, verifyOtpWithProvider } from "@/server/otp";
 import { normalizePhone } from "@/server/core";
-import { redeemInvite } from "@/server/delivery-access";
+import { endUserSessions, redeemInvite } from "@/server/delivery-access";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
@@ -44,7 +44,13 @@ export const auth = betterAuth({
   baseURL: siteUrl,
   secret: process.env.BETTER_AUTH_SECRET,
   database: mongodbAdapter(db, { client }),
-  emailAndPassword: { enabled: true, minPasswordLength: 8, maxPasswordLength: 128 },
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: 8,
+    maxPasswordLength: 128,
+    // a reset must end any session someone else may be holding
+    onPasswordReset: async ({ user }) => endUserSessions(user.id),
+  },
   // phone + password is the only sign-in; OTP-login and email routes are switched off
   disabledPaths: [
     "/sign-up/email",
@@ -78,7 +84,6 @@ export const auth = betterAuth({
       "/sign-in/phone-number": { window: 300, max: 10 },
       "/phone-number/request-password-reset": { window: 600, max: 3 },
       "/phone-number/reset-password": { window: 600, max: 10 },
-      "/two-factor/verify-totp": { window: 300, max: 10 },
     },
   },
   advanced: {
@@ -109,7 +114,6 @@ export const auth = betterAuth({
       },
       ...(otpMode === "minimoth" ? { verifyOTP: ({ phoneNumber, code }) => verifyOtpWithProvider(phoneNumber, code) } : {}),
     }),
-    twoFactor({ issuer: "Varad Creation Admin" }),
     deliveryInvite(),
     nextCookies(),
   ],

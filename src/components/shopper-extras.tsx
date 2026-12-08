@@ -5,14 +5,12 @@ import { useEffect, useState, useSyncExternalStore, useTransition } from "react"
 import { buyAgainProductIds, reorderLines } from "@/app/actions/customer";
 import { authClient } from "@/lib/auth-client";
 import type { ShopProduct } from "@/lib/shop-types";
-import { cart, qtyOf } from "./cart-store";
+import { cart, qtyOf, useHydrated } from "./cart-store";
 import { ProductGrid, ProductRow } from "./catalog";
 import { recent, useRecent, useSaved } from "./device-lists";
 import { ButtonLink, cx, EmptyState, Icon } from "./ui";
 
 const byIds = (ids: string[], products: ShopProduct[]) => ids.map((id) => products.find((p) => p.id === id)).filter((p): p is ShopProduct => !!p);
-/** false during server render and hydration, so device-only lists don't flash an empty state */
-const useHydrated = () => useSyncExternalStore(() => () => {}, () => true, () => false);
 
 /** Keeps an in-progress order page current, without interrupting someone typing in a form. */
 export function AutoRefresh({ every = 30_000 }: { every?: number }) {

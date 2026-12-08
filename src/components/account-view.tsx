@@ -14,6 +14,7 @@ export function AccountView({ user, addresses }: { user: { name: string; phone: 
   const [msg, setMsg] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
   const [pending, start] = useTransition();
   const [pw, setPw] = useState({ current: "", next: "" });
+  const [pwMsg, setPwMsg] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
 
   return (
     <div className="space-y-4">
@@ -105,8 +106,8 @@ export function AccountView({ user, addresses }: { user: { name: string; phone: 
             e.preventDefault();
             start(async () => {
               const r = await authClient.changePassword({ currentPassword: pw.current, newPassword: pw.next, revokeOtherSessions: true });
-              setMsg(r.error ? { tone: "bad", text: "Current password is incorrect, or the new one is too short." } : { tone: "good", text: "Password changed. Other devices were signed out." });
-              setPw({ current: "", next: "" });
+              setPwMsg(r.error ? { tone: "bad", text: "Current password is incorrect, or the new one is too short." } : { tone: "good", text: "Password changed. Other devices were signed out." });
+              if (!r.error) setPw({ current: "", next: "" });
             });
           }}
         >
@@ -116,6 +117,7 @@ export function AccountView({ user, addresses }: { user: { name: string; phone: 
           <Field label="New password" hint="At least 8 characters.">
             <Input type="password" autoComplete="new-password" minLength={8} required value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
           </Field>
+          {pwMsg && <Notice tone={pwMsg.tone} className="sm:col-span-2">{pwMsg.text}</Notice>}
           <Button variant="secondary" disabled={pending} className="sm:col-span-2 sm:justify-self-start">
             Update password
           </Button>
@@ -138,8 +140,9 @@ export function AccountView({ user, addresses }: { user: { name: string; phone: 
         onClick={() =>
           start(async () => {
             await authClient.signOut();
-            router.replace("/");
-            router.refresh();
+            // full load on purpose: Next keeps recent pages mounted, which would leave this person's details for the next one
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+            window.location.assign("/");
           })
         }
       >

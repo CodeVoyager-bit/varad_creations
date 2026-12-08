@@ -3,9 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ObjectId } from "mongodb";
 import { editProductImages, saveProductA, saveVariantA, uploadProductImage } from "@/app/actions/admin";
-import { ActionButton, ActionForm } from "@/components/admin-ui";
+import { ActionButton, ActionForm, UploadForm } from "@/components/admin-ui";
 import { ImagePicker } from "@/components/image-picker";
-import { Button, Card, Field, Input, Notice, Select, Textarea } from "@/components/ui";
+import { Button, Card, Field, Input, Notice, Textarea, Choice } from "@/components/ui";
 import { C } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import type { ProductDoc, VariantDoc } from "@/lib/types";
@@ -73,44 +73,10 @@ export default async function EditProduct({ params }: PageProps<"/admin/products
           <Field label="Product name" className="sm:col-span-2">
             <Input name="name" defaultValue={p.name} required />
           </Field>
-          <Field label="Brand">
-            <Select name="brandId" defaultValue={p.brandId ? String(p.brandId) : ""} required>
-              <option value="" disabled>
-                Choose…
-              </option>
-              {brands.map((b) => (
-                <option key={String(b._id)} value={String(b._id)}>
-                  {b.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Category">
-            <Select name="categoryId" defaultValue={p.categoryId ? String(p.categoryId) : ""} required>
-              <option value="" disabled>
-                Choose…
-              </option>
-              {cats.map((c) => (
-                <option key={String(c._id)} value={String(c._id)}>
-                  {c.name}
-                  {c.visible ? "" : " (hidden)"}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Type">
-            <Select name="kind" defaultValue={p.kind}>
-              <option value="food">Food</option>
-              <option value="nonfood">Non-food (e.g. Tupperware)</option>
-            </Select>
-          </Field>
-          <Field label="Status">
-            <Select name="status" defaultValue={p.status}>
-              <option value="draft">Draft (hidden)</option>
-              <option value="active">Active (on sale)</option>
-              <option value="discontinued">Discontinued (page stays, not sold, not indexed)</option>
-            </Select>
-          </Field>
+          <Choice label="Brand" name="brandId" required defaultValue={p.brandId ? String(p.brandId) : ""} options={brands.map((b) => [String(b._id), b.name] as const)} className="sm:col-span-2" />
+          <Choice label="Category" name="categoryId" required defaultValue={p.categoryId ? String(p.categoryId) : ""} options={cats.map((c) => [String(c._id), c.visible ? c.name : `${c.name} (hidden)`] as const)} className="sm:col-span-2" />
+          <Choice label="Type" name="kind" defaultValue={p.kind} options={[["food", "Food"], ["nonfood", "Non-food"]]} />
+          <Choice label="Status" name="status" defaultValue={p.status} options={[["draft", "Draft (hidden)"], ["active", "On sale"], ["discontinued", "Discontinued"]]} hint="Discontinued keeps the page but stops sales." />
           <Field label="Description" className="sm:col-span-2">
             <Textarea name="description" defaultValue={p.description} rows={3} />
           </Field>
@@ -120,22 +86,16 @@ export default async function EditProduct({ params }: PageProps<"/admin/products
           <Field label="URL slug" hint="Leave blank to generate. Changing it redirects the old URL.">
             <Input name="slug" defaultValue={p.slug} />
           </Field>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="bestseller" defaultChecked={p.bestseller} className="accent-burgundy-600" /> Show in Bestsellers
+          <label className="flex min-h-11 items-center gap-3 text-sm">
+            <input type="checkbox" name="bestseller" defaultChecked={p.bestseller} className="size-5 accent-burgundy-600" /> Show in Bestsellers
           </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="featured" defaultChecked={p.featured} className="accent-burgundy-600" /> Show in Featured
+          <label className="flex min-h-11 items-center gap-3 text-sm">
+            <input type="checkbox" name="featured" defaultChecked={p.featured} className="size-5 accent-burgundy-600" /> Show in Featured
           </label>
         </Card>
         <Card className="grid gap-3 p-4 sm:grid-cols-2">
           <h2 className="font-semibold sm:col-span-2">Food label information</h2>
-          <Field label="Veg / non-veg (as declared on pack)">
-            <Select name="food.dietary" defaultValue={f.dietary ?? ""}>
-              <option value="">Not entered</option>
-              <option value="veg">Vegetarian (green mark on pack)</option>
-              <option value="nonveg">Non-vegetarian (brown mark on pack)</option>
-            </Select>
-          </Field>
+          <Choice label="Veg / non-veg (as declared on pack)" name="food.dietary" defaultValue={f.dietary ?? ""} options={[["", "Not entered"], ["veg", "Veg (green mark)"], ["nonveg", "Non-veg (brown mark)"]]} className="sm:col-span-2" />
           {food.map(([k, label, long]) => (
             <Field key={k} label={label} className={long ? "sm:col-span-2" : ""}>
               {long ? <Textarea name={`food.${k}`} defaultValue={f[k]} rows={2} /> : <Input name={`food.${k}`} defaultValue={f[k]} />}
@@ -187,10 +147,10 @@ export default async function EditProduct({ params }: PageProps<"/admin/products
                   </li>
                 ))}
               </ul>
-              <ActionForm action={uploadProductImage.bind(null, id, field)} resetOnSuccess className="space-y-2">
-                <ImagePicker name="files" multiple required label={field === "images" ? "Add product photos" : "Add label photos"} hint="Select several at once · JPEG, PNG or WebP · up to 5 MB each" />
+              <UploadForm action={uploadProductImage.bind(null, id, field)} className="space-y-2">
+                <ImagePicker name="files" multiple required label={field === "images" ? "Add product photos" : "Add label photos"} hint="Select several at once · JPEG, PNG or WebP · up to 4 MB each" />
                 <Button size="sm">Upload</Button>
-              </ActionForm>
+              </UploadForm>
             </Card>
           ))}
           <Card className="space-y-3 p-4">
@@ -206,13 +166,7 @@ export default async function EditProduct({ params }: PageProps<"/admin/products
                 <Field label="Net qty">
                   <Input name="netQty" defaultValue={v?.netQty} inputMode="decimal" placeholder="250" />
                 </Field>
-                <Field label="Unit">
-                  <Select name="netUnit" defaultValue={v?.netUnit ?? "g"}>
-                    {["g", "kg", "ml", "l", "pc"].map((u) => (
-                      <option key={u}>{u}</option>
-                    ))}
-                  </Select>
-                </Field>
+                <Choice label="Unit" name="netUnit" defaultValue={v?.netUnit ?? "g"} options={["g", "kg", "ml", "l", "pc"].map((u) => [u, u] as const)} className="sm:col-span-2" />
                 <Field label="MRP ₹">
                   <Input name="mrp" defaultValue={rs(v?.mrpPaise)} inputMode="decimal" required />
                 </Field>

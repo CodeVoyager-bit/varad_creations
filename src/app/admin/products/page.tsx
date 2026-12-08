@@ -28,7 +28,7 @@ export default async function Products({ searchParams }: PageProps<"/admin/produ
         </div>
       </div>
       <div className="overflow-x-auto rounded-2xl bg-white shadow-[var(--shadow-card)]">
-        <table className="w-full min-w-[720px] text-sm">
+        <table className="stack w-full min-w-[720px] text-sm">
           <thead className="border-b border-cream-200 text-left text-xs uppercase text-ink-500">
             <tr>
               <th className="p-3">Product</th>
@@ -57,7 +57,7 @@ export default async function Products({ searchParams }: PageProps<"/admin/produ
                     {cat && !cat.visible && <span className="block text-xs text-ink-500">category hidden</span>}
                   </td>
                   <td className="p-3">{vs.map((v) => `${v.label} ${rupees(v.pricePaise)}`).join(", ") || <span className="text-danger-600">none</span>}</td>
-                  <td className="p-3 tabular-nums">
+                  <td data-label="Stock free / held:" className="p-3 tabular-nums">
                     {vs.map((v) => (
                       <span key={String(v._id)} className={`block ${v.available <= v.lowStockThreshold ? "font-semibold text-saffron-700" : ""}`}>
                         {v.label}: {v.available} / {v.reserved}

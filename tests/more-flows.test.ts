@@ -12,6 +12,7 @@ import imageLoader from "@/lib/image-loader";
 import { orderUpdateMessages } from "@/lib/order-messages";
 import { markRestockNotified, requestRestock, restockWaitlist } from "@/server/restock";
 import { moderateReview, publicName, submitReview } from "@/server/reviews";
+import { addAdmin, removeAdmin } from "@/server/users";
 
 const admin: Actor = { id: "admin1", role: "admin", name: "Admin" };
 let n = 0;
@@ -130,12 +131,39 @@ describe("verified-buyer reviews", () => {
     expect(all).toHaveLength(1);
     expect(all[0]).toMatchObject({ rating: 5, status: "pending", name: "Asha P." });
     expect(all[0].text).toBeUndefined();
-    await moderateReview(admin, String(all[0]._id), true);
+    // an edit made after the admin loaded the page must not be published unread
+    await expect(moderateReview(admin, String(all[0]._id), true, new Date(0).toISOString())).rejects.toThrow(/changed/);
+    await moderateReview(admin, String(all[0]._id), true, all[0].createdAt.toISOString());
     expect((await C.reviews.findOne({ _id: all[0]._id }))!.status).toBe("approved");
     // editing sends it back for checking
     await submitReview(user, { orderId: id, productId, rating: 3, text: "Crisp   and fresh" });
     expect(await C.reviews.findOne({ _id: all[0]._id })).toMatchObject({ status: "pending", rating: 3, text: "Crisp and fresh" });
     expect(publicName("Krish")).toBe("Krish");
+  });
+});
+
+describe("adding and removing admins", () => {
+  it("creates new ones, promotes customers, refuses partners and self-removal", async () => {
+    const me: Actor = { id: new ObjectId().toHexString(), role: "admin", name: "Owner" };
+    expect(await addAdmin(me, { name: "New Admin", phone: "9844444441" })).toMatchObject({ existing: false });
+    const created = (await C.users.findOne({ phoneNumber: "+919844444441" }))!;
+    expect(created.role).toBe("admin");
+    await expect(addAdmin(me, { name: "Again", phone: "9844444441" })).rejects.toThrow(/already an admin/);
+
+    const cust = new ObjectId();
+    await C.users.insertOne({ _id: cust, name: "Regular", email: `${cust}@t.invalid`, phoneNumber: "+919844444442", role: "customer", createdAt: new Date() });
+    await C.sessions.insertOne({ userId: cust, token: "t1" });
+    expect(await addAdmin(me, { name: "", phone: "9844444442" })).toMatchObject({ name: "Regular", existing: true });
+    expect((await C.users.findOne({ _id: cust }))!.role).toBe("admin");
+    expect(await C.sessions.countDocuments({ userId: cust })).toBe(0);
+
+    const rider = new ObjectId();
+    await C.users.insertOne({ _id: rider, name: "Rider", email: `${rider}@t.invalid`, phoneNumber: "+919844444443", role: "delivery", createdAt: new Date() });
+    await expect(addAdmin(me, { name: "R", phone: "9844444443" })).rejects.toThrow(/delivery partner/);
+
+    await expect(removeAdmin(me, me.id)).rejects.toThrow(/your own/);
+    await removeAdmin(me, String(created._id));
+    expect((await C.users.findOne({ _id: created._id }))!.role).toBe("customer");
   });
 });
 

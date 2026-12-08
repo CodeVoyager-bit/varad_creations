@@ -55,7 +55,7 @@ export default async function Payments() {
         <p className="mb-2 text-xs text-ink-500">Delivery partners recorded these collections. Settle them only after you receive the cash / UPI transfer from the partner.</p>
         {codByPartner.length ? (
           codByPartner.map(([pid, list]) => (
-            <ActionForm key={pid} action={reconcile} confirm="Confirm you have received this money from the partner." className="mb-3 rounded-xl border border-cream-200 p-3">
+            <ActionForm key={pid} action={reconcile} resetOnSuccess confirm="Confirm you have received this money from the partner." className="mb-3 rounded-xl border border-cream-200 p-3">
               <div id={`cod-${pid}`}>
                 <p className="mb-1 flex items-center gap-2 font-semibold">
                   <SelectAll name="ids" formId={`cod-${pid}`} /> {partnerName(pid)} · {rupees(list.reduce((a, o) => a + o.cod!.collectedPaise, 0))}

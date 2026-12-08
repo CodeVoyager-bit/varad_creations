@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { cx, Icon } from "./ui";
 
 const ACCEPT = ["image/jpeg", "image/png", "image/webp"];
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024; // matches the server
 const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
 
 /**
@@ -17,7 +17,7 @@ export function ImagePicker({
   multiple,
   required,
   label = "Choose image",
-  hint = "JPEG, PNG or WebP · up to 5 MB",
+  hint = "JPEG, PNG or WebP · up to 4 MB",
   onFiles,
 }: {
   name?: string;
@@ -53,7 +53,7 @@ export function ImagePicker({
     const bad = files.find((f) => !ACCEPT.includes(f.type) || f.size > MAX_BYTES);
     if (bad) {
       clear();
-      return setError(!ACCEPT.includes(bad.type) ? `“${bad.name}” isn’t a JPEG, PNG or WebP image.` : `“${bad.name}” is ${kb(bad.size)} — the limit is 5 MB.`);
+      return setError(!ACCEPT.includes(bad.type) ? `“${bad.name}” isn’t a JPEG, PNG or WebP image.` : `“${bad.name}” is ${kb(bad.size)} — the limit is 4 MB.`);
     }
     setError("");
     setPicked((p) => (p.forEach((x) => URL.revokeObjectURL(x.url)), files.map((file) => ({ file, url: URL.createObjectURL(file) }))));
@@ -106,7 +106,8 @@ export function ImagePicker({
               </button>
             )}
           </span>
-          <span id={`${id}-hint`} className="mt-1 block truncate text-xs text-ink-500" aria-live="polite">
+          {/* wraps anywhere: a one-line hint stretched whole forms past a phone's width */}
+          <span id={`${id}-hint`} className="mt-1 block text-xs text-ink-500 [overflow-wrap:anywhere]" aria-live="polite">
             {picked.length ? `${picked.length === 1 ? picked[0].file.name : `${picked.length} photos`} · ${kb(picked.reduce((a, x) => a + x.file.size, 0))} — ready to upload` : `${hint} · or drop ${multiple ? "files" : "a file"} here`}
           </span>
         </span>

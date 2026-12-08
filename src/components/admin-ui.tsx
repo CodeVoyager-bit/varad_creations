@@ -1,39 +1,83 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import type { AdminResult } from "@/app/actions/admin";
-import { Button, cx, Notice, type ButtonProps } from "./ui";
+import { Button, cx, Notice, onFormSubmit, type ButtonProps } from "./ui";
 
 type Act = (fd: FormData) => Promise<AdminResult>;
 
 /** Server-action form with pending, error and success states. Refreshes server data on success. */
 export function ActionForm({ action, children, className, confirm, resetOnSuccess, onDone }: { action: Act; children: React.ReactNode; className?: string; confirm?: string; resetOnSuccess?: boolean; onDone?: (r: AdminResult) => void }) {
   const router = useRouter();
-  const ref = useRef<HTMLFormElement>(null);
   const [res, setRes] = useState<AdminResult | null>(null);
   const [pending, start] = useTransition();
   return (
     <form
-      ref={ref}
       className={className}
-      action={(fd) =>
+      onSubmit={onFormSubmit((fd, form) => {
+        if (confirm && !window.confirm(confirm)) return;
         start(async () => {
-          if (confirm && !window.confirm(confirm)) return;
           const r = await action(fd);
           setRes(r);
           onDone?.(r);
           if (r.ok) {
-            if (resetOnSuccess) ref.current?.reset();
+            if (resetOnSuccess) form.reset();
             router.refresh();
           }
-        })
-      }
+        });
+      })}
     >
       <fieldset disabled={pending} className="contents">
         {children}
       </fieldset>
       {res && (res.ok ? res.message && <Notice tone="good" className="mt-2">{res.message}</Notice> : <Notice tone="bad" className="mt-2">{res.error}</Notice>)}
     </form>
+  );
+}
+
+/** One-tap suggestions for a field in the same form; what's filled in can still be edited. */
+export function QuickPick({ name, options }: { name: string; options: (string | [label: string, value: string])[] }) {
+  return (
+    <div className="flex w-full flex-wrap gap-1.5">
+      {options.map((o) => {
+        const [label, value] = typeof o === "string" ? [o, o] : o;
+        return (
+          <button
+            key={label}
+            type="button"
+            onClick={(e) => {
+              const el = e.currentTarget.form?.elements.namedItem(name);
+              if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.value = value;
+            }}
+            className="min-h-11 cursor-pointer rounded-full bg-cream-100 px-3.5 text-sm text-ink-700 ring-1 ring-black/5 hover:bg-cream-200 active:scale-[0.97] md:min-h-9"
+          >
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Photo upload, one request per file, so several large photos don't exceed the request size limit. */
+export function UploadForm({ action, children, className }: { action: Act; children: React.ReactNode; className?: string }) {
+  return (
+    <ActionForm
+      resetOnSuccess
+      className={className}
+      action={async (fd) => {
+        let r: AdminResult = { ok: true };
+        for (const file of fd.getAll("files")) {
+          const one = new FormData();
+          one.set("files", file);
+          r = await action(one);
+          if (!r.ok) break;
+        }
+        return r;
+      }}
+    >
+      {children}
+    </ActionForm>
   );
 }
 

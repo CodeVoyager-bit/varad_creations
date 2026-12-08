@@ -17,9 +17,9 @@ import {
   reschedule,
   verifyPayment,
 } from "@/app/actions/admin";
-import { ActionButton, ActionForm, Disclosure } from "@/components/admin-ui";
+import { ActionButton, ActionForm, Disclosure, QuickPick } from "@/components/admin-ui";
 import { addressLines, Bill, ItemList, StatusBadges } from "@/components/order-bits";
-import { Button, Card, Field, fmtDate, Icon, Input, Notice, Select, Textarea } from "@/components/ui";
+import { Button, Card, Field, fmtDate, Icon, Input, Notice, Select, Textarea, Choice } from "@/components/ui";
 import { C, plain } from "@/lib/db";
 import { rupees } from "@/lib/money";
 import { orderUpdateMessages } from "@/lib/order-messages";
@@ -30,6 +30,8 @@ import { FAILURE_REASONS } from "@/server/delivery";
 import { lapseIfDue } from "@/server/orders";
 import { loadSettings } from "@/server/settings";
 import { signFileUrl } from "@/server/storage";
+import { toIstInput } from "@/lib/ist";
+import { nowMs } from "@/server/core";
 
 export const metadata = { title: "Order" };
 
@@ -51,7 +53,10 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
   const products = variants.length ? await C.products.find({ _id: { $in: variants.map((v) => v.productId) } }, { projection: { name: 1 } }).toArray() : [];
   const proof = o.upi?.proofFileId ? signFileUrl(o.upi.proofFileId) : null;
   const refundable = o.amountReceivedPaise - o.refundedPaise - o.refundPendingPaise;
+  const sameRef = o.upi?.reference ? await C.orders.find({ "upi.reference": o.upi.reference, _id: { $ne: doc._id } }, { projection: { number: 1 } }).limit(5).toArray() : [];
   const phone = o.address.phone.replace(/\D/g, "");
+  // yyyy-mm-dd in India time, `n` days from today, for one-tap rescheduling
+  const day = (n: number) => toIstInput(new Date(nowMs() + n * 86400_000)).slice(0, 10);
   const mapUrl = o.address.lat != null ? `https://www.google.com/maps/search/?api=1&query=${o.address.lat},${o.address.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressLines(o.address).slice(1).join(", "))}`;
   const awaitingVerify = o.paymentMethod === "upi" && ["awaiting_payment", "verification_pending"].includes(o.paymentStatus) && o.status !== "cancelled";
 
@@ -71,11 +76,16 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
         <StatusBadges o={o} />
       </div>
       {o.exception && <Notice tone="bad" title="Needs attention">{o.exception}</Notice>}
+      {sameRef.length > 0 && (
+        <Notice tone="bad" title="Same UPI transaction ID on another order">
+          {o.upi?.reference} is also on {sameRef.map((x) => x.number).join(", ")}. Check that the money really arrived for this order before verifying.
+        </Notice>
+      )}
       {o.stock === "released" && o.status === "placed" && <Notice tone="warn">The stock hold for this order expired. Stock will be re-checked when you accept it.</Notice>}
       {o.substitution?.status === "pending" && <Notice tone="info">Substitution sent {fmtDate(o.substitution.proposedAt)} — waiting for the customer.</Notice>}
       {o.substitution?.status === "rejected" && <Notice tone="warn">The customer declined the proposed substitution. Call them, or cancel and refund.</Notice>}
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-4">
           {/* next steps */}
           <Card className="space-y-3 p-4">
@@ -104,6 +114,9 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
                   <Field label="Note (optional)" className="sm:col-span-2">
                     <Input name="note" placeholder="e.g. seen in HDFC statement" />
                   </Field>
+                  <div className="sm:col-span-3">
+                    <QuickPick name="note" options={["Seen in bank statement", "Seen in UPI app"]} />
+                  </div>
                   <label className="flex items-center gap-2 text-sm sm:col-span-2">
                     <input type="checkbox" name="accept" defaultChecked className="accent-burgundy-600" /> Also accept the order (starts the 48-hour window)
                   </label>
@@ -133,7 +146,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
                   </Button>
                 </ActionForm>
                 {o.paymentStatus === "verification_pending" && (
-                  <ActionForm action={noPayment.bind(null, o._id)} className="flex gap-2">
+                  <ActionForm action={noPayment.bind(null, o._id)} className="flex flex-wrap gap-2">
                     <Input name="note" placeholder="Checked: no payment received" />
                     <Button size="sm" variant="ghost">
                       No payment
@@ -176,10 +189,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
                   <ActionForm action={adminDelivered.bind(null, o._id)} className="space-y-2">
                     {o.paymentMethod === "cod" && o.paymentStatus === "cod_due" && (
                       <>
-                        <Select name="method" defaultValue="cash">
-                          <option value="cash">Collected in cash</option>
-                          <option value="upi">Collected by UPI</option>
-                        </Select>
+                        <Choice label="Collected by" name="method" defaultValue="cash" options={[["cash", "Cash"], ["upi", "UPI"]]} />
                         <Input name="amount" defaultValue={(o.pricing.totalPaise / 100).toFixed(2)} aria-label="Amount collected" />
                         <Input name="reference" placeholder="UPI ref (if UPI)" />
                       </>
@@ -194,11 +204,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
                 </Disclosure>
                 <Disclosure label="Delivery unsuccessful">
                   <ActionForm action={adminFailed.bind(null, o._id)} className="space-y-2">
-                    <Select name="reason">
-                      {FAILURE_REASONS.map((r) => (
-                        <option key={r}>{r}</option>
-                      ))}
-                    </Select>
+                    <Choice label="What happened?" name="reason" options={FAILURE_REASONS.map((r) => [r, r] as const)} />
                     <Input name="note" placeholder="Note" />
                     <Button size="sm" variant="danger">
                       Record failed attempt
@@ -213,12 +219,13 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
                   <Input type="date" name="date" required />
                 </Field>
                 <Input name="note" placeholder="Agreed with customer…" className="max-w-xs" />
+                <QuickPick name="date" options={[["Today", day(0)], ["Tomorrow", day(1)], ["Day after", day(2)]]} />
                 <Button size="sm">Reschedule</Button>
               </ActionForm>
             )}
             {["confirmed", "packing"].includes(o.status) && o.substitution?.status !== "pending" && (
               <Disclosure label="Propose substitution / remove items">
-                <ActionForm action={proposeSub.bind(null, o._id)} className="space-y-2 text-sm">
+                <ActionForm action={proposeSub.bind(null, o._id)} resetOnSuccess className="space-y-2 text-sm">
                   <p className="text-ink-500">Change quantities (0 removes) or pick a replacement. The customer must approve before anything changes.</p>
                   {o.items.map((it, i) => (
                     <div key={i} className="grid gap-2 sm:grid-cols-[1fr_90px_1fr]">
@@ -247,6 +254,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
               <Disclosure label="Cancel order" variant="ghost">
                 <ActionForm action={adminCancel.bind(null, o._id)} confirm="Cancel this order? Stock is released; paid amounts move to refund pending." className="space-y-2">
                   <Input name="reason" required placeholder="Reason (shown to the customer)" />
+                  <QuickPick name="reason" options={["Customer asked", "Out of stock", "Can't deliver there", "Payment not received"]} />
                   <Button size="sm" variant="danger">
                     Cancel order
                   </Button>
@@ -288,9 +296,10 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
             <div className="mt-3 flex flex-wrap gap-2">
               {refundable > 0 && ["paid", "collection_recorded", "partially_refunded"].includes(o.paymentStatus) && (
                 <Disclosure label="Start a refund">
-                  <ActionForm action={refundStart.bind(null, o._id)} className="space-y-2">
+                  <ActionForm action={refundStart.bind(null, o._id)} resetOnSuccess className="space-y-2">
                     <Input name="amount" placeholder={`Up to ${(refundable / 100).toFixed(2)}`} required inputMode="decimal" />
                     <Input name="reason" placeholder="Reason (e.g. damaged item)" required />
+                    <QuickPick name="reason" options={["Item damaged", "Item missing", "Wrong item", "Order cancelled"]} />
                     <Button size="sm">Open refund</Button>
                   </ActionForm>
                 </Disclosure>
@@ -298,6 +307,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
               {o.paymentStatus === "refund_pending" && (
                 <Disclosure label={`Complete refund of ${rupees(o.refundPendingPaise)}`} variant="primary">
                   <ActionForm action={refundDone.bind(null, o._id)} confirm="Only confirm after the money has actually been sent." className="space-y-2">
+                    <input type="hidden" name="expected" value={o.refundPendingPaise} />
                     <Input name="reference" placeholder="Refund UTR / reference" required />
                     <Button size="sm" variant="success">
                       Mark refund completed

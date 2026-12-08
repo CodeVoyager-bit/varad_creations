@@ -5,6 +5,8 @@ import { rateLimit } from "@/server/core";
 import { geoAttribution, reverseGeocode } from "@/server/geo";
 import { buildQuote, processReservationExpiries, type CartLineInput } from "@/server/orders";
 import { loadSettings, serviceability } from "@/server/settings";
+import { revalidateTag } from "next/cache";
+import { TAGS } from "@/server/storefront";
 
 export async function checkPincode(pincode: string) {
   const s = await loadSettings();
@@ -16,7 +18,7 @@ export async function quoteCart(lines: CartLineInput[], couponCode?: string) {
   if (!Array.isArray(lines)) return null;
   if (!(await rateLimit(`quote:${await clientIp()}`, 120, 60))) return null;
   const session = await getSession();
-  await processReservationExpiries();
+  if (await processReservationExpiries()) revalidateTag(TAGS.catalog, "max"); // freed stock shows again
   const { views, quote, settings } = await buildQuote(lines, { userId: session?.user.id, couponCode });
   return {
     lines: views,

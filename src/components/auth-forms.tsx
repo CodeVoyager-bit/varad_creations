@@ -4,9 +4,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { completeRegistration, startRegistration } from "@/app/actions/auth";
 import { authClient } from "@/lib/auth-client";
+import { safeNext } from "@/lib/safe-next";
 import { Button, Field, Input, Notice } from "./ui";
 
-const safeNext = (n: string | null) => (n && n.startsWith("/") && !n.startsWith("//") ? n : null);
 const e164 = (ten: string) => `+91${ten}`;
 
 function PhoneInput({ value, onChange, autoFocus }: { value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
@@ -51,8 +51,6 @@ export function LoginForm() {
   const sp = useSearchParams();
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
-  const [totp, setTotp] = useState("");
-  const [needTotp, setNeedTotp] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const next = safeNext(sp.get("next"));
@@ -68,16 +66,9 @@ export function LoginForm() {
     setErr("");
     setBusy(true);
     try {
-      if (needTotp) {
-        const r = await authClient.twoFactor.verifyTotp({ code: totp.trim(), trustDevice: false });
-        if (r.error) return setErr("That code didn't work. Check your authenticator app and try again.");
-        return done("admin");
-      }
       const r = await authClient.signIn.phoneNumber({ phoneNumber: e164(phone), password, rememberMe: true });
       if (r.error) return setErr(r.error.status === 429 ? "Too many attempts. Please wait a few minutes." : "Incorrect mobile number or password.");
-      const data = r.data as { twoFactorRedirect?: boolean; user?: { role?: string } };
-      if (data?.twoFactorRedirect) return setNeedTotp(true);
-      done(data?.user?.role);
+      done((r.data as { user?: { role?: string } })?.user?.role);
     } finally {
       setBusy(false);
     }
@@ -86,30 +77,20 @@ export function LoginForm() {
   return (
     <form onSubmit={submit} className="space-y-4">
       {sp.get("reason") === "expired" && <Notice tone="warn">For security, admin sessions expire after 12 hours. Please sign in again.</Notice>}
-      {needTotp ? (
-        <Field label="6-digit code from your authenticator app">
-          <Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus value={totp} onChange={(e) => setTotp(e.target.value.replace(/\D/g, ""))} />
-        </Field>
-      ) : (
-        <>
-          <PhoneInput value={phone} onChange={setPhone} />
-          <PasswordInput label="Password" value={password} onChange={setPassword} autoComplete="current-password" />
-        </>
-      )}
+      <PhoneInput value={phone} onChange={setPhone} />
+      <PasswordInput label="Password" value={password} onChange={setPassword} autoComplete="current-password" />
       {err && <Notice tone="bad">{err}</Notice>}
-      <Button block size="lg" disabled={busy || (!needTotp && phone.length !== 10)}>
-        {busy ? "Please wait…" : needTotp ? "Verify" : "Sign in"}
+      <Button block size="lg" disabled={busy || phone.length !== 10}>
+        {busy ? "Please wait…" : "Sign in"}
       </Button>
-      {!needTotp && (
-        <div className="flex justify-between text-sm">
-          <Link href="/forgot-password" className="font-semibold text-burgundy-700 hover:underline">
-            Forgot password?
-          </Link>
-          <Link href={`/register${next ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-semibold text-burgundy-700 hover:underline">
-            Create an account
-          </Link>
-        </div>
-      )}
+      <div className="flex justify-between text-sm">
+        <Link href="/forgot-password" className="font-semibold text-burgundy-700 hover:underline">
+          Forgot password?
+        </Link>
+        <Link href={`/register${next ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-semibold text-burgundy-700 hover:underline">
+          Create an account
+        </Link>
+      </div>
     </form>
   );
 }

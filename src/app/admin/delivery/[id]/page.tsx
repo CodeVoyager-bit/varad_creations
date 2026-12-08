@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ObjectId } from "mongodb";
 import { reissueInviteA, revokeBatchA } from "@/app/actions/admin";
 import { ReissueButton } from "@/components/admin-delivery";
-import { ActionForm, Disclosure } from "@/components/admin-ui";
+import { ActionForm, Disclosure, QuickPick } from "@/components/admin-ui";
 import { StatusBadges } from "@/components/order-bits";
 import { Badge, Button, Card, fmtDate, Input } from "@/components/ui";
 import { C, plain } from "@/lib/db";
@@ -51,7 +51,8 @@ export default async function Batch({ params }: PageProps<"/admin/delivery/[id]"
         )}
         {active && (
           <Disclosure label="Revoke batch access" variant="ghost">
-            <ActionForm action={revokeBatchA.bind(null, String(b._id))} confirm="Revoke access? Undelivered ready orders return to the dispatch queue." className="flex gap-2">
+            <ActionForm action={revokeBatchA.bind(null, String(b._id))} confirm="Revoke access? Undelivered ready orders return to the dispatch queue." className="flex flex-wrap gap-2">
+              <QuickPick name="reason" options={["Partner unavailable", "Wrong batch", "Link shared by mistake"]} />
               <Input name="reason" placeholder="Reason" />
               <Button size="sm" variant="danger">
                 Revoke

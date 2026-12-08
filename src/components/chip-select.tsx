@@ -1,16 +1,18 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cx, Icon } from "./ui";
 
 /**
  * Multi-select as tappable chips (native checkboxes underneath, so forms submit as before).
  * Replaces <select multiple>, which needs Ctrl/Cmd-click and clips on phones.
  */
+const NONE: string[] = [];
+
 export function ChipSelect({
   name,
   label,
   options,
-  defaultValue = [],
+  defaultValue = NONE,
   emptyMeans = "Applies to all",
   searchable,
 }: {
@@ -23,6 +25,14 @@ export function ChipSelect({
 }) {
   const [picked, setPicked] = useState<string[]>(defaultValue);
   const [q, setQ] = useState("");
+  const box = useRef<HTMLFieldSetElement>(null);
+  // a form reset (after creating a record) must clear the chips too, or they'd lie about what's checked
+  useEffect(() => {
+    const form = box.current?.form;
+    const clear = () => setPicked(defaultValue);
+    form?.addEventListener("reset", clear);
+    return () => form?.removeEventListener("reset", clear);
+  }, [defaultValue]);
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
     return t ? options.filter((o) => o.label.toLowerCase().includes(t) || picked.includes(o.value)) : options;
@@ -30,7 +40,7 @@ export function ChipSelect({
   const toggle = (v: string) => setPicked((p) => (p.includes(v) ? p.filter((x) => x !== v) : [...p, v]));
 
   return (
-    <fieldset className="min-w-0">
+    <fieldset ref={box} className="min-w-0">
       <legend className="mb-1 flex w-full items-center justify-between gap-2 text-sm font-medium text-ink-700">
         {label}
         <span className="text-xs font-normal text-ink-500">{picked.length ? `${picked.length} selected` : emptyMeans}</span>

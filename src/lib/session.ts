@@ -9,7 +9,6 @@ import { partnerBatches } from "@/server/delivery-access";
 
 /** Admin sessions older than this must sign in again. */
 const ADMIN_MAX_SESSION_AGE_MS = 12 * 3600_000;
-export const ADMIN_REQUIRE_2FA = process.env.NODE_ENV === "production" || process.env.ADMIN_REQUIRE_2FA === "true";
 
 export async function getSession() {
   await connection(); // per-request, never prerendered
@@ -27,7 +26,7 @@ export async function requireUser(next = "/account") {
 }
 
 /** Every admin page and action goes through this. Hiding buttons is not authorization. */
-export async function requireAdmin(opts: { allowSetup?: boolean } = {}) {
+export async function requireAdmin() {
   const s = await getSession();
   if (!s || s.user.disabled) redirect("/login?next=/admin");
   if (s.user.role !== "admin") redirect("/");
@@ -35,7 +34,6 @@ export async function requireAdmin(opts: { allowSetup?: boolean } = {}) {
     await auth.api.signOut({ headers: await headers() });
     redirect("/login?next=/admin&reason=expired");
   }
-  if (ADMIN_REQUIRE_2FA && !s.user.twoFactorEnabled && !opts.allowSetup) redirect("/admin/security");
   return s.user;
 }
 

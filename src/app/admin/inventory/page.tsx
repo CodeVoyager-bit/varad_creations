@@ -39,7 +39,7 @@ export default async function Inventory({ searchParams }: PageProps<"/admin/inve
       <h1 className="text-[1.75rem] font-semibold tracking-tight text-ink-900">Inventory</h1>
       <nav className="flex flex-wrap gap-1">
         {tabs.map(([k, l]) => (
-          <Link key={k} href={`/admin/inventory?filter=${k}`} className={cx("rounded-full px-3 py-1.5 text-sm font-semibold", filter === k ? "bg-burgundy-600 text-white" : "bg-white")}>
+          <Link key={k} href={`/admin/inventory?filter=${k}`} className={cx("rounded-full px-3.5 py-2.5 text-sm font-semibold md:py-1.5", filter === k ? "bg-burgundy-600 text-white" : "bg-white")}>
             {l}
           </Link>
         ))}
@@ -81,7 +81,7 @@ export default async function Inventory({ searchParams }: PageProps<"/admin/inve
       )}
       {(filter === "all" || filter === "low") && (
         <div className="overflow-x-auto rounded-2xl bg-white shadow-[var(--shadow-card)]">
-          <table className="w-full min-w-[600px] text-sm">
+          <table className="stack w-full min-w-[600px] text-sm">
             <thead className="border-b border-cream-200 text-left text-xs uppercase text-ink-500">
               <tr>
                 <th className="p-3">Product / pack</th>
@@ -102,10 +102,10 @@ export default async function Inventory({ searchParams }: PageProps<"/admin/inve
                       </Link>
                       {!v.active && <Badge className="ml-2">off sale</Badge>}
                     </td>
-                    <td className={cx("p-3 text-right tabular-nums", v.available <= v.lowStockThreshold && "font-bold text-saffron-700")}>{v.available}</td>
-                    <td className="p-3 text-right tabular-nums">{v.reserved}</td>
-                    <td className="p-3 text-right tabular-nums">{v.available + v.reserved}</td>
-                    <td className="p-3 text-ink-500">{v.lowStockThreshold}</td>
+                    <td data-label="Available" className={cx("p-3 text-right tabular-nums", v.available <= v.lowStockThreshold && "font-bold text-saffron-700")}>{v.available}</td>
+                    <td data-label="Held" className="p-3 text-right tabular-nums">{v.reserved}</td>
+                    <td data-label="On shelf" className="p-3 text-right tabular-nums">{v.available + v.reserved}</td>
+                    <td data-label="Alert at" className="p-3 text-ink-500">{v.lowStockThreshold}</td>
                   </tr>
                 ))}
             </tbody>

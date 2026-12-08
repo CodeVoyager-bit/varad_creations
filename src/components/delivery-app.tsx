@@ -7,7 +7,7 @@ import { rupees } from "@/lib/money";
 import type { partnerView } from "@/server/delivery";
 import type { Jsonify } from "@/lib/db";
 import { PackArt } from "./product-card";
-import { Badge, Button, cx, Icon, Input, Notice, Textarea } from "./ui";
+import { Badge, Button, cx, Icon, Input, Notice, Textarea, onFormSubmit } from "./ui";
 
 type Stop = Jsonify<ReturnType<typeof partnerView>>;
 export interface BatchView {
@@ -17,7 +17,14 @@ export interface BatchView {
   stops: Stop[];
 }
 
-const DONE = ["delivered", "delivery_failed", "rescheduled", "cancelled"];
+// "rescheduled" is not done: an order re-batched after a reschedule keeps that status until pickup
+const DONE = ["delivered", "delivery_failed", "cancelled"];
+
+/** A dropped connection should keep the partner on the stop with a message, not crash the page. */
+function offline(e: unknown): { ok: false; error: string } {
+  if (e instanceof TypeError || !navigator.onLine) return { ok: false, error: "No connection. Check your signal and try again." };
+  throw e; // redirects (access ended) and real errors
+}
 
 function directions(a: Stop["address"]) {
   const dest = a.lat != null ? `${a.lat},${a.lng}` : encodeURIComponent(`${a.flat}, ${a.building}, ${a.street}, ${a.city} ${a.pincode}`);
@@ -54,15 +61,18 @@ function StopCard({ s, n }: { s: Stop; n: number }) {
   const [pending, start] = useTransition();
   const [checked, setChecked] = useState<number[]>([]);
   const cod = s.amountToCollectPaise > 0;
+  const units = s.items.reduce((a, i) => a + i.qty, 0);
   const done = DONE.includes(s.status);
-  const submit = (fn: (fd: FormData) => Promise<{ ok: boolean; error?: string }>) => (fd: FormData) =>
-    start(async () => {
-      setErr("");
-      const r = await fn(fd);
-      if (!r.ok) return setErr(r.error ?? "Error");
-      setSheet(null);
-      router.refresh();
-    });
+  const submit = (fn: (fd: FormData) => Promise<{ ok: boolean; error?: string }>) =>
+    onFormSubmit((fd) =>
+      start(async () => {
+        setErr("");
+        const r = await fn(fd).catch(offline);
+        if (!r.ok) return setErr(r.error ?? "Error");
+        setSheet(null);
+        router.refresh();
+      }),
+    );
 
   return (
     <li className={cx("rounded-2xl bg-white p-4 shadow-[var(--shadow-card)]", done && "opacity-75")}>
@@ -89,7 +99,7 @@ function StopCard({ s, n }: { s: Stop; n: number }) {
           </p>
           {s.address.instructions && <p className="mt-1 rounded-lg bg-saffron-50 px-2 py-1 text-sm text-saffron-700">“{s.address.instructions}”</p>}
           <p className="mt-1 text-xs text-ink-500">
-            Order #{s.number} · {s.items.reduce((a, i) => a + i.qty, 0)} items
+            Order #{s.number} · {units} item{units === 1 ? "" : "s"}
           </p>
         </div>
       </div>
@@ -133,7 +143,7 @@ function StopCard({ s, n }: { s: Stop; n: number }) {
       {s.status === "delivery_failed" && <p className="mt-3 text-sm font-semibold text-danger-600">Not delivered — {s.attempts.at(-1)?.reason}. The shop will follow up.</p>}
 
       <Sheet open={sheet === "deliver"} onClose={() => setSheet(null)} title={`Deliver #${s.number}`}>
-        <form action={submit((fd) => deliver(s.id, fd))} className="space-y-4">
+        <form onSubmit={submit((fd) => deliver(s.id, fd))} className="space-y-4">
           {cod ? (
             <>
               <p className="rounded-xl bg-saffron-50 p-3 text-center">
@@ -168,7 +178,7 @@ function StopCard({ s, n }: { s: Stop; n: number }) {
       </Sheet>
 
       <Sheet open={sheet === "fail"} onClose={() => setSheet(null)} title="Unable to deliver">
-        <form action={submit((fd) => failDelivery(s.id, fd))} className="space-y-3">
+        <form onSubmit={submit((fd) => failDelivery(s.id, fd))} className="space-y-3">
           <fieldset className="space-y-2">
             {["Customer not reachable", "Customer not at address", "Address incomplete / not found", "Customer refused delivery", "Customer asked to reschedule", "Payment not available (COD)", "Other"].map((r, i) => (
               <label key={r} className="flex h-11 items-center gap-3 rounded-xl border border-cream-300 px-3 text-sm">
