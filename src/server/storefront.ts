@@ -1,7 +1,8 @@
 import "server-only";
+import { ObjectId } from "mongodb";
 import { cacheLife, cacheTag } from "next/cache";
 import { C } from "@/lib/db";
-import type { ShopBrand, ShopCategory, ShopProduct, ShopProductDetail } from "@/lib/shop-types";
+import type { ShopBrand, ShopCategory, ShopProduct, ShopProductDetail, ShopReview } from "@/lib/shop-types";
 import type { PolicyContent, StorefrontContent, VariantDoc } from "@/lib/types";
 import { rupees } from "@/lib/money";
 import { loadSettings } from "./settings";
@@ -43,6 +44,12 @@ export async function getCatalog() {
       { $group: { _id: "$variantId", min: { $min: "$pricePaise" } } },
     ])
     .toArray();
+  const ratings = await C.reviews
+    .aggregate<{ _id: import("mongodb").ObjectId; avg: number; count: number }>([
+      { $match: { status: "approved", productId: { $in: products.map((p) => p._id) } } },
+      { $group: { _id: "$productId", avg: { $avg: "$rating" }, count: { $sum: 1 } } },
+    ])
+    .toArray();
 
   const categories: ShopCategory[] = cats.map((c) => ({ id: c._id.toHexString(), slug: c.slug, name: c.name, description: c.description, image: c.image, seo: c.seo }));
   const shopBrands: ShopBrand[] = brands.map((b) => ({ id: b._id.toHexString(), slug: b.slug, name: b.name, description: b.description, logo: b.logo, seo: b.seo }));
@@ -73,6 +80,7 @@ export async function getCatalog() {
       attributes: p.attributes,
       seo: p.seo,
       updatedAt: p.updatedAt.toISOString(),
+      ...ratingOf(ratings.find((r) => r._id.equals(p._id))),
       variants: vs.map((v) => ({
         id: v._id.toHexString(),
         label: v.label,
@@ -117,6 +125,18 @@ export function unitPrice(v: Pick<VariantDoc, "pricePaise" | "netQty" | "netUnit
     : `${rupees(Math.round((v.pricePaise * 100) / base), { decimals: true })} / 100 ${liquid ? "ml" : "g"}`;
 }
 
+const ratingOf = (r?: { avg: number; count: number }) => (r ? { rating: { avg: Math.round(r.avg * 10) / 10, count: r.count } } : {});
+
+/** Approved reviews for a product page, newest first. */
+export async function getReviews(productId: string): Promise<ShopReview[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(TAGS.catalog);
+  if (!ObjectId.isValid(productId)) return [];
+  const docs = await C.reviews.find({ productId: new ObjectId(productId), status: "approved" }).sort({ createdAt: -1 }).limit(30).toArray();
+  return docs.map((r) => ({ name: r.name, rating: r.rating, text: r.text, createdAt: r.createdAt.toISOString() }));
+}
+
 /** Slim card data for client components. */
 export const toCard = (p: ShopProductDetail): ShopProduct => ({
   id: p.id,
@@ -130,6 +150,7 @@ export const toCard = (p: ShopProductDetail): ShopProduct => ({
   featured: p.featured,
   tags: p.tags,
   variants: p.variants,
+  rating: p.rating,
 });
 
 export async function getStorefront(): Promise<StorefrontContent> {

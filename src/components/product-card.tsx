@@ -6,6 +6,7 @@ import { rupees, percentOff } from "@/lib/money";
 import { inStock, type ShopProduct, type ShopVariant } from "@/lib/shop-types";
 import { cart, MAX_QTY, qtyOf, useCart } from "./cart-store";
 import { flyToCart } from "./fly-to-cart";
+import { RatingBadge } from "./reviews";
 import { SaveButton } from "./save-button";
 import { cx, Icon } from "./ui";
 
@@ -164,6 +165,11 @@ export function ProductCard({ p, morph }: { p: ShopProduct; morph?: boolean }) {
           {off > 0 && <s className="text-xs text-ink-500">{rupees(v0.mrpPaise)}</s>}
         </span>
         <h3 className="mt-1 line-clamp-2 text-[13.5px] font-semibold leading-[1.3] text-ink-900">{p.name}</h3>
+        {p.rating && (
+          <span className="mt-0.5">
+            <RatingBadge rating={p.rating} />
+          </span>
+        )}
         <span className="mt-auto pt-1.5 text-xs text-ink-500">
           {multi ? `${p.variants.length} sizes` : v0.label} · {p.brand.name}
         </span>

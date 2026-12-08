@@ -13,7 +13,8 @@ import { requireUser } from "@/lib/session";
 import { lapseIfDue } from "@/server/orders";
 import { loadSettings } from "@/server/settings";
 import { upiLink, upiQrSvg } from "@/server/upi";
-import { ReorderButton } from "@/components/shopper-extras";
+import { RateItems } from "@/components/reviews";
+import { AutoRefresh, ReorderButton } from "@/components/shopper-extras";
 
 export const metadata: Metadata = { title: "Order details", robots: { index: false } };
 
@@ -38,6 +39,13 @@ async function OrderDetail({ params, searchParams }: PageProps<"/orders/[id]">) 
   const o = plain(doc);
   const s = await loadSettings();
   const tickets = await C.support.find({ userId: user.id, orderId: doc._id }).sort({ createdAt: -1 }).toArray();
+  // one entry per product; earlier ratings by this customer pre-fill the stars
+  const rateable = o.status === "delivered" ? [...new Map(doc.items.map((i) => [i.productId.toHexString(), { productId: i.productId.toHexString(), name: i.name, image: i.image }])).values()] : [];
+  const mine = rateable.length
+    ? Object.fromEntries(
+        (await C.reviews.find({ userId: user.id, productId: { $in: doc.items.map((i) => i.productId) } }).toArray()).map((r) => [r.productId.toHexString(), { rating: r.rating, text: r.text, status: r.status }]),
+      )
+    : {};
 
   const upiReady = !!(s.upi.vpa && s.upi.payeeName);
   const needsPayment = o.paymentMethod === "upi" && o.paymentStatus === "awaiting_payment" && o.status !== "cancelled";
@@ -152,7 +160,16 @@ async function OrderDetail({ params, searchParams }: PageProps<"/orders/[id]">) 
       <Card className="p-4">
         <h2 className="mb-3 font-semibold">Order status</h2>
         <Tracker o={o} />
+        {!["delivered", "cancelled"].includes(o.status) && <AutoRefresh />}
       </Card>
+
+      {rateable.length > 0 && (
+        <Card className="p-4">
+          <h2 className="font-semibold">Rate your items</h2>
+          <p className="text-sm text-ink-500">Your stars help other shoppers. The shop checks each review before it appears, with your first name and initial.</p>
+          <RateItems orderId={o._id} items={rateable} mine={mine} />
+        </Card>
+      )}
 
       <Card className="p-4">
         <h2 className="mb-1 font-semibold">Items</h2>

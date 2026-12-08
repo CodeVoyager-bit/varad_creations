@@ -21,6 +21,7 @@ const SECONDARY: [string, string, IconName][] = [
   ["/admin/catalog", "Catalog", "grid"],
   ["/admin/coupons", "Coupons", "tag"],
   ["/admin/customers", "Customers", "users"],
+  ["/admin/reviews", "Reviews", "star"],
   ["/admin/support", "Support", "phone"],
   ["/admin/storefront", "Storefront", "store"],
   ["/admin/content", "Policies", "doc"],

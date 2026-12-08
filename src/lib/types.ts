@@ -362,6 +362,22 @@ export interface DeliveryInviteDoc {
   createdAt: Date;
 }
 
+/** A rating from a customer whose order with the product was delivered; shown once approved. */
+export interface ReviewDoc {
+  _id?: ObjectId;
+  productId: ObjectId;
+  userId: string;
+  orderId: ObjectId;
+  /** shown publicly: first name and last initial */
+  name: string;
+  rating: 1 | 2 | 3 | 4 | 5;
+  text?: string;
+  status: "pending" | "approved" | "rejected";
+  createdAt: Date;
+  moderatedAt?: Date;
+  moderatedBy?: string;
+}
+
 /** "Notify me when it's back": one open request per customer and pack. */
 export interface RestockRequestDoc {
   _id?: ObjectId;

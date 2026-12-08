@@ -11,6 +11,7 @@ import { AppError, audit } from "@/server/core";
 import { createBatch, markDelivered, markFailed, reissueInvite, revokeBatch } from "@/server/delivery";
 import { adjustStock, moveBatch, receiveStock } from "@/server/inventory";
 import { markRestockNotified } from "@/server/restock";
+import { moderateReview } from "@/server/reviews";
 import { addAdminNote, cancelOrder, confirmOrder, markReady, proposeSubstitution, rescheduleOrder, startPacking } from "@/server/orders";
 import { completeRefund, initiateRefund, markNoPayment, reconcileCod, requestClarification, verifyUpiPayment } from "@/server/payments";
 import { loadSettings } from "@/server/settings";
@@ -45,6 +46,14 @@ async function admin(fn: (a: ReturnType<typeof actorOf>) => Promise<string | voi
 }
 
 const stockChanged = () => updateTag(TAGS.catalog);
+
+// ---------- reviews ----------
+export const reviewDecision = async (id: string, approve: boolean) =>
+  admin(async (a) => {
+    await moderateReview(a, id, approve);
+    updateTag(TAGS.catalog);
+    return approve ? "Approved — it's now on the product page." : "Rejected — it won't be shown.";
+  });
 
 // ---------- restock requests ----------
 export const restockNotified = async (variantId: string) =>

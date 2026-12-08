@@ -3,13 +3,14 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { BuyBox, Gallery } from "@/components/buy-box";
 import { Breadcrumbs, JsonLd, PageMotion, ProductRow } from "@/components/catalog";
+import { ReviewSection, Stars } from "@/components/reviews";
 import { SaveButton } from "@/components/save-button";
 import { ShareButton, TrackView } from "@/components/shopper-extras";
 import { Badge, Icon } from "@/components/ui";
 import { rupees } from "@/lib/money";
 import type { ShopProductDetail } from "@/lib/shop-types";
 import { siteUrl } from "@/lib/site";
-import { getCatalog, getRedirect, getSettings, toCard } from "@/server/storefront";
+import { getCatalog, getRedirect, getReviews, getSettings, toCard } from "@/server/storefront";
 
 // fully static (revalidated by tag) so unknown slugs return a real 404
 export const ensureStatic = "navigation";
@@ -133,7 +134,9 @@ function Details({ p }: { p: ShopProductDetail }) {
 }
 
 export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
-  const [{ p, related }, s] = await Promise.all([load((await params).slug), getSettings()]);
+  const { slug } = await params;
+  const [{ p, related }, s] = await Promise.all([load(slug), getSettings()]);
+  const reviews = await getReviews(p.id);
   const url = `${siteUrl}/p/${p.slug}`;
   const discontinued = p.status === "discontinued";
   return (
@@ -149,6 +152,19 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
               category: p.category.name,
               ...(p.images.length ? { image: p.images } : {}),
               ...(p.description ? { description: p.description } : {}),
+              // real, approved verified-buyer reviews only
+              ...(p.rating
+                ? {
+                    aggregateRating: { "@type": "AggregateRating", ratingValue: p.rating.avg, reviewCount: p.rating.count, bestRating: 5, worstRating: 1 },
+                    review: reviews.slice(0, 5).map((r) => ({
+                      "@type": "Review",
+                      author: { "@type": "Person", name: r.name },
+                      datePublished: r.createdAt.slice(0, 10),
+                      reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5 },
+                      ...(r.text ? { reviewBody: r.text } : {}),
+                    })),
+                  }
+                : {}),
               offers: p.variants.map((v) => ({
                 "@type": "Offer",
                 name: v.label,
@@ -187,6 +203,11 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
                 </div>
               </div>
               <TrackView id={p.id} />
+              {p.rating && (
+                <a href="#reviews" className="mt-1.5 inline-flex items-center gap-1.5 text-sm text-ink-700 hover:underline">
+                  <Stars value={p.rating.avg} /> <b>{p.rating.avg.toFixed(1)}</b> · {p.rating.count} rating{p.rating.count === 1 ? "" : "s"}
+                </a>
+              )}
               <div className="mt-2 flex flex-wrap gap-2">
                 {p.isDemo && <Badge>Sample product — demonstration price</Badge>}
                 {p.bestseller && <Badge tone="warn">Bestseller</Badge>}
@@ -211,6 +232,7 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
               </li>
             </ul>
             <Details p={p} />
+            <ReviewSection reviews={reviews} rating={p.rating} />
           </div>
         </div>
         <div className="-mx-4 mt-6">

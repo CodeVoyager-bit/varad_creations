@@ -9,6 +9,7 @@ import { AppError, normalizePhone, rateLimit } from "@/server/core";
 import { cancelOrder, decideSubstitution, placeOrder, reorderItems } from "@/server/orders";
 import { submitUpiReference } from "@/server/payments";
 import { requestRestock } from "@/server/restock";
+import { submitReview } from "@/server/reviews";
 import { loadSettings, serviceability } from "@/server/settings";
 import { savePrivateFile } from "@/server/storage";
 import { TAGS } from "@/server/storefront";
@@ -109,6 +110,15 @@ export async function notifyWhenBack(variantId: string, slug: string) {
   return run(async () => {
     const user = await requireUser(`/p/${slug}`);
     await requestRestock(user.id, variantId);
+    return {};
+  });
+}
+
+/** Verified-buyer rating for a delivered order's product; the shop approves it before it shows. */
+export async function rateProduct(input: { orderId: string; productId: string; rating: number; text?: string }) {
+  return run(async () => {
+    const user = await requireUser(`/orders/${input.orderId}`);
+    await submitReview(user, input);
     return {};
   });
 }

@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { BrandCards, CategoryTiles, JsonLd, PageMotion, ProductRow, SectionHeader } from "@/components/catalog";
 import { LocationPill } from "@/components/shop-chrome";
-import { BuyAgainRow, RecentRow } from "@/components/shopper-extras";
+import { BuyAgainRow, InstallApp, RecentRow } from "@/components/shopper-extras";
 import { Icon } from "@/components/ui";
 import { rupees } from "@/lib/money";
 import { siteUrl } from "@/lib/site";
@@ -85,6 +85,8 @@ export default async function HomePage() {
           ))}
         </ul>
       </section>
+
+      <InstallApp name={s.businessName} />
 
       <section className="reveal mx-auto max-w-6xl px-4 pt-6">
         <SectionHeader title="Shop by category" href="/categories" />

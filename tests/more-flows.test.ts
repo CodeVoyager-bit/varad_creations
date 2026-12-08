@@ -11,6 +11,7 @@ import { cloudinarySignature, readPrivateFile, savePrivateFile, signFileUrl, ver
 import imageLoader from "@/lib/image-loader";
 import { orderUpdateMessages } from "@/lib/order-messages";
 import { markRestockNotified, requestRestock, restockWaitlist } from "@/server/restock";
+import { moderateReview, publicName, submitReview } from "@/server/reviews";
 
 const admin: Actor = { id: "admin1", role: "admin", name: "Admin" };
 let n = 0;
@@ -107,6 +108,34 @@ describe("notify me when it's back", () => {
     // in stock again: no request needed
     await receiveStock(admin, { variantId: v, qty: 3, batchNo: "R" + ++n, expiryDate: new Date(Date.now() + 60 * 86400_000) });
     await expect(requestRestock(uid.toHexString(), v)).rejects.toThrow(/in stock/i);
+  });
+});
+
+describe("verified-buyer reviews", () => {
+  it("delivered orders only, one per product, hidden until approved", async () => {
+    const s = await setup(5);
+    const v = await s.mk(30000);
+    const o = await order(s, [{ variantId: v, qty: 1 }]);
+    const id = o._id.toHexString();
+    const productId = o.items[0].productId.toHexString();
+    const user = { id: s.user.id, name: "Asha Patil" };
+    await expect(submitReview(user, { orderId: id, productId, rating: 5 })).rejects.toThrow(/delivered/i);
+    await C.orders.updateOne({ _id: o._id }, { $set: { status: "delivered" } }); // delivery flow is covered elsewhere
+    await expect(submitReview(user, { orderId: id, productId: new ObjectId().toHexString(), rating: 5 })).rejects.toThrow(/isn't in that order/i);
+    await expect(submitReview({ ...user, id: "someone-else" }, { orderId: id, productId, rating: 5 })).rejects.toThrow(/not found/i);
+    await expect(submitReview(user, { orderId: id, productId, rating: 0 })).rejects.toThrow(/stars/i);
+    await submitReview(user, { orderId: id, productId, rating: 4, text: "  Crisp   and fresh  " });
+    await submitReview(user, { orderId: id, productId, rating: 5 }); // replaces, still one
+    const all = await C.reviews.find({ productId: o.items[0].productId }).toArray();
+    expect(all).toHaveLength(1);
+    expect(all[0]).toMatchObject({ rating: 5, status: "pending", name: "Asha P." });
+    expect(all[0].text).toBeUndefined();
+    await moderateReview(admin, String(all[0]._id), true);
+    expect((await C.reviews.findOne({ _id: all[0]._id }))!.status).toBe("approved");
+    // editing sends it back for checking
+    await submitReview(user, { orderId: id, productId, rating: 3, text: "Crisp   and fresh" });
+    expect(await C.reviews.findOne({ _id: all[0]._id })).toMatchObject({ status: "pending", rating: 3, text: "Crisp and fresh" });
+    expect(publicName("Krish")).toBe("Krish");
   });
 });
 

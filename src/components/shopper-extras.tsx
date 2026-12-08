@@ -14,6 +14,91 @@ const byIds = (ids: string[], products: ShopProduct[]) => ids.map((id) => produc
 /** false during server render and hydration, so device-only lists don't flash an empty state */
 const useHydrated = () => useSyncExternalStore(() => () => {}, () => true, () => false);
 
+/** Keeps an in-progress order page current, without interrupting someone typing in a form. */
+export function AutoRefresh({ every = 30_000 }: { every?: number }) {
+  const router = useRouter();
+  useEffect(() => {
+    const t = setInterval(() => {
+      const el = document.activeElement;
+      if (document.visibilityState === "visible" && !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) router.refresh();
+    }, every);
+    return () => clearInterval(t);
+  }, [router, every]);
+  return null;
+}
+
+type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<unknown> };
+const DISMISS_KEY = "vc-install-dismissed";
+/** "standalone" when already installed, "dismissed" for 30 days after "Not now", else the platform */
+const installEnv = () => {
+  if (matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone) return "standalone";
+  try {
+    if (Number(localStorage.getItem(DISMISS_KEY)) > Date.now() - 30 * 86400_000) return "dismissed";
+  } catch {}
+  return /iphone|ipad|ipod/i.test(navigator.userAgent) && !/crios|fxios|edgios/i.test(navigator.userAgent) ? "ios-safari" : "other";
+};
+
+/**
+ * Home-page card to install the store as an app (it's a PWA). Chrome/Edge/Android offer a real
+ * install prompt; iPhone Safari gets the two-tap instructions. Hidden once installed or dismissed.
+ */
+export function InstallApp({ name }: { name: string }) {
+  const env = useSyncExternalStore(() => () => {}, installEnv, () => null);
+  const [evt, setEvt] = useState<InstallEvent | null>(null);
+  const [closed, setClosed] = useState(false);
+  useEffect(() => {
+    const on = (e: Event) => {
+      e.preventDefault();
+      setEvt(e as InstallEvent);
+    };
+    window.addEventListener("beforeinstallprompt", on);
+    return () => window.removeEventListener("beforeinstallprompt", on);
+  }, []);
+  if (closed || !env || env === "standalone" || env === "dismissed" || (!evt && env !== "ios-safari")) return null;
+  const dismiss = () => {
+    try {
+      localStorage.setItem(DISMISS_KEY, String(Date.now()));
+    } catch {}
+    setClosed(true);
+  };
+  return (
+    <div className="mx-auto max-w-6xl px-4 pt-4">
+      <div role="region" aria-label="Install the app" className="flex animate-[rise_400ms_cubic-bezier(.2,.8,.2,1)] items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-black/[0.06]">
+        {/* eslint-disable-next-line @next/next/no-img-element -- generated app icon route */}
+        <img src="/icons/192" alt="" width={44} height={44} className="size-11 shrink-0 rounded-xl" />
+        <p className="min-w-0 flex-1 text-sm leading-snug">
+          <b className="block text-ink-900">Get the {name} app</b>
+          <span className="text-ink-500">
+            {evt ? (
+              "Opens straight from your home screen — no app store needed."
+            ) : (
+              <>
+                Tap <Icon name="share" className="inline size-4 align-[-3px]" /> Share, then “Add to Home Screen”.
+              </>
+            )}
+          </span>
+        </p>
+        {evt && (
+          <button
+            type="button"
+            onClick={async () => {
+              await evt.prompt();
+              await evt.userChoice;
+              setEvt(null);
+            }}
+            className="h-9 shrink-0 cursor-pointer rounded-xl bg-burgundy-600 px-3.5 text-sm font-semibold text-white hover:bg-burgundy-700"
+          >
+            Install
+          </button>
+        )}
+        <button type="button" onClick={dismiss} aria-label="Not now" className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-ink-500 hover:bg-cream-200">
+          <Icon name="close" className="size-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Product page: remember it for the "Recently viewed" row. */
 export function TrackView({ id }: { id: string }) {
   useEffect(() => recent.push(id), [id]);

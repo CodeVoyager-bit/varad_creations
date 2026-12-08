@@ -80,6 +80,7 @@ export default async function Overview() {
     C.orders.find({}).sort({ createdAt: -1 }).limit(6).toArray(),
     loadSettings(),
   ]);
+  const [reviewsToCheck, waiting] = await Promise.all([C.reviews.countDocuments({ status: "pending" }), C.restockRequests.countDocuments({ notifiedAt: { $exists: false } })]);
   const lowNames = await C.products.find({ _id: { $in: lowStock.map((v) => v.productId) } }, { projection: { name: 1 } }).toArray();
   const gaps = launchGaps(settings);
   const needs = verify + toAccept + exceptions;
@@ -213,6 +214,8 @@ export default async function Overview() {
               { href: "/admin/orders?tab=delayed", label: "Delayed past 48 hours", n: delayed, bad: true },
               { href: "/admin/support", label: "Open support requests", n: supportOpen, bad: false },
               { href: "/admin/inventory?filter=expiring", label: "Batches expiring ≤ 45 days", n: expiring, bad: false },
+              { href: "/admin/reviews", label: "Reviews to check", n: reviewsToCheck, bad: false },
+              { href: "/admin/inventory", label: "Customers waiting for restock", n: waiting, bad: false },
             ].map((x) => (
               <li key={x.label}>
                 <Link href={x.href} className="flex min-h-11 items-center justify-between gap-2 rounded-xl px-3 hover:bg-cream-50">

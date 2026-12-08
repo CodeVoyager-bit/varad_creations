@@ -27,6 +27,8 @@ export interface ShopProduct {
   featured: boolean;
   tags: string[];
   variants: ShopVariant[];
+  /** approved verified-buyer ratings only */
+  rating?: { avg: number; count: number };
 }
 
 export interface ShopProductDetail extends ShopProduct {
@@ -57,3 +59,10 @@ export type ShopBrand = ShopCategory & { logo?: string };
 
 export const inStock = (p: ShopProduct) => p.variants.some((v) => v.inStock);
 export const fromPrice = (p: ShopProduct) => Math.min(...p.variants.map((v) => v.pricePaise));
+
+export interface ShopReview {
+  name: string;
+  rating: number;
+  text?: string;
+  createdAt: string;
+}
