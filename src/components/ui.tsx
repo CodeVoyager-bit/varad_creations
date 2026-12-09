@@ -124,22 +124,29 @@ export function EmptyState({ title, body, action }: { title: string; body?: Reac
   );
 }
 
-export function Spinner({ label = "Loading…" }: { label?: string }) {
+/** A small ring that spins; the text is for screen readers (and shows when `label` is set). */
+export function Spinner({ className = "size-4 text-burgundy-600", label }: { className?: string; label?: string }) {
   return (
-    <span role="status" className="inline-flex items-center gap-2 text-sm text-ink-500">
-      <span className="size-4 animate-spin rounded-full border-2 border-burgundy-500 border-t-transparent motion-reduce:animate-none" />
-      {label}
+    <span role="status" className="inline-flex items-center gap-2">
+      <span aria-hidden className={cx("inline-block animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none", className)} />
+      {label ? <span>{label}</span> : <span className="sr-only">Loading…</span>}
     </span>
   );
 }
 
+/** Shown the instant a page is tapped, while the real one is fetched: a spinner and a sketch of the page. */
 export function PageLoading() {
   return (
-    <div className="mx-auto max-w-6xl space-y-3 p-4" aria-busy>
-      <div className="h-7 w-48 animate-pulse rounded-lg bg-cream-200" />
-      <div className="h-28 animate-pulse rounded-2xl bg-cream-200" />
-      <div className="h-28 animate-pulse rounded-2xl bg-cream-200" />
-      <span className="sr-only">Loading…</span>
+    <div className="mx-auto max-w-6xl space-y-4 p-4" aria-busy>
+      <p className="flex items-center gap-2 text-sm font-medium text-ink-500">
+        <Spinner className="size-4 text-burgundy-600" label="Loading…" />
+      </p>
+      <div className="h-8 w-48 animate-pulse rounded-lg bg-cream-200 motion-reduce:animate-none" />
+      <div className="grid gap-3 sm:grid-cols-2">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="h-28 animate-pulse rounded-2xl bg-cream-200 motion-reduce:animate-none" style={{ animationDelay: `${i * 120}ms` }} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -205,6 +212,7 @@ const paths = {
   history: <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" />,
   star: <path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.85L12 16.9l-5.25 2.75 1-5.85L3.5 9.7l5.9-.9z" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  receipt: <path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" />,
   heart: <path d="M12 20s-7.5-4.6-9.2-9.4A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 9.2 4C19.5 15.4 12 20 12 20z" />,
   share: <path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />,
 };

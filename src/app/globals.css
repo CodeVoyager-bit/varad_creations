@@ -82,6 +82,14 @@ body {
   outline-offset: 2px;
 }
 
+/* a field turns red only after the person has used it (or tried to save), never on first view */
+input:user-invalid,
+textarea:user-invalid,
+select:user-invalid {
+  border-color: var(--color-danger-600);
+  background-color: var(--color-danger-50);
+}
+
 /* admin lists: on phones each table row becomes a card, and tapping anywhere on it opens it */
 @media (max-width: 767px) {
   .stack,

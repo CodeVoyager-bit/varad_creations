@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { AdminBottomNav, AdminRail, AdminTopNav } from "@/components/admin-nav";
+import { AdminAddButton, AdminBottomNav, AdminSidebar } from "@/components/admin-nav";
 import { Icon, PageLoading } from "@/components/ui";
 import { C } from "@/lib/db";
 import { getSession } from "@/lib/session";
@@ -55,14 +55,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </span>
             <span className="font-display text-[15px] font-semibold text-ink-900">Varad</span>
           </Link>
-          <Suspense fallback={<span className="hidden h-12 w-[30rem] rounded-full bg-white/60 md:block" />}>
-            <AdminTopNav />
-          </Suspense>
           <div className="ml-auto flex items-center gap-2">
-            <form action="/admin/orders" role="search" className="hidden h-11 items-center gap-2 rounded-full bg-white px-4 ring-1 ring-black/5 focus-within:ring-2 focus-within:ring-ink-900/20 xl:flex">
+            <form action="/admin/orders" role="search" className="hidden h-11 items-center gap-2 rounded-full bg-white px-4 ring-1 ring-black/5 focus-within:ring-2 focus-within:ring-ink-900/20 lg:flex">
               <Icon name="search" className="size-4 text-ink-500" />
               <input name="q" type="search" placeholder="Order #, phone, UTR…" aria-label="Search orders" autoComplete="off" className="w-44 bg-transparent text-sm outline-none placeholder:text-ink-500" />
             </form>
+            <AdminAddButton />
             <Suspense fallback={<span className="block size-11 rounded-full bg-white/60" />}>
               <HeaderChips />
             </Suspense>
@@ -71,7 +69,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </header>
       <div className="flex gap-5 px-3 pb-28 pt-3 md:px-5 md:pb-16">
         <Suspense>
-          <AdminRail />
+          <AdminSidebar />
         </Suspense>
         <main id="admin-main" className="min-w-0 flex-1">
           <Suspense fallback={<PageLoading />}>{children}</Suspense>

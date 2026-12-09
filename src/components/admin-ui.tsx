@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { AdminResult } from "@/app/actions/admin";
-import { Button, cx, Notice, onFormSubmit, type ButtonProps } from "./ui";
+import { Button, cx, Notice, onFormSubmit, Spinner, type ButtonProps } from "./ui";
 
 type Act = (fd: FormData) => Promise<AdminResult>;
 
@@ -30,7 +30,12 @@ export function ActionForm({ action, children, className, confirm, resetOnSucces
       <fieldset disabled={pending} className="contents">
         {children}
       </fieldset>
-      {res && (res.ok ? res.message && <Notice tone="good" className="mt-2">{res.message}</Notice> : <Notice tone="bad" className="mt-2">{res.error}</Notice>)}
+      {pending && (
+        <p className="mt-2 flex items-center gap-2 text-sm font-medium text-ink-500">
+          <Spinner className="size-4 text-burgundy-600" label="Saving…" />
+        </p>
+      )}
+      {!pending && res && (res.ok ? res.message && <Notice tone="good" className="mt-2">{res.message}</Notice> : <Notice tone="bad" className="mt-2">{res.error}</Notice>)}
     </form>
   );
 }
@@ -101,7 +106,7 @@ export function ActionButton({ action, children, confirm, ...p }: Omit<ButtonPro
           })
         }
       >
-        {pending ? "Working…" : children}
+        {pending ? <Spinner className="size-4" label="Working…" /> : children}
       </Button>
       {res && !res.ok && <span className="text-xs font-medium text-danger-600">{res.error}</span>}
       {res?.ok && res.message && <span className="text-xs font-medium text-leaf-700">{res.message}</span>}

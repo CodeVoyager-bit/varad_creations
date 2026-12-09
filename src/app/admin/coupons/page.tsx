@@ -5,6 +5,7 @@ import { Badge, Button, Card, Field, Input, Choice } from "@/components/ui";
 import { C } from "@/lib/db";
 import { rupees } from "@/lib/money";
 import { requireAdmin } from "@/lib/session";
+import { AddPanel } from "@/components/admin-list";
 import { toIstInput } from "@/lib/ist";
 import type { CouponDoc } from "@/lib/types";
 import { nowMs } from "@/server/core";
@@ -100,7 +101,7 @@ function CouponForm({ c, cats, brands, products }: { c?: CouponDoc; cats: Named[
   );
 }
 
-export default async function Coupons() {
+export default async function Coupons({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdmin();
   const [coupons, products, cats, brands] = await Promise.all([
     C.coupons.find({}).sort({ createdAt: -1 }).toArray(),
@@ -118,10 +119,9 @@ export default async function Coupons() {
       <Card className="p-4 text-sm text-ink-700">
         Rules: one coupon per order. The minimum is checked against eligible items. Discount = fixed amount or percent of eligible items, capped by “max discount”, never more than the eligible items cost. Delivery is free when the subtotal <b>after</b> the discount reaches the free-delivery threshold.
       </Card>
-      <Card className="space-y-3 p-4">
-        <h2 className="font-semibold">New coupon</h2>
+      <AddPanel label="New coupon" open={(await searchParams).add === "1"}>
         <CouponForm cats={cats} brands={brands} products={productOpts} />
-      </Card>
+      </AddPanel>
       {coupons.map((c) => (
         <Card key={String(c._id)} className="space-y-2 p-4">
           <p className="flex flex-wrap items-center gap-2">

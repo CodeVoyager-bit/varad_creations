@@ -13,6 +13,7 @@ import { orderUpdateMessages } from "@/lib/order-messages";
 import { markRestockNotified, requestRestock, restockWaitlist } from "@/server/restock";
 import { moderateReview, publicName, submitReview } from "@/server/reviews";
 import { addAdmin, removeAdmin } from "@/server/users";
+import { quickAddProduct } from "@/server/catalog-admin";
 
 const admin: Actor = { id: "admin1", role: "admin", name: "Admin" };
 let n = 0;
@@ -164,6 +165,32 @@ describe("adding and removing admins", () => {
     await expect(removeAdmin(me, me.id)).rejects.toThrow(/your own/);
     await removeAdmin(me, String(created._id));
     expect((await C.users.findOne({ _id: created._id }))!.role).toBe("customer");
+  });
+});
+
+describe("adding a product in one step", () => {
+  const base = { name: "Test Sev", netQty: 250, netUnit: "g" as const, mrpPaise: 9000, pricePaise: 8500, qty: 10, batchNo: "B1", expiryDate: new Date(Date.now() + 60 * 86400_000), publish: true };
+  it("checks everything first, then creates product, pack, stock and any new brand or category", async () => {
+    const before = await C.products.countDocuments();
+    await expect(quickAddProduct(admin, { ...base, newBrand: "Fresh Brand", newCategory: "Fresh Shelf", pricePaise: 9500 })).rejects.toThrow(/higher than the MRP/);
+    await expect(quickAddProduct(admin, { ...base, newBrand: "Fresh Brand", newCategory: "Fresh Shelf", expiryDate: undefined })).rejects.toThrow(/expiry/i);
+    await expect(quickAddProduct(admin, { ...base, newCategory: "Fresh Shelf" })).rejects.toThrow(/brand/i);
+    // nothing half-made
+    expect(await C.products.countDocuments()).toBe(before);
+    expect(await C.brands.countDocuments({ name: "Fresh Brand" })).toBe(0);
+
+    const id = await quickAddProduct(admin, { ...base, newBrand: "Fresh Brand", newCategory: "Fresh Shelf" });
+    const p = (await C.products.findOne({ _id: new ObjectId(id) }))!;
+    expect(p).toMatchObject({ name: "Test Sev", status: "active" });
+    const v = (await C.variants.findOne({ productId: p._id }))!;
+    expect(v).toMatchObject({ label: "250 g", mrpPaise: 9000, pricePaise: 8500, available: 10 });
+    expect(v.sku).toMatch(/^[A-Z0-9-]+$/);
+
+    // the same brand and shelf typed again (any capitals) are reused; no stock, saved as a draft
+    const id2 = await quickAddProduct(admin, { ...base, name: "Second", newBrand: "fresh brand", newCategory: "FRESH SHELF", qty: 0, expiryDate: undefined, publish: false });
+    expect(await C.brands.countDocuments({ name: /^fresh brand$/i })).toBe(1);
+    expect(await C.categories.countDocuments({ name: /^fresh shelf$/i })).toBe(1);
+    expect((await C.products.findOne({ _id: new ObjectId(id2) }))!.status).toBe("draft");
   });
 });
 

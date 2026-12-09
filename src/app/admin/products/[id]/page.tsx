@@ -4,9 +4,11 @@ import { notFound } from "next/navigation";
 import { ObjectId } from "mongodb";
 import { editProductImages, saveProductA, saveVariantA, uploadProductImage } from "@/app/actions/admin";
 import { ActionButton, ActionForm, UploadForm } from "@/components/admin-ui";
+import { AddPanel, MoreOptions } from "@/components/admin-list";
 import { ImagePicker } from "@/components/image-picker";
-import { Button, Card, Field, Input, Notice, Textarea, Choice } from "@/components/ui";
+import { Badge, Button, ButtonLink, Card, Choice, Field, Icon, Input, Notice, Textarea } from "@/components/ui";
 import { C } from "@/lib/db";
+import { rupees } from "@/lib/money";
 import { requireAdmin } from "@/lib/session";
 import type { ProductDoc, VariantDoc } from "@/lib/types";
 
@@ -14,16 +16,68 @@ export const metadata = { title: "Edit product" };
 
 const rs = (p?: number) => (p != null ? (p / 100).toFixed(2) : "");
 
-export default async function EditProduct({ params }: PageProps<"/admin/products/[id]">) {
+/** A numbered heading so a long page reads as a short list of jobs. */
+const Part = ({ id, title, hint, children }: { id: string; title: string; hint?: string; children: React.ReactNode }) => (
+  <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-28 space-y-3">
+    <div>
+      <h2 id={`${id}-h`} className="font-display text-xl font-bold text-ink-900">
+        {title}
+      </h2>
+      {hint && <p className="text-sm text-ink-500">{hint}</p>}
+    </div>
+    {children}
+  </section>
+);
+
+function VariantForm({ productId, v, count }: { productId: string; v?: VariantDoc; count: number }) {
+  return (
+    <ActionForm action={saveVariantA} resetOnSuccess={!v} className="space-y-4">
+      <input type="hidden" name="productId" value={productId} />
+      {v && <input type="hidden" name="id" value={String(v._id)} />}
+      <Field label="Pack size *" hint="The number printed on the pack, e.g. 250">
+        <Input name="netQty" defaultValue={v?.netQty} inputMode="decimal" required autoComplete="off" />
+      </Field>
+      <Choice label="Unit" name="netUnit" defaultValue={v?.netUnit ?? "g"} options={[["g", "g"], ["kg", "kg"], ["ml", "ml"], ["l", "litre"], ["pc", "pieces"]]} />
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="MRP ₹ *" hint="As printed on the pack">
+          <Input name="mrp" defaultValue={rs(v?.mrpPaise)} inputMode="decimal" required autoComplete="off" />
+        </Field>
+        <Field label="Selling price ₹ *" hint="Never above the MRP">
+          <Input name="price" defaultValue={rs(v?.pricePaise)} inputMode="decimal" required autoComplete="off" />
+        </Field>
+      </div>
+      <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
+        <input type="checkbox" name="active" defaultChecked={v ? v.active : true} className="size-5 accent-leaf-600" /> Sell this pack
+      </label>
+      <MoreOptions>
+        <Field label="Pack name" hint="Empty = made from size and unit, like “250 g”">
+          <Input name="label" defaultValue={v?.label} />
+        </Field>
+        <Field label="Stock code (SKU)" hint="Empty = made for you">
+          <Input name="sku" defaultValue={v?.sku} />
+        </Field>
+        <Field label="Warn me when stock is below">
+          <Input name="lowStockThreshold" type="number" min={0} defaultValue={v?.lowStockThreshold ?? 5} />
+        </Field>
+        <Field label="Position">
+          <Input name="sortOrder" type="number" defaultValue={v?.sortOrder ?? count} />
+        </Field>
+      </MoreOptions>
+      <Button>{v ? "Save pack" : "Add pack size"}</Button>
+    </ActionForm>
+  );
+}
+
+export default async function EditProduct({ params, searchParams }: PageProps<"/admin/products/[id]">) {
   await requireAdmin();
   const { id } = await params;
-  const isNew = id === "new";
-  const p: Partial<ProductDoc> | null = isNew ? { status: "draft", kind: "food", tags: [], attributes: [], images: [], labelImages: [] } : ObjectId.isValid(id) ? await C.products.findOne({ _id: new ObjectId(id) }) : null;
+  const added = (await searchParams).added === "1";
+  const p: ProductDoc | null = ObjectId.isValid(id) ? await C.products.findOne({ _id: new ObjectId(id) }) : null;
   if (!p) notFound();
   const [brands, cats, variants] = await Promise.all([
     C.brands.find({}).sort({ name: 1 }).toArray(),
     C.categories.find({}).sort({ sortOrder: 1 }).toArray(),
-    isNew ? [] : C.variants.find({ productId: new ObjectId(id) }).sort({ sortOrder: 1 }).toArray(),
+    C.variants.find({ productId: new ObjectId(id) }).sort({ sortOrder: 1 }).toArray(),
   ]);
   const f = p.food ?? {};
   const n = p.nonFood ?? {};
@@ -53,83 +107,100 @@ export default async function EditProduct({ params }: PageProps<"/admin/products
     ["importer", "Importer"],
     ["countryOfOrigin", "Country of origin"],
   ];
+  const cat = cats.find((c) => c._id.equals(p.categoryId));
+  const checks: [done: boolean, text: string, to: string][] = [
+    [p.images.length > 0, "Photo added", "#photos"],
+    [variants.some((v) => v.active), "Pack size and price set", "#price"],
+    [variants.some((v) => v.available > 0), "Stock in hand", "#price"],
+    [p.status === "active", "Switched to “On sale”", "#details"],
+    [!cat || cat.visible, "Category is shown to customers", "/admin/categories"],
+    [p.kind === "food" ? !!p.food?.ingredients : !!p.nonFood?.manufacturer, "Label details copied from the pack", "#label"],
+  ];
+  const todo = checks.filter(([done]) => !done);
+  const thumb = p.images[0];
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className="mx-auto max-w-3xl space-y-6">
       <Link href="/admin/products" className="text-sm font-semibold text-burgundy-700">
         ← Products
       </Link>
-      <h1 className="text-[1.75rem] font-semibold tracking-tight text-ink-900">{isNew ? "New product" : p.name}</h1>
-      {!isNew && p.slug && (
-        <a href={`/p/${p.slug}`} target="_blank" className="text-sm text-burgundy-700 underline">
-          View on store
-        </a>
+      <header className="flex items-center gap-4">
+        <span className="relative size-20 shrink-0 overflow-hidden rounded-2xl bg-[var(--color-tile)]">
+          {thumb ? <Image src={thumb} alt="" fill sizes="80px" className="object-contain p-1.5 mix-blend-multiply" /> : <Icon name="cart" className="m-6 size-8 text-ink-300" />}
+        </span>
+        <div className="min-w-0">
+          <h1 className="text-[1.75rem] font-semibold leading-tight tracking-tight text-ink-900">{p.name}</h1>
+          <p className="flex flex-wrap items-center gap-2 text-sm text-ink-500">
+            <Badge tone={p.status === "active" ? "good" : p.status === "draft" ? "neutral" : "bad"}>{p.status === "active" ? "On sale" : p.status === "draft" ? "Draft" : "Discontinued"}</Badge>
+            <a href={`/p/${p.slug}`} target="_blank" rel="noopener" className="font-semibold text-burgundy-700 underline">
+              See it in the shop
+            </a>
+          </p>
+        </div>
+      </header>
+      {added && (
+        <Notice tone="good" title="Product added">
+          Check the details below.{" "}
+          <Link href="/admin/products/new" className="font-semibold underline">
+            Add another product
+          </Link>
+        </Notice>
       )}
-      <Notice tone="info">Copy label information exactly from the pack. Never add health claims or dietary labels that aren’t printed on the pack.</Notice>
-
-      <ActionForm action={saveProductA} className="space-y-4">
-        {!isNew && <input type="hidden" name="id" value={id} />}
-        <Card className="grid gap-3 p-4 sm:grid-cols-2">
-          <Field label="Product name" className="sm:col-span-2">
-            <Input name="name" defaultValue={p.name} required />
-          </Field>
-          <Choice label="Brand" name="brandId" required defaultValue={p.brandId ? String(p.brandId) : ""} options={brands.map((b) => [String(b._id), b.name] as const)} className="sm:col-span-2" />
-          <Choice label="Category" name="categoryId" required defaultValue={p.categoryId ? String(p.categoryId) : ""} options={cats.map((c) => [String(c._id), c.visible ? c.name : `${c.name} (hidden)`] as const)} className="sm:col-span-2" />
-          <Choice label="Type" name="kind" defaultValue={p.kind} options={[["food", "Food"], ["nonfood", "Non-food"]]} />
-          <Choice label="Status" name="status" defaultValue={p.status} options={[["draft", "Draft (hidden)"], ["active", "On sale"], ["discontinued", "Discontinued"]]} hint="Discontinued keeps the page but stops sales." />
-          <Field label="Description" className="sm:col-span-2">
-            <Textarea name="description" defaultValue={p.description} rows={3} />
-          </Field>
-          <Field label="Tags (comma separated)" hint="Used by homepage collections, e.g. indori-classics, upvas">
-            <Input name="tags" defaultValue={p.tags?.join(", ")} />
-          </Field>
-          <Field label="URL slug" hint="Leave blank to generate. Changing it redirects the old URL.">
-            <Input name="slug" defaultValue={p.slug} />
-          </Field>
-          <label className="flex min-h-11 items-center gap-3 text-sm">
-            <input type="checkbox" name="bestseller" defaultChecked={p.bestseller} className="size-5 accent-burgundy-600" /> Show in Bestsellers
-          </label>
-          <label className="flex min-h-11 items-center gap-3 text-sm">
-            <input type="checkbox" name="featured" defaultChecked={p.featured} className="size-5 accent-burgundy-600" /> Show in Featured
-          </label>
-        </Card>
-        <Card className="grid gap-3 p-4 sm:grid-cols-2">
-          <h2 className="font-semibold sm:col-span-2">Food label information</h2>
-          <Choice label="Veg / non-veg (as declared on pack)" name="food.dietary" defaultValue={f.dietary ?? ""} options={[["", "Not entered"], ["veg", "Veg (green mark)"], ["nonveg", "Non-veg (brown mark)"]]} className="sm:col-span-2" />
-          {food.map(([k, label, long]) => (
-            <Field key={k} label={label} className={long ? "sm:col-span-2" : ""}>
-              {long ? <Textarea name={`food.${k}`} defaultValue={f[k]} rows={2} /> : <Input name={`food.${k}`} defaultValue={f[k]} />}
-            </Field>
+      <Card className="space-y-2 p-4">
+        <h2 className="font-semibold">{todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} left before it sells well` : "All set — this product is ready to sell"}</h2>
+        <ul className="grid gap-1.5 sm:grid-cols-2">
+          {checks.map(([done, text, to]) => (
+            <li key={text}>
+              <a href={to} className={`flex min-h-9 items-center gap-2 text-sm ${done ? "text-ink-500" : "font-semibold text-saffron-700"}`}>
+                <span aria-hidden className={`grid size-5 shrink-0 place-items-center rounded-full ${done ? "bg-leaf-600 text-white" : "border-2 border-saffron-400"}`}>
+                  {done && <Icon name="check" className="size-3.5" />}
+                </span>
+                {text}
+                {!done && <span className="sr-only"> (to do)</span>}
+              </a>
+            </li>
           ))}
-        </Card>
-        <Card className="grid gap-3 p-4 sm:grid-cols-2">
-          <h2 className="font-semibold sm:col-span-2">Non-food details</h2>
-          {nonFood.map(([k, label]) => (
-            <Field key={k} label={label}>
-              <Input name={`nonFood.${k}`} defaultValue={n[k]} />
-            </Field>
-          ))}
-          <Field label="Other attributes (one per line, “Label: value”)" className="sm:col-span-2">
-            <Textarea name="attributes" defaultValue={p.attributes?.map((a) => `${a.label}: ${a.value}`).join("\n")} rows={3} />
-          </Field>
-        </Card>
-        <Card className="grid gap-3 p-4 sm:grid-cols-2">
-          <h2 className="font-semibold sm:col-span-2">Search engines</h2>
-          <Field label="SEO title" hint="Default: brand + name + pack size">
-            <Input name="seoTitle" defaultValue={p.seo?.title} maxLength={70} />
-          </Field>
-          <Field label="SEO description">
-            <Input name="seoDescription" defaultValue={p.seo?.description} maxLength={160} />
-          </Field>
-        </Card>
-        <Button size="lg">{isNew ? "Create product" : "Save product"}</Button>
-      </ActionForm>
+        </ul>
+      </Card>
 
-      {!isNew && (
-        <>
-          {(["images", "labelImages"] as const).map((field) => (
-            <Card key={field} className="space-y-3 p-4">
-              <h2 className="font-semibold">{field === "images" ? "Product photos (first one is the main image)" : "Label / back-of-pack photos"}</h2>
+      <Part id="price" title="Price and stock" hint="Each size you sell is a pack. Selling price can never be higher than the MRP on the pack.">
+        <div className="space-y-2">
+          {variants.map((v) => (
+            <Card key={String(v._id)} className="p-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-2 font-semibold">
+                    {v.label} <span className="tabular-nums">{rupees(v.pricePaise)}</span>
+                    {v.mrpPaise > v.pricePaise && <span className="text-sm font-normal text-ink-500 line-through">{rupees(v.mrpPaise)}</span>}
+                    {!v.active && <Badge>Not on sale</Badge>}
+                  </p>
+                  <p className={`text-sm ${v.available <= v.lowStockThreshold ? "font-semibold text-saffron-700" : "text-ink-500"}`}>
+                    {v.available} in stock{v.reserved > 0 && ` · ${v.reserved} held for orders`}
+                  </p>
+                </div>
+                <ButtonLink href={`/admin/inventory/${v._id}`} size="sm">
+                  Add stock
+                </ButtonLink>
+              </div>
+              <details className="mt-3 border-t border-cream-200 pt-1">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-semibold text-burgundy-700 [&::-webkit-details-marker]:hidden">Change price or details</summary>
+                <div className="pt-2">
+                  <VariantForm productId={id} v={v} count={variants.length} />
+                </div>
+              </details>
+            </Card>
+          ))}
+        </div>
+        <AddPanel label={variants.length ? "Add another pack size" : "Add a pack size and price"} open={!variants.length}>
+          <VariantForm productId={id} count={variants.length} />
+        </AddPanel>
+      </Part>
+
+      <Part id="photos" title="Photos" hint="The first product photo is the main picture in the shop.">
+        {(["images", "labelImages"] as const).map((field) => (
+          <Card key={field} className="space-y-3 p-4">
+            <h3 className="font-semibold">{field === "images" ? "Product photos" : "Label / back-of-pack photos"}</h3>
+            {(p[field] ?? []).length > 0 && (
               <ul className="flex flex-wrap gap-3">
                 {(p[field] ?? []).map((url, i) => (
                   <li key={url} className="w-28 space-y-1 text-center">
@@ -138,7 +209,7 @@ export default async function EditProduct({ params }: PageProps<"/admin/products
                     </span>
                     {i > 0 && (
                       <ActionButton size="sm" variant="ghost" action={editProductImages.bind(null, id, field, url, "first")}>
-                        Make first
+                        Make main
                       </ActionButton>
                     )}
                     <ActionButton size="sm" variant="ghost" action={editProductImages.bind(null, id, field, url, "remove")} confirm="Remove this image?">
@@ -147,62 +218,75 @@ export default async function EditProduct({ params }: PageProps<"/admin/products
                   </li>
                 ))}
               </ul>
-              <UploadForm action={uploadProductImage.bind(null, id, field)} className="space-y-2">
-                <ImagePicker name="files" multiple required label={field === "images" ? "Add product photos" : "Add label photos"} hint="Select several at once · JPEG, PNG or WebP · up to 4 MB each" />
-                <Button size="sm">Upload</Button>
-              </UploadForm>
-            </Card>
-          ))}
-          <Card className="space-y-3 p-4">
-            <h2 className="font-semibold">Pack sizes & prices</h2>
-            <p className="text-xs text-ink-500">Selling price can never exceed the MRP on the pack. Stock is changed only from Inventory.</p>
-            {[...variants, null].map((v: VariantDoc | null) => (
-              <ActionForm key={v ? String(v._id) : "new"} action={saveVariantA} resetOnSuccess={!v} className="grid gap-2 rounded-xl border border-cream-200 p-3 sm:grid-cols-6">
-                <input type="hidden" name="productId" value={id} />
-                {v && <input type="hidden" name="id" value={String(v._id)} />}
-                <Field label="Pack size label">
-                  <Input name="label" defaultValue={v?.label} placeholder="250 g" required />
-                </Field>
-                <Field label="Net qty">
-                  <Input name="netQty" defaultValue={v?.netQty} inputMode="decimal" placeholder="250" />
-                </Field>
-                <Choice label="Unit" name="netUnit" defaultValue={v?.netUnit ?? "g"} options={["g", "kg", "ml", "l", "pc"].map((u) => [u, u] as const)} className="sm:col-span-2" />
-                <Field label="MRP ₹">
-                  <Input name="mrp" defaultValue={rs(v?.mrpPaise)} inputMode="decimal" required />
-                </Field>
-                <Field label="Price ₹">
-                  <Input name="price" defaultValue={rs(v?.pricePaise)} inputMode="decimal" required />
-                </Field>
-                <Field label="SKU">
-                  <Input name="sku" defaultValue={v?.sku} required />
-                </Field>
-                <Field label="Low-stock alert at">
-                  <Input name="lowStockThreshold" type="number" min={0} defaultValue={v?.lowStockThreshold ?? 5} />
-                </Field>
-                <Field label="Sort">
-                  <Input name="sortOrder" type="number" defaultValue={v?.sortOrder ?? variants.length} />
-                </Field>
-                <label className="flex items-center gap-2 self-end pb-3 text-sm">
-                  <input type="checkbox" name="active" defaultChecked={v ? v.active : true} className="accent-burgundy-600" /> On sale
-                </label>
-                <div className="flex items-end gap-2 sm:col-span-3">
-                  <Button size="sm" variant={v ? "secondary" : "primary"}>
-                    {v ? "Save" : "Add pack size"}
-                  </Button>
-                  {v && (
-                    <span className="pb-2 text-xs text-ink-500">
-                      Stock: {v.available} free · {v.reserved} held ·{" "}
-                      <Link href={`/admin/inventory/${v._id}`} className="underline">
-                        manage
-                      </Link>
-                    </span>
-                  )}
-                </div>
-              </ActionForm>
-            ))}
+            )}
+            <UploadForm action={uploadProductImage.bind(null, id, field)} className="space-y-2">
+              <ImagePicker name="files" multiple required label={field === "images" ? "Add product photos" : "Add label photos"} hint="Pick several at once · JPEG, PNG or WebP · up to 4 MB each" />
+              <Button size="sm">Upload</Button>
+            </UploadForm>
           </Card>
-        </>
-      )}
+        ))}
+      </Part>
+
+      <Part id="details" title="Details" hint="Name, shelf and whether it is on sale.">
+        <ActionForm action={saveProductA} className="space-y-4">
+          <input type="hidden" name="id" value={id} />
+          <Card className="space-y-4 p-4">
+            <Field label="Product name *">
+              <Input name="name" defaultValue={p.name} required autoComplete="off" />
+            </Field>
+            <Choice label="Brand *" name="brandId" required defaultValue={String(p.brandId)} options={brands.map((b) => [String(b._id), b.name] as const)} />
+            <Choice label="Category *" name="categoryId" required defaultValue={String(p.categoryId)} options={cats.map((c) => [String(c._id), c.visible ? c.name : `${c.name} (hidden)`] as const)} />
+            <Choice label="Is it for sale?" name="status" defaultValue={p.status} options={[["draft", "Draft (hidden)"], ["active", "On sale"], ["discontinued", "Discontinued"]]} hint="Discontinued keeps the page but stops sales." />
+            <Field label="Description">
+              <Textarea name="description" defaultValue={p.description} rows={3} />
+            </Field>
+            <div id="label" className="scroll-mt-28">
+              <MoreOptions label={p.kind === "food" ? "Label information (copy exactly from the pack)" : "Product details"}>
+                {p.kind === "food"
+                  ? [
+                      <Choice key="dietary" label="Veg / non-veg (as declared on pack)" name="food.dietary" defaultValue={f.dietary ?? ""} options={[["", "Not entered"], ["veg", "Veg (green mark)"], ["nonveg", "Non-veg (brown mark)"]]} className="sm:col-span-2" />,
+                      ...food.map(([k, label, long]) => (
+                        <Field key={k} label={label} className={long ? "sm:col-span-2" : ""}>
+                          {long ? <Textarea name={`food.${k}`} defaultValue={f[k]} rows={2} /> : <Input name={`food.${k}`} defaultValue={f[k]} />}
+                        </Field>
+                      )),
+                    ]
+                  : nonFood.map(([k, label]) => (
+                      <Field key={k} label={label}>
+                        <Input name={`nonFood.${k}`} defaultValue={n[k]} />
+                      </Field>
+                    ))}
+              </MoreOptions>
+            </div>
+            <Notice tone="info">Copy label information exactly from the pack. Never add health claims or dietary labels that aren’t printed on the pack.</Notice>
+            <MoreOptions label="More options (search words, web address, home page spots)">
+              <Choice label="Type" name="kind" defaultValue={p.kind} options={[["food", "Food"], ["nonfood", "Not food"]]} className="sm:col-span-2" />
+              <Field label="Search words" hint="Comma separated, e.g. indori-classics, upvas">
+                <Input name="tags" defaultValue={p.tags?.join(", ")} />
+              </Field>
+              <Field label="Web address" hint="Empty = made from the name. Changing it redirects the old one.">
+                <Input name="slug" defaultValue={p.slug} />
+              </Field>
+              <label className="flex min-h-11 items-center gap-3 text-sm">
+                <input type="checkbox" name="bestseller" defaultChecked={p.bestseller} className="size-5 accent-burgundy-600" /> Show in Bestsellers
+              </label>
+              <label className="flex min-h-11 items-center gap-3 text-sm">
+                <input type="checkbox" name="featured" defaultChecked={p.featured} className="size-5 accent-burgundy-600" /> Show in Handpicked
+              </label>
+              <Field label="Other facts (one per line, “Label: value”)" className="sm:col-span-2">
+                <Textarea name="attributes" defaultValue={p.attributes?.map((a) => `${a.label}: ${a.value}`).join("\n")} rows={3} />
+              </Field>
+              <Field label="Google title" hint="Empty = brand, name and pack size">
+                <Input name="seoTitle" defaultValue={p.seo?.title} maxLength={70} />
+              </Field>
+              <Field label="Google description">
+                <Input name="seoDescription" defaultValue={p.seo?.description} maxLength={160} />
+              </Field>
+            </MoreOptions>
+          </Card>
+          <Button size="lg">Save changes</Button>
+        </ActionForm>
+      </Part>
     </div>
   );
 }

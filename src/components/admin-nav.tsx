@@ -6,30 +6,63 @@ import { authClient } from "@/lib/auth-client";
 import { cx, Icon } from "./ui";
 
 type IconName = Parameters<typeof Icon>[0]["name"];
+type Item = [href: string, label: string, icon: IconName];
 
-/** Daily operations: the top pill bar. */
-const PRIMARY: [string, string][] = [
-  ["/admin", "Overview"],
-  ["/admin/orders", "Orders"],
-  ["/admin/payments", "Payments"],
-  ["/admin/delivery", "Delivery"],
-  ["/admin/inventory", "Inventory"],
-  ["/admin/products", "Products"],
+/** The one list of admin sections, grouped by the job being done. */
+const GROUPS: { title: string; items: Item[] }[] = [
+  {
+    title: "Daily work",
+    items: [
+      ["/admin", "Home", "home"],
+      ["/admin/orders", "Orders", "receipt"],
+      ["/admin/payments", "Payments", "wallet"],
+      ["/admin/delivery", "Delivery", "truck"],
+    ],
+  },
+  {
+    title: "Items in the shop",
+    items: [
+      ["/admin/products", "Products", "cart"],
+      ["/admin/categories", "Categories", "grid"],
+      ["/admin/brands", "Brands", "star"],
+      ["/admin/inventory", "Stock", "box"],
+    ],
+  },
+  {
+    title: "Offers & home page",
+    items: [
+      ["/admin/coupons", "Coupons", "tag"],
+      ["/admin/storefront", "Home page", "store"],
+      ["/admin/reviews", "Reviews", "gift"],
+    ],
+  },
+  {
+    title: "People",
+    items: [
+      ["/admin/customers", "Customers", "users"],
+      ["/admin/support", "Support", "phone"],
+      ["/admin/team", "Admins", "shield"],
+    ],
+  },
+  {
+    title: "Business",
+    items: [
+      ["/admin/reports", "Reports", "chart"],
+      ["/admin/settings", "Settings", "settings"],
+      ["/admin/content", "Policy pages", "doc"],
+      ["/admin/audit", "Activity log", "history"],
+    ],
+  },
 ];
 
-/** Setup and records: the side rail. */
-const SECONDARY: [string, string, IconName][] = [
-  ["/admin/catalog", "Catalog", "grid"],
-  ["/admin/coupons", "Coupons", "tag"],
-  ["/admin/customers", "Customers", "users"],
-  ["/admin/reviews", "Reviews", "star"],
-  ["/admin/support", "Support", "phone"],
-  ["/admin/storefront", "Storefront", "store"],
-  ["/admin/content", "Policies", "doc"],
-  ["/admin/reports", "Reports", "chart"],
-  ["/admin/audit", "Audit", "history"],
-  ["/admin/settings", "Settings", "settings"],
-  ["/admin/team", "Admins", "shield"],
+/** Everything that can be created, in plain words. `?add=1` opens that page's add form. */
+const ADD: [href: string, label: string, hint: string, icon: IconName][] = [
+  ["/admin/products/new", "Product", "Photo, price and stock in one form", "cart"],
+  ["/admin/inventory", "Stock that arrived", "Pick the pack, then add the quantity", "box"],
+  ["/admin/categories?add=1", "Category", "A shelf such as Namkeen or Sweets", "grid"],
+  ["/admin/brands?add=1", "Brand", "The maker of a product", "star"],
+  ["/admin/coupons?add=1", "Coupon", "A discount code for customers", "tag"],
+  ["/admin/team", "Admin", "Someone else who can manage the shop", "shield"],
 ];
 
 const useActive = () => {
@@ -37,132 +70,173 @@ const useActive = () => {
   return (h: string) => (h === "/admin" ? path === h : path.startsWith(h));
 };
 
-export function AdminTopNav() {
-  const active = useActive();
-  return (
-    <nav aria-label="Admin sections" className="hidden items-center gap-0.5 rounded-full bg-white p-1 ring-1 ring-black/5 md:flex">
-      {PRIMARY.map(([h, l]) => (
-        <Link
-          key={h}
-          href={h}
-          aria-current={active(h) ? "page" : undefined}
-          className={cx("rounded-full px-3.5 py-2 text-sm font-medium transition-colors lg:px-4", active(h) ? "bg-ink-900 text-white" : "text-ink-700 hover:bg-cream-100")}
-        >
-          {l}
-        </Link>
-      ))}
-    </nav>
-  );
+function useSignOut() {
+  const router = useRouter();
+  return async () => {
+    await authClient.signOut();
+    router.replace("/login");
+  };
 }
 
-export function AdminRail() {
+/** Desktop: one sidebar with headed groups. */
+export function AdminSidebar() {
   const active = useActive();
-  const router = useRouter();
-  const item = (h: string, l: string, icon: IconName, on = active(h)) => (
-    <Link
-      key={h}
-      href={h}
-      aria-current={on ? "page" : undefined}
-      className={cx("group flex w-full flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-medium", on ? "text-ink-900" : "text-ink-500 hover:text-ink-900")}
-    >
-      <span className={cx("grid size-9 place-items-center rounded-full transition-colors", on ? "bg-ink-900 text-white" : "group-hover:bg-cream-100")}>
-        <Icon name={icon} className="size-5" />
-      </span>
-      {l}
-    </Link>
-  );
+  const signOut = useSignOut();
+  const row = "flex min-h-9 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors";
   return (
-    <aside aria-label="Setup and records" className="no-print sticky top-24 hidden h-[calc(100dvh-7.5rem)] w-[4.75rem] shrink-0 flex-col gap-3 md:flex">
-      <nav className="flex-1 overflow-y-auto rounded-[1.75rem] bg-white px-1.5 py-2 ring-1 ring-black/5 scrollbar-none">{SECONDARY.map(([h, l, i]) => item(h, l, i))}</nav>
-      <div className="rounded-[1.75rem] bg-white px-1.5 py-2 ring-1 ring-black/5">
-        {item("/", "Store", "store", false)}
-        <button
-          onClick={async () => {
-            await authClient.signOut();
-            router.replace("/login");
-          }}
-          className="group flex w-full cursor-pointer flex-col items-center gap-1 rounded-2xl py-2 text-[11px] font-medium text-ink-500 hover:text-danger-600"
-        >
-          <span className="grid size-10 place-items-center rounded-full group-hover:bg-danger-50">
-            <Icon name="logout" className="size-5" />
-          </span>
-          Sign out
+    <aside aria-label="Admin sections" className="no-print scrollbar-none sticky top-20 hidden h-[calc(100dvh-6rem)] w-56 shrink-0 overflow-y-auto rounded-3xl bg-white p-2 ring-1 ring-black/5 md:block">
+      {GROUPS.map((g) => (
+        <nav key={g.title} aria-label={g.title} className="mb-3">
+          <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-500">{g.title}</p>
+          {g.items.map(([h, l, i]) => (
+            <Link key={h} href={h} aria-current={active(h) ? "page" : undefined} className={cx(row, active(h) ? "bg-ink-900 text-white" : "text-ink-700 hover:bg-cream-100")}>
+              <Icon name={i} className="size-[18px]" />
+              {l}
+            </Link>
+          ))}
+        </nav>
+      ))}
+      <div className="border-t border-cream-200 pt-2">
+        <Link href="/" className={cx(row, "text-ink-700 hover:bg-cream-100")}>
+          <Icon name="store" className="size-[18px]" /> View shop
+        </Link>
+        <button type="button" onClick={signOut} className={cx(row, "w-full cursor-pointer text-danger-600 hover:bg-danger-50")}>
+          <Icon name="logout" className="size-[18px]" /> Sign out
         </button>
       </div>
     </aside>
   );
 }
 
-/** Phones: the daily jobs sit under the thumb; everything else is one tap away in "More". */
-const BOTTOM: [string, string, IconName][] = [
-  ["/admin", "Home", "home"],
-  ["/admin/orders", "Orders", "doc"],
-  ["/admin/payments", "Payments", "wallet"],
-  ["/admin/delivery", "Delivery", "truck"],
-];
-const MORE: [string, string, IconName][] = [["/admin/products", "Products", "cart"], ["/admin/inventory", "Stock", "box"], ...SECONDARY];
-
-export function AdminBottomNav() {
-  const active = useActive();
-  const router = useRouter();
-  const sheet = useRef<HTMLDialogElement>(null);
-  const close = () => sheet.current?.close();
-  const tab = (on: boolean) => cx("flex h-16 cursor-pointer flex-col items-center justify-center gap-0.5 text-xs font-medium", on ? "text-ink-900" : "text-ink-500");
-  const pill = (on: boolean) => cx("grid h-7 w-12 place-items-center rounded-full", on && "bg-ink-900 text-white");
-  const inMore = MORE.some(([h]) => active(h));
+/** A bottom sheet (native <dialog>) opened by its trigger; any link inside closes it. */
+function Sheet({ title, button, buttonClass, children }: { title: string; button: React.ReactNode; buttonClass: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const close = () => ref.current?.close();
   return (
     <>
-      <nav aria-label="Admin sections" className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-black/5 bg-white/95 pb-[var(--safe-bottom)] backdrop-blur md:hidden">
-        {BOTTOM.map(([h, l, i]) => (
-          <Link key={h} href={h} aria-current={active(h) ? "page" : undefined} className={tab(active(h))}>
-            <span className={pill(active(h))}>
-              <Icon name={i} className="size-5" />
-            </span>
-            {l}
-          </Link>
-        ))}
-        <button type="button" onClick={() => sheet.current?.showModal()} aria-haspopup="dialog" className={tab(inMore)}>
-          <span className={pill(inMore)}>
-            <Icon name="menu" className="size-5" />
-          </span>
-          More
-        </button>
-      </nav>
-      <dialog ref={sheet} className="sheet" aria-label="All admin sections" onClick={(e) => e.target === sheet.current && close()}>
+      <button type="button" onClick={() => ref.current?.showModal()} aria-haspopup="dialog" className={buttonClass}>
+        {button}
+      </button>
+      <dialog ref={ref} className="sheet" aria-label={title} onClick={(e) => (e.target === ref.current || (e.target as Element).closest("a")) && close()}>
         <div className="space-y-3 p-4">
           <div className="flex items-center justify-between">
-            <p className="font-display text-lg font-bold">All sections</p>
+            <p className="font-display text-lg font-bold">{title}</p>
             <button type="button" onClick={close} aria-label="Close" className="grid size-11 cursor-pointer place-items-center rounded-full bg-cream-200">
               <Icon name="close" className="size-4" />
             </button>
           </div>
-          <ul className="grid grid-cols-3 gap-2">
-            {MORE.map(([h, l, i]) => (
-              <li key={h}>
-                <Link href={h} onClick={close} aria-current={active(h) ? "page" : undefined} className={cx("flex h-20 flex-col items-center justify-center gap-1.5 rounded-2xl text-[13px] font-medium", active(h) ? "bg-ink-900 text-white" : "bg-cream-100 text-ink-900")}>
-                  <Icon name={i} className="size-6" />
-                  {l}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <div className="grid grid-cols-2 gap-2">
-            <Link href="/" onClick={close} className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-cream-300 font-semibold">
-              <Icon name="store" className="size-5" /> View store
-            </Link>
-            <button
-              type="button"
-              onClick={async () => {
-                await authClient.signOut();
-                router.replace("/login");
-              }}
-              className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-cream-300 font-semibold text-danger-600"
-            >
-              <Icon name="logout" className="size-5" /> Sign out
-            </button>
-          </div>
+          {children}
         </div>
       </dialog>
     </>
+  );
+}
+
+function AddSheet({ button, buttonClass }: { button: React.ReactNode; buttonClass: string }) {
+  return (
+    <Sheet title="What do you want to add?" button={button} buttonClass={buttonClass}>
+      <ul className="space-y-2">
+        {ADD.map(([h, label, hint, icon]) => (
+          <li key={label}>
+            <Link href={h} className="flex min-h-16 items-center gap-3 rounded-2xl bg-cream-100 px-3 hover:bg-cream-200">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-burgundy-600">
+                <Icon name={icon} className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <b className="block text-[15px] text-ink-900">{label}</b>
+                <span className="block text-xs text-ink-500">{hint}</span>
+              </span>
+              <Icon name="chevron" className="size-4 text-ink-500" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Sheet>
+  );
+}
+
+/** Desktop header button; phones use the one in the bottom bar. */
+export function AdminAddButton() {
+  return (
+    <AddSheet
+      buttonClass="hidden h-11 cursor-pointer items-center gap-2 rounded-full bg-burgundy-600 px-4 text-sm font-semibold text-white hover:bg-burgundy-700 md:inline-flex"
+      button={
+        <>
+          <Icon name="plus" className="size-4" /> Add
+        </>
+      }
+    />
+  );
+}
+
+/** Phones: the daily jobs and "Add" sit under the thumb; everything else is in "More". */
+export function AdminBottomNav() {
+  const active = useActive();
+  const signOut = useSignOut();
+  const tab = (on: boolean) => cx("flex h-16 cursor-pointer flex-col items-center justify-center gap-0.5 text-xs font-medium", on ? "text-ink-900" : "text-ink-500");
+  const pill = (on: boolean) => cx("grid h-7 w-12 place-items-center rounded-full", on && "bg-ink-900 text-white");
+  const link = ([h, l, i]: Item) => (
+    <Link key={h} href={h} aria-current={active(h) ? "page" : undefined} className={tab(active(h))}>
+      <span className={pill(active(h))}>
+        <Icon name={i} className="size-5" />
+      </span>
+      {l}
+    </Link>
+  );
+  const [home, orders, payments] = GROUPS[0].items;
+  const inMore = GROUPS.flatMap((g) => g.items).some(([h]) => active(h) && ![home, orders, payments].some(([x]) => x === h));
+  return (
+    <nav aria-label="Admin shortcuts" className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-black/5 bg-white/95 pb-[var(--safe-bottom)] backdrop-blur md:hidden">
+      {link(home)}
+      {link(orders)}
+      <AddSheet
+        buttonClass={tab(false)}
+        button={
+          <>
+            <span className="-mt-3 grid size-12 place-items-center rounded-full bg-burgundy-600 text-white shadow-lg shadow-burgundy-800/30">
+              <Icon name="plus" className="size-6" />
+            </span>
+            Add
+          </>
+        }
+      />
+      {link(payments)}
+      <Sheet
+        title="All sections"
+        buttonClass={tab(inMore)}
+        button={
+          <>
+            <span className={pill(inMore)}>
+              <Icon name="menu" className="size-5" />
+            </span>
+            More
+          </>
+        }
+      >
+        {GROUPS.map((g) => (
+          <div key={g.title}>
+            <p className="pb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-500">{g.title}</p>
+            <ul className="grid grid-cols-4 gap-2">
+              {g.items.map(([h, l, i]) => (
+                <li key={h}>
+                  <Link href={h} aria-current={active(h) ? "page" : undefined} className={cx("flex h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-2xl text-center text-[11px] font-medium leading-tight", active(h) ? "bg-ink-900 text-white" : "bg-cream-100 text-ink-900")}>
+                    <Icon name={i} className="size-5" />
+                    {l}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        <div className="grid grid-cols-2 gap-2">
+          <Link href="/" className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-cream-300 font-semibold">
+            <Icon name="store" className="size-5" /> View shop
+          </Link>
+          <button type="button" onClick={signOut} className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-cream-300 font-semibold text-danger-600">
+            <Icon name="logout" className="size-5" /> Sign out
+          </button>
+        </div>
+      </Sheet>
+    </nav>
   );
 }

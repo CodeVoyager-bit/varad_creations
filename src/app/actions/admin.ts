@@ -7,7 +7,7 @@ import { fromIstInput } from "@/lib/ist";
 import { toPaise } from "@/lib/money";
 import { actorOf, requireAdmin } from "@/lib/session";
 import type { BatchStatus, CouponDoc, PolicyContent, StorefrontContent } from "@/lib/types";
-import { saveBrand, saveCategory, saveProduct, saveRedirect, saveVariant, setProductImages } from "@/server/catalog-admin";
+import { autoSku, quickAddProduct, saveBrand, saveCategory, saveProduct, saveRedirect, saveVariant, setProductImages } from "@/server/catalog-admin";
 import { AppError, audit } from "@/server/core";
 import { createBatch, markDelivered, markFailed, reissueInvite, revokeBatch } from "@/server/delivery";
 import { adjustStock, moveBatch, receiveStock } from "@/server/inventory";
@@ -176,6 +176,34 @@ export async function saveProductA(fd: FormData) {
   return r;
 }
 
+const UNITS = ["g", "kg", "ml", "l", "pc"] as const;
+
+export async function quickAddProductA(fd: FormData) {
+  let id = "";
+  const r = await admin(async (a) => {
+    const photo = fd.get("photo");
+    id = await quickAddProduct(a, {
+      name: str(fd, "name"),
+      brandId: opt(fd, "brandId"),
+      newBrand: opt(fd, "newBrand"),
+      categoryId: opt(fd, "categoryId"),
+      newCategory: opt(fd, "newCategory"),
+      netQty: Number(str(fd, "netQty")),
+      netUnit: UNITS.find((u) => u === str(fd, "netUnit")) ?? "g",
+      mrpPaise: money(fd, "mrp"),
+      pricePaise: str(fd, "price") ? money(fd, "price") : money(fd, "mrp"),
+      qty: int(fd, "qty"),
+      batchNo: opt(fd, "batchNo"),
+      expiryDate: optDate(fd, "expiryDate") ?? undefined,
+      publish: bool(fd, "publish"),
+      photo: photo instanceof File ? photo : undefined,
+    });
+    updateTag(TAGS.catalog);
+  });
+  if (r.ok) redirect(`/admin/products/${id}?added=1`);
+  return r;
+}
+
 export const uploadProductImage = async (id: string, field: "images" | "labelImages", fd: FormData) =>
   admin(async (a) => {
     const p = await C.products.findOne({ _id: new ObjectId(id) });
@@ -198,11 +226,12 @@ export const editProductImages = async (id: string, field: "images" | "labelImag
 export const saveVariantA = async (fd: FormData) =>
   admin(async (a) => {
     const unit = opt(fd, "netUnit") as "g" | "kg" | "ml" | "l" | "pc" | undefined;
+    const label = str(fd, "label") || (str(fd, "netQty") ? `${str(fd, "netQty")} ${unit ?? "g"}` : "");
     await saveVariant(a, {
       id: opt(fd, "id"),
       productId: str(fd, "productId"),
-      label: str(fd, "label"),
-      sku: str(fd, "sku"),
+      label,
+      sku: str(fd, "sku") || autoSku("pack", label, str(fd, "productId").slice(-6)),
       netQty: str(fd, "netQty") ? Number(str(fd, "netQty")) : undefined,
       netUnit: unit,
       mrpPaise: money(fd, "mrp"),

@@ -1,7 +1,9 @@
 import { ObjectId } from "mongodb";
 import { C } from "@/lib/db";
 import type { BrandDoc, CategoryDoc, FoodInfo, NonFoodInfo, ProductDoc, VariantDoc } from "@/lib/types";
-import { AppError, audit, slugify, type Actor } from "./core";
+import { AppError, audit, slugify, type Actor, randomToken } from "./core";
+import { savePublicImage } from "./storage";
+import { receiveStock } from "./inventory";
 
 async function uniqueSlug(col: "products" | "brands" | "categories", wanted: string, selfId?: ObjectId) {
   const base = slugify(wanted) || "item";
@@ -30,6 +32,7 @@ export async function saveCategory(actor: Actor, i: { id?: string; name: string;
   await C.categories.updateOne({ _id: id }, { $set: doc, $setOnInsert: { createdAt: new Date() } }, { upsert: true });
   if (before) await recordSlugChange("c", before.slug, slug);
   await audit(actor, before ? "category.update" : "category.create", "category", id.toHexString(), i.name, before, doc);
+  return id.toHexString();
 }
 
 export async function saveBrand(actor: Actor, i: { id?: string; name: string; slug?: string; description?: string; visible: boolean; sortOrder: number; logo?: string; seo?: { title?: string; description?: string } }) {
@@ -41,6 +44,7 @@ export async function saveBrand(actor: Actor, i: { id?: string; name: string; sl
   await C.brands.updateOne({ _id: id }, { $set: doc, $setOnInsert: { createdAt: new Date() } }, { upsert: true });
   if (before) await recordSlugChange("b", before.slug, slug);
   await audit(actor, before ? "brand.update" : "brand.create", "brand", id.toHexString(), i.name, before, doc);
+  return id.toHexString();
 }
 
 export interface ProductInput {
@@ -138,6 +142,72 @@ export async function saveVariant(actor: Actor, i: VariantInput) {
   if (before && (before.pricePaise !== i.pricePaise || before.mrpPaise !== i.mrpPaise))
     await audit(actor, "price.change", "variant", id.toHexString(), `${before.label}: ₹${before.pricePaise / 100} → ₹${i.pricePaise / 100} (MRP ₹${before.mrpPaise / 100} → ₹${i.mrpPaise / 100})`, { pricePaise: before.pricePaise, mrpPaise: before.mrpPaise }, { pricePaise: i.pricePaise, mrpPaise: i.mrpPaise });
   else await audit(actor, before ? "variant.update" : "variant.create", "variant", id.toHexString(), i.label);
+  return id.toHexString();
+}
+
+/** A stock code nobody has to think about: readable, and unique by its random tail. */
+export const autoSku = (...parts: string[]) => `${slugify(parts.join(" ")).slice(0, 24)}-${randomToken(4).replace(/[^a-z0-9]/gi, "").slice(0, 4)}`.toUpperCase();
+
+export interface QuickProductInput {
+  name: string;
+  brandId?: string;
+  newBrand?: string;
+  categoryId?: string;
+  newCategory?: string;
+  netQty: number;
+  netUnit: NonNullable<VariantDoc["netUnit"]>;
+  mrpPaise: number;
+  pricePaise: number;
+  qty: number;
+  batchNo?: string;
+  expiryDate?: Date;
+  publish: boolean;
+  photo?: File;
+}
+
+/** Reuses a brand or category typed again as "new", whatever its capitals. */
+const byName = <T extends { name: string }>(list: T[], name: string) => list.find((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase());
+
+/**
+ * Add a product in one go: brand and category (new ones if typed), photo, pack size, price and
+ * opening stock. Everything is checked before anything is written, and it goes on sale last.
+ */
+export async function quickAddProduct(actor: Actor, i: QuickProductInput) {
+  if (!i.name.trim()) throw new AppError("Enter the product name.");
+  const [brands, cats] = await Promise.all([C.brands.find({}).toArray(), C.categories.find({}).toArray()]);
+  const brand = i.newBrand?.trim() ? byName(brands, i.newBrand) : brands.find((b) => b._id.toHexString() === i.brandId);
+  const cat = i.newCategory?.trim() ? byName(cats, i.newCategory) : cats.find((c) => c._id.toHexString() === i.categoryId);
+  if (!brand && !i.newBrand?.trim()) throw new AppError("Choose a brand, or type a new one.");
+  if (!cat && !i.newCategory?.trim()) throw new AppError("Choose a category, or type a new one.");
+  if (!(i.netQty > 0)) throw new AppError("Enter the pack size, for example 250 g.");
+  if (!(i.mrpPaise > 0)) throw new AppError("Enter the MRP printed on the pack.");
+  if (!(i.pricePaise > 0) || i.pricePaise > i.mrpPaise) throw new AppError("Selling price can't be higher than the MRP printed on the pack.");
+  if (!Number.isInteger(i.qty) || i.qty < 0) throw new AppError("Stock must be a whole number of packs.");
+  const kind = cat?.kind ?? "food";
+  if (i.qty && kind === "food" && !i.expiryDate) throw new AppError("Add the expiry (best before) date printed on the pack.");
+  if (i.expiryDate && i.expiryDate < new Date()) throw new AppError("That expiry date has already passed.");
+  const image = i.photo?.size ? await savePublicImage(i.photo, "products") : undefined;
+
+  const brandId = brand?._id.toHexString() ?? (await saveBrand(actor, { name: i.newBrand!, visible: true, sortOrder: brands.length }));
+  const categoryId = cat?._id.toHexString() ?? (await saveCategory(actor, { name: i.newCategory!, kind: "food", visible: true, sortOrder: cats.length }));
+  const productId = await saveProduct(actor, { name: i.name, brandId, categoryId, kind, description: "", status: "draft", featured: false, bestseller: false, tags: [], attributes: [] });
+  const label = `${i.netQty} ${i.netUnit}`;
+  const variantId = await saveVariant(actor, {
+    productId,
+    label,
+    sku: autoSku(brand?.name ?? i.newBrand!, i.name, label),
+    netQty: i.netQty,
+    netUnit: i.netUnit,
+    mrpPaise: i.mrpPaise,
+    pricePaise: i.pricePaise,
+    lowStockThreshold: 5,
+    active: true,
+    sortOrder: 0,
+  });
+  if (image) await setProductImages(actor, productId, "images", [image]);
+  if (i.qty) await receiveStock(actor, { variantId, qty: i.qty, batchNo: i.batchNo ?? "", expiryDate: i.expiryDate });
+  if (i.publish) await C.products.updateOne({ _id: new ObjectId(productId) }, { $set: { status: "active", updatedAt: new Date() } });
+  return productId;
 }
 
 export async function saveRedirect(actor: Actor, from: string, to: string) {
