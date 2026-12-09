@@ -19,7 +19,7 @@ const TABS: [string, string, (now: Date) => Filter<OrderDoc>][] = [
   ["out", "Out for delivery", () => ({ status: "out_for_delivery" })],
   ["failed", "Failed attempts", () => ({ status: "delivery_failed" })],
   ["delayed", "Delayed", (now) => ({ status: { $nin: ["delivered", "cancelled"] }, expectedBy: { $lt: now } })],
-  ["exceptions", "Exceptions", () => ({ exception: { $nin: [null, undefined] } as never, status: { $ne: "delivered" } })],
+  ["exceptions", "Exceptions", () => ({ exception: { $type: "string" }, status: { $ne: "delivered" } })],
   ["done", "Delivered", () => ({ status: "delivered" })],
   ["cancelled", "Cancelled", () => ({ status: "cancelled" })],
 ];
@@ -34,7 +34,14 @@ export default async function AdminOrders({ searchParams }: PageProps<"/admin/or
     const rx = new RegExp(escapeRegex(q.replace(/^#/, "")), "i");
     filter.$or = [{ number: rx }, { "address.phone": rx }, { "address.name": rx }, { "upi.reference": rx }];
   }
-  const orders = plain(await C.orders.find(filter).sort({ createdAt: -1 }).limit(200).toArray());
+  // the table needs one summary row per order, not timelines, notes or payment evidence
+  const orders = plain(
+    await C.orders
+      .find(filter, { projection: { number: 1, createdAt: 1, exception: 1, status: 1, paymentStatus: 1, paymentMethod: 1, expectedBy: 1, "pricing.totalPaise": 1, "address.name": 1, "address.phone": 1, "address.pincode": 1, "items.qty": 1 } })
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .toArray(),
+  );
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">

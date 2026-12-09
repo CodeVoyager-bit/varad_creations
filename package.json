@@ -11,10 +11,12 @@
     "seed:demo": "tsx --env-file=.env.local scripts/seed-demo.ts",
     "admin:create": "tsx --env-file=.env.local scripts/create-admin.ts",
     "db:indexes": "tsx --env-file=.env.local scripts/indexes.ts",
+    "db:audit": "tsx --env-file=.env.local scripts/db-audit.ts",
     "db:dev": "mkdir -p .mongo-data && mongod --dbpath .mongo-data --replSet rs0 --port 27018 --bind_ip 127.0.0.1",
     "import:catalog": "tsx --env-file=.env.local scripts/import-catalog.ts"
   },
   "dependencies": {
+    "@vercel/functions": "^3.12.2",
     "better-auth": "^1.7.14",
     "mongodb": "^7.8.0",
     "next": "16.4.6",

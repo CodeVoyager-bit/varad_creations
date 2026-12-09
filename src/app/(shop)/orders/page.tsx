@@ -23,7 +23,14 @@ export default function OrdersPage() {
 
 async function List() {
   const user = await requireUser("/orders");
-  const orders = plain(await C.orders.find({ userId: user.id }).sort({ createdAt: -1 }).limit(100).toArray());
+  // the list shows a summary line per order, not the timeline, address or payment evidence
+  const orders = plain(
+    await C.orders
+      .find({ userId: user.id }, { projection: { number: 1, status: 1, paymentStatus: 1, createdAt: 1, "pricing.totalPaise": 1, "items.name": 1 } })
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .toArray(),
+  );
   if (!orders.length) return <EmptyState title="No orders yet" body="Your orders will appear here." action={<ButtonLink href="/products">Start shopping</ButtonLink>} />;
   return (
     <ul className="space-y-3">

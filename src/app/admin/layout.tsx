@@ -18,7 +18,7 @@ async function HeaderChips() {
   const [verify, accept, exceptions, support] = await Promise.all([
     C.orders.countDocuments({ paymentStatus: "verification_pending" }),
     C.orders.countDocuments({ status: "placed", paymentStatus: { $in: ["paid", "cod_due"] } }),
-    C.orders.countDocuments({ exception: { $nin: [null, undefined] } as never, status: { $ne: "delivered" } }),
+    C.orders.countDocuments({ exception: { $type: "string" }, status: { $ne: "delivered" } }),
     C.support.countDocuments({ status: "open" }),
   ]);
   const todo = verify + accept + exceptions + support;

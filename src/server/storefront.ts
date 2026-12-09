@@ -34,30 +34,45 @@ export async function getCatalog() {
     C.brands.find({ visible: true }).sort({ sortOrder: 1, name: 1 }).toArray(),
   ]);
   const products = await C.products
-    .find({ status: { $in: ["active", "discontinued"] }, categoryId: { $in: cats.map((c) => c._id) }, brandId: { $in: brands.map((b) => b._id) } })
+    .find({ status: { $in: ["active", "discontinued"] }, categoryId: { $in: cats.map((c) => c._id) }, brandId: { $in: brands.map((b) => b._id) } }, { projection: { searchText: 0 } })
     .sort({ name: 1 })
     .toArray();
-  const variants = await C.variants.find({ productId: { $in: products.map((p) => p._id) }, active: true }).sort({ sortOrder: 1, pricePaise: 1 }).toArray();
-  const lows = await C.priceHistory
+  const productIds = products.map((p) => p._id);
+  // ratings need only the products; the price lows need the variants, so they overlap in two steps
+  const [variants, ratingRows] = await Promise.all([
+    C.variants.find({ productId: { $in: productIds }, active: true }).sort({ sortOrder: 1, pricePaise: 1 }).toArray(),
+    C.reviews
+      .aggregate<{ _id: import("mongodb").ObjectId; avg: number; count: number }>([
+        { $match: { status: "approved", productId: { $in: productIds } } },
+        { $group: { _id: "$productId", avg: { $avg: "$rating" }, count: { $sum: 1 } } },
+      ])
+      .toArray(),
+  ]);
+  const lowRows = await C.priceHistory
     .aggregate<{ _id: import("mongodb").ObjectId; min: number }>([
       { $match: { variantId: { $in: variants.map((v) => v._id) }, at: { $gte: new Date(Date.now() - 30 * 86400_000) } } },
       { $group: { _id: "$variantId", min: { $min: "$pricePaise" } } },
     ])
     .toArray();
-  const ratings = await C.reviews
-    .aggregate<{ _id: import("mongodb").ObjectId; avg: number; count: number }>([
-      { $match: { status: "approved", productId: { $in: products.map((p) => p._id) } } },
-      { $group: { _id: "$productId", avg: { $avg: "$rating" }, count: { $sum: 1 } } },
-    ])
-    .toArray();
+  // keyed lookups: a nested find per product/variant is quadratic in the size of the catalogue
+  const catById = new Map(cats.map((c) => [c._id.toHexString(), c]));
+  const brandById = new Map(brands.map((b) => [b._id.toHexString(), b]));
+  const lowByVariant = new Map(lowRows.map((l) => [l._id.toHexString(), l.min]));
+  const ratingByProduct = new Map(ratingRows.map((r) => [r._id.toHexString(), r]));
+  const variantsByProduct = new Map<string, typeof variants>();
+  for (const v of variants) {
+    const list = variantsByProduct.get(v.productId.toHexString());
+    if (list) list.push(v);
+    else variantsByProduct.set(v.productId.toHexString(), [v]);
+  }
 
   const categories: ShopCategory[] = cats.map((c) => ({ id: c._id.toHexString(), slug: c.slug, name: c.name, description: c.description, image: c.image, seo: c.seo }));
   const shopBrands: ShopBrand[] = brands.map((b) => ({ id: b._id.toHexString(), slug: b.slug, name: b.name, description: b.description, logo: b.logo, seo: b.seo }));
   const details: ShopProductDetail[] = [];
   for (const p of products) {
-    const cat = cats.find((c) => c._id.equals(p.categoryId))!;
-    const brand = brands.find((b) => b._id.equals(p.brandId))!;
-    const vs = variants.filter((v) => v.productId.equals(p._id));
+    const cat = catById.get(p.categoryId.toHexString())!;
+    const brand = brandById.get(p.brandId.toHexString())!;
+    const vs = variantsByProduct.get(p._id.toHexString()) ?? [];
     if (!vs.length) continue;
     details.push({
       id: p._id.toHexString(),
@@ -80,7 +95,7 @@ export async function getCatalog() {
       attributes: p.attributes,
       seo: p.seo,
       updatedAt: p.updatedAt.toISOString(),
-      ...ratingOf(ratings.find((r) => r._id.equals(p._id))),
+      ...ratingOf(ratingByProduct.get(p._id.toHexString())),
       variants: vs.map((v) => ({
         id: v._id.toHexString(),
         label: v.label,
@@ -89,7 +104,7 @@ export async function getCatalog() {
         inStock: p.status === "active" && v.available > 0,
         fewLeft: p.status === "active" && v.available > 0 && v.available <= v.lowStockThreshold ? v.available : undefined,
         unitPrice: unitPrice(v),
-        lowest30Paise: Math.min(v.pricePaise, lows.find((l) => l._id.equals(v._id))?.min ?? v.pricePaise),
+        lowest30Paise: Math.min(v.pricePaise, lowByVariant.get(v._id.toHexString()) ?? v.pricePaise),
       })),
     });
   }

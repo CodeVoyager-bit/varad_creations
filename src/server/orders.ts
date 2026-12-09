@@ -2,7 +2,7 @@ import { ObjectId, MongoServerError, type ClientSession } from "mongodb";
 import { C, nextSeq, withTxn } from "@/lib/db";
 import { canMoveOrder, CUSTOMER_CANCELLABLE, ORDER_LABEL } from "@/lib/order-rules";
 import { evaluateCoupon, priceCart, type CouponRule, type QuoteLine } from "@/lib/pricing";
-import type { CouponDoc, OrderDoc, OrderItem, OrderStatus, PaymentEventDoc, Pricing } from "@/lib/types";
+import type { CouponDoc, OrderDoc, OrderItem, OrderStatus, PaymentEventDoc, Pricing, ProductDoc } from "@/lib/types";
 import { addHours, addMinutes, AppError, audit, type Actor } from "./core";
 import { deductForOrder, receiveReturn, releaseLines, reserveLines, StockError } from "./inventory";
 import { loadSettings, serviceability } from "./settings";
@@ -53,17 +53,27 @@ export async function buildQuote(input: CartLineInput[], opts: { userId?: string
   const settings = await loadSettings();
   const wanted = mergeLines(input);
   const variants = await C.variants.find({ _id: { $in: wanted.map((l) => new ObjectId(l.variantId)) } }, { session: s }).toArray();
-  const products = await C.products.find({ _id: { $in: variants.map((v) => v.productId) } }, { session: s }).toArray();
-  const brands = await C.brands.find({ _id: { $in: products.map((p) => p.brandId) } }, { session: s }).toArray();
-  const cats = await C.categories.find({ _id: { $in: products.map((p) => p.categoryId) } }, { session: s }).toArray();
+  // a cart line needs a product's name, photo and parents, not its description, nutrition or SEO text
+  const products = await C.products
+    .find({ _id: { $in: variants.map((v) => v.productId) } }, { session: s })
+    .project<Pick<ProductDoc, "_id" | "slug" | "name" | "status" | "images" | "brandId" | "categoryId">>({ slug: 1, name: 1, status: 1, images: { $slice: 1 }, brandId: 1, categoryId: 1 })
+    .toArray();
+  const brandQ = () => C.brands.find({ _id: { $in: products.map((p) => p.brandId) } }, { session: s }).toArray();
+  const catQ = () => C.categories.find({ _id: { $in: products.map((p) => p.categoryId) } }, { session: s }).toArray();
+  // a transaction session can't run two operations at once, so overlap them only outside one
+  const [brands, cats] = s ? [await brandQ(), await catQ()] : await Promise.all([brandQ(), catQ()]);
+  const variantById = new Map(variants.map((v) => [v._id.toHexString(), v]));
+  const productById = new Map(products.map((p) => [p._id.toHexString(), p]));
+  const brandById = new Map(brands.map((b) => [b._id.toHexString(), b]));
+  const catById = new Map(cats.map((c) => [c._id.toHexString(), c]));
 
   const views: QuoteLineView[] = [];
   const priced: { line: QuoteLine; view: QuoteLineView }[] = [];
   for (const w of wanted) {
-    const v = variants.find((x) => x._id.equals(w.variantId));
-    const p = v && products.find((x) => x._id.equals(v.productId));
-    const cat = p && cats.find((x) => x._id.equals(p.categoryId));
-    const brand = p && brands.find((x) => x._id.equals(p.brandId));
+    const v = variantById.get(w.variantId);
+    const p = v && productById.get(v.productId.toHexString());
+    const cat = p && catById.get(p.categoryId.toHexString());
+    const brand = p && brandById.get(p.brandId.toHexString());
     if (!v || !p || !cat || !brand) continue;
     const sellable = v.active && p.status === "active" && cat.visible && brand.visible;
     const view: QuoteLineView = {

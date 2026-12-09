@@ -61,7 +61,7 @@ export default async function Overview() {
     C.orders.countDocuments({ status: { $in: ["ready_for_dispatch", "rescheduled"] }, "delivery.batchId": null }),
     C.orders.countDocuments({ status: "out_for_delivery" }),
     C.orders.countDocuments({ status: OPEN, expectedBy: { $lt: new Date(now) } }),
-    C.orders.countDocuments({ exception: { $nin: [null, undefined] } as never, status: { $ne: "delivered" } }),
+    C.orders.countDocuments({ exception: { $type: "string" }, status: { $ne: "delivered" } }),
     C.support.countDocuments({ status: "open" }),
     C.variants.find({ active: true, $expr: { $lte: ["$available", "$lowStockThreshold"] } }).sort({ available: 1 }).limit(5).toArray(),
     C.batches.countDocuments({ status: "sellable", qty: { $gt: 0 }, expiryDate: { $lt: in45 } }),

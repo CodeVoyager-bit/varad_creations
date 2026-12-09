@@ -13,7 +13,7 @@ export default async function Payments() {
   const [verify, awaiting, exceptions, cod, refunds, partners] = await Promise.all([
     C.orders.find({ paymentStatus: "verification_pending" }).sort({ "upi.submittedAt": 1 }).toArray(),
     C.orders.find({ paymentStatus: "awaiting_payment", status: { $ne: "cancelled" } }).sort({ createdAt: -1 }).limit(50).toArray(),
-    C.orders.find({ exception: { $nin: [null, undefined] } as never, status: { $ne: "delivered" } }).toArray(),
+    C.orders.find({ exception: { $type: "string" }, status: { $ne: "delivered" } }).toArray(),
     C.orders.find({ "cod.recordedAt": { $exists: true }, "cod.reconciledAt": { $exists: false } }).sort({ "cod.recordedAt": 1 }).toArray(),
     C.orders.find({ paymentStatus: "refund_pending" }).toArray(),
     C.users.find({ role: "delivery" }, { projection: { name: 1 } }).toArray(),

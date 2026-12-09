@@ -34,6 +34,7 @@ Without `MINIMOTH_API_KEY`, one-time codes are printed in the dev server log (`[
 | `npm run seed:demo [-- --reset]` | Demo data (refuses to run in production) |
 | `npm run admin:create -- --name … --phone …` | Bootstrap an admin (password from `ADMIN_PASSWORD` or prompt) |
 | `npm run db:indexes` | Create/verify MongoDB indexes |
+| `npm run db:audit` | Read-only: collection sizes and which indexes are never used (judge after a week of traffic) |
 
 ## Where things live
 

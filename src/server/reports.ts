@@ -48,10 +48,14 @@ export async function exportCsv(type: string, from: Date, to: Date) {
   }
   if (type === "stock") {
     const mv = await C.movements.find({ at: { $gte: from, $lte: to } }).sort({ at: 1 }).toArray();
-    const vs = await C.variants.find({ _id: { $in: [...new Set(mv.map((m) => m.variantId.toHexString()))].map((x) => mv.find((m) => m.variantId.toHexString() === x)!.variantId) } }).toArray();
-    return toCsv([["at", "sku", "pack", "type", "qty", "reason", "order_id", "by"], ...mv.map((m) => { const v = vs.find((x) => x._id.equals(m.variantId)); return [m.at, v?.sku, v?.label, m.type, m.qty, m.reason, m.orderId, m.by]; })]);
+    const ids = new Map(mv.map((m) => [m.variantId.toHexString(), m.variantId]));
+    const vs = new Map((await C.variants.find({ _id: { $in: [...ids.values()] } }, { projection: { sku: 1, label: 1 } }).toArray()).map((v) => [v._id.toHexString(), v]));
+    return toCsv([["at", "sku", "pack", "type", "qty", "reason", "order_id", "by"], ...mv.map((m) => { const v = vs.get(m.variantId.toHexString()); return [m.at, v?.sku, v?.label, m.type, m.qty, m.reason, m.orderId, m.by]; })]);
   }
-  const orders = await C.orders.find({ createdAt: { $gte: from, $lte: to } }).sort({ createdAt: 1 }).toArray();
+  const orders = await C.orders
+    .find({ createdAt: { $gte: from, $lte: to } }, { projection: { createdAt: 1, number: 1, status: 1, paymentMethod: 1, paymentStatus: 1, pricing: 1, amountReceivedPaise: 1, refundedPaise: 1, cod: 1, "address.pincode": 1 } })
+    .sort({ createdAt: 1 })
+    .toArray();
   return toCsv([
     ["created", "order", "status", "payment_method", "payment_status", "items_inr", "discount_inr", "coupon", "delivery_fee_inr", "total_inr", "received_inr", "refunded_inr", "cod_settled", "pincode"],
     ...orders.map((o) => [o.createdAt, o.number, o.status, o.paymentMethod, o.paymentStatus, rs(o.pricing.subtotalPaise), rs(o.pricing.discountPaise), o.pricing.couponCode, rs(o.pricing.deliveryFeePaise), rs(o.pricing.totalPaise), rs(o.amountReceivedPaise), rs(o.refundedPaise), o.cod ? (o.cod.reconciledAt ? "yes" : "no") : "", o.address.pincode]),
