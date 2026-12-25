@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Varad Creation",
+    name: "Varad Creations",
     short_name: "Varad",
     description: "Indori favourites, delivered across Pune and PCMC.",
     start_url: "/",

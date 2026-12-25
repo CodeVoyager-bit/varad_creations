@@ -40,7 +40,7 @@ const deliveryInvite = () =>
   }) satisfies BetterAuthPlugin;
 
 export const auth = betterAuth({
-  appName: "Varad Creation",
+  appName: "Varad Creations",
   baseURL: siteUrl,
   secret: process.env.BETTER_AUTH_SECRET,
   database: mongodbAdapter(db, { client }),

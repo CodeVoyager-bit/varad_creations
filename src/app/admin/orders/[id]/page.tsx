@@ -343,7 +343,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
               <a href={`tel:+${phone}`} className="rounded-lg bg-cream-200 px-3 py-1.5 font-semibold">
                 Call
               </a>
-              <a href={`https://wa.me/${phone}?text=${encodeURIComponent(`Hello from Varad Creation about your order ${o.number}.`)}`} target="_blank" rel="noopener" className="rounded-lg bg-leaf-100 px-3 py-1.5 font-semibold text-leaf-700">
+              <a href={`https://wa.me/${phone}?text=${encodeURIComponent(`Hello from Varad Creations about your order ${o.number}.`)}`} target="_blank" rel="noopener" className="rounded-lg bg-leaf-100 px-3 py-1.5 font-semibold text-leaf-700">
                 WhatsApp
               </a>
               <a href={mapUrl} target="_blank" rel="noopener" className="rounded-lg bg-cream-200 px-3 py-1.5 font-semibold">

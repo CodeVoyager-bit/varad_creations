@@ -1,6 +1,6 @@
-# Varad Creation — online store
+# Varad Creations — online store
 
-Customer storefront, admin portal and delivery-partner app for Varad Creation (Sadhana Society, Hadapsar, Pune): branded packaged Indori namkeen, snacks, bakery items and pickles, delivered across Pune and PCMC.
+Customer storefront, admin portal and delivery-partner app for Varad Creations (Sadhana Society, Hadapsar, Pune): branded packaged Indori namkeen, snacks, bakery items and pickles, delivered across Pune and PCMC.
 
 - **Stack:** Next.js 16 (App Router, Cache Components, TypeScript), Tailwind CSS 4, MongoDB (native driver, transactions), Better Auth (phone + password), MiniMoth OTP, photos and videos on disk (sharp), Coolify on a VPS. The `vercel` branch holds the variant for Vercel.
 - **Docs:** [Deployment & operations](docs/DEPLOYMENT.md) · [Compliance notes & launch checklist](docs/COMPLIANCE.md)

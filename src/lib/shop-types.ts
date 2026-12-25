@@ -50,8 +50,8 @@ export interface ShopCategory {
   name: string;
   description?: string;
   image?: string;
-  /** up to three pack shots from its products (different brands first), used when no image is uploaded */
-  packImages?: string[];
+  /** its best-ranked product's photo (bestsellers first), used when no image is uploaded */
+  packImage?: string;
   productCount?: number;
   seo?: { title?: string; description?: string };
 }

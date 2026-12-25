@@ -15,7 +15,7 @@ self.addEventListener("fetch", (e) => {
 });
 // sent by the shop's server (src/server/push.ts): new orders to admins, order updates to customers
 self.addEventListener("push", (e) => {
-  const m = e.data ? e.data.json() : { title: "Varad Creation", tag: "shop", href: "/" };
+  const m = e.data ? e.data.json() : { title: "Varad Creations", tag: "shop", href: "/" };
   const forShop = m.href.startsWith("/admin");
   // an admin's stays on screen and shows once per order; a customer's next update replaces the last one and rings again
   e.waitUntil(self.registration.showNotification(m.title, { body: m.body, tag: m.tag, data: { href: m.href }, icon: "/icons/192.png", badge: "/icons/badge.png", vibrate: [200, 100, 200], requireInteraction: forShop, renotify: !forShop }));

@@ -216,11 +216,11 @@ describe("adding a product in one step", () => {
 describe("WhatsApp order updates", () => {
   const base = { number: "1042", paymentMethod: "upi" as const, paymentStatus: "awaiting_payment" as const, amountReceivedPaise: 0, address: { name: "Asha Patil" }, pricing: { totalPaise: 65000 } };
   it("matches the order's stage", () => {
-    const placed = orderUpdateMessages({ ...base, status: "placed" }, "Varad Creation", "https://x/orders/1");
+    const placed = orderUpdateMessages({ ...base, status: "placed" }, "Varad Creations", "https://x/orders/1");
     expect(placed.map((m) => m.label)).toEqual(["Payment reminder", "General"]);
     expect(placed[0].text).toContain("Hi Asha");
     expect(placed[0].text).toContain("₹650");
-    const out = orderUpdateMessages({ ...base, paymentMethod: "cod", paymentStatus: "cod_pending" as never, status: "out_for_delivery" }, "Varad Creation", "l");
+    const out = orderUpdateMessages({ ...base, paymentMethod: "cod", paymentStatus: "cod_pending" as never, status: "out_for_delivery" }, "Varad Creations", "l");
     expect(out[0].text).toMatch(/out for delivery today\. Please keep ₹650 ready\./);
   });
 });

@@ -113,21 +113,14 @@ export async function getCatalog() {
   for (const c of categories) {
     const mine = ranked.filter((p) => p.category.slug === c.slug);
     c.productCount = mine.length;
-    c.packImages = packShots(mine);
+    c.packImage = mine.find((p) => p.image)?.image;
   }
   for (const b of shopBrands) {
     const mine = ranked.filter((p) => p.brand.slug === b.slug);
     b.productCount = mine.length;
-    b.packImages = packShots(mine);
+    b.packImage = mine.find((p) => p.image)?.image;
   }
   return { categories, brands: shopBrands, products: details };
-}
-
-/** Up to three pack photos from a list ranked best first: each brand's best one first, so a tile shows the range. */
-export function packShots(list: Pick<ShopProduct, "image" | "brand">[]) {
-  const withImage = list.filter((p) => p.image);
-  const byBrand = withImage.filter((p, i) => withImage.findIndex((q) => q.brand.slug === p.brand.slug) === i);
-  return [...new Set([...byBrand, ...withImage].map((p) => p.image!))].slice(0, 3);
 }
 
 export function unitPrice(v: Pick<VariantDoc, "pricePaise" | "netQty" | "netUnit">) {
