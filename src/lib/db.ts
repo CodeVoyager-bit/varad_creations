@@ -22,6 +22,7 @@ import type {
   VariantDoc,
 } from "./types";
 import type { SettingsDoc } from "./settings-defaults";
+import { attachDatabasePool } from "@vercel/functions";
 
 const uri = process.env.MONGODB_URI;
 if (!uri) throw new Error("MONGODB_URI is not set. See .env.example.");
@@ -32,8 +33,9 @@ const g = globalThis as unknown as { _vcMongo?: MongoClient };
 export const client = (g._vcMongo ??= (() => {
   const c = new MongoClient(uri, {
     appName: "varad-creation",
-    // one long-running server process handles every shopper; transactions hold a connection each
-    maxPoolSize: 20,
+    // Atlas free/shared tiers allow 500 connections across every running copy of the app; a pool of 10
+    // per copy exhausted that cap in a load test on a sister project. Transactions hold one each.
+    maxPoolSize: 5,
     minPoolSize: 0,
     waitQueueTimeoutMS: 10_000,
     // ~5x less data on the wire for catalogue reads (zlib ships with the driver; Atlas supports it)
@@ -46,6 +48,7 @@ export const client = (g._vcMongo ??= (() => {
     connectTimeoutMS: 10_000,
     serverSelectionTimeoutMS: 10_000,
   });
+  attachDatabasePool(c); // keeps the instance alive just long enough to close idle connections cleanly (no-op off Vercel)
   // slow-command log: command, collection and time only, never query values
   const inflight = new Map<number, string>();
   c.on("commandStarted", (e) => inflight.set(e.requestId, typeof e.command[e.commandName] === "string" ? e.command[e.commandName] : ""));

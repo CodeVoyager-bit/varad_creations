@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 
+const isProdDeploy = process.env.VERCEL_ENV ? process.env.VERCEL_ENV === "production" : true;
 const privateNoStore = [
   { key: "Cache-Control", value: "private, no-store, max-age=0" },
   { key: "X-Robots-Tag", value: "noindex, nofollow" },
@@ -11,7 +12,7 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' https://*.googletagmanager.com${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.google-analytics.com https://*.googletagmanager.com",
+  "img-src 'self' data: blob: https://res.cloudinary.com https://*.google-analytics.com https://*.googletagmanager.com",
   "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
   "media-src 'self' blob:", // product videos; blob: is Admin looking at a picked file before it is sent
   "object-src 'none'",
@@ -41,10 +42,8 @@ const nextConfig: NextConfig = {
     instantInsights: { validationLevel: "manual-warning" },
   },
   images: {
-    localPatterns: [{ pathname: "/uploads/**", search: "" }],
-    // only for the old Atlas copy of the data, whose photos still point at Cloudinary
-    remotePatterns: [new URL("https://res.cloudinary.com/tqtz6tzq/image/upload/**")],
-    minimumCacheTTL: 2678400, // uploads get a new file name when they change
+    loader: "custom",
+    loaderFile: "./src/lib/image-loader.ts",
   },
   async headers() {
     return [
@@ -57,6 +56,8 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Permissions-Policy", value: "geolocation=(self), camera=(), microphone=()" },
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          // preview deployments must never be indexed
+          ...(isProdDeploy ? [] : [{ key: "X-Robots-Tag", value: "noindex, nofollow" }]),
         ],
       },
       ...["/admin/:path*", "/delivery/:path*", "/account/:path*", "/orders/:path*", "/checkout", "/cart", "/api/:path*"].map(

@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -9,7 +9,8 @@ import { db } from "@/lib/db";
 import { AppError } from "./core";
 
 /**
- * Public product/brand/banner/logo images: WebP files in UPLOADS_DIR, served by app/uploads.
+ * Public product/brand/banner/logo images: Cloudinary (CLOUDINARY_URL), because Vercel has no disk of its own;
+ * public/uploads in development. Production without Cloudinary refuses uploads.
  * Private payment screenshots: GridFS in MongoDB, never public, served only through an
  * authenticated route with short-lived signed links.
  */
@@ -52,9 +53,45 @@ export async function processImage(buf: Buffer, folder: (typeof FOLDERS)[number]
   });
 }
 
+/** CLOUDINARY_URL=cloudinary://<api_key>:<api_secret>@<cloud_name> (Cloudinary dashboard → API Keys). */
+function cloudinary() {
+  const raw = process.env.CLOUDINARY_URL;
+  if (!raw) return null;
+  const u = new URL(raw);
+  return { cloud: u.hostname, key: decodeURIComponent(u.username), secret: decodeURIComponent(u.password) };
+}
+
+/** Cloudinary upload signature: params sorted by name as k=v joined by &, API secret appended, SHA-1. */
+export function cloudinarySignature(params: Record<string, string | number>, secret: string) {
+  const s = Object.keys(params)
+    .sort()
+    .map((k) => `${k}=${params[k]}`)
+    .join("&");
+  return createHash("sha1").update(s + secret).digest("hex");
+}
+
+async function saveToCloudinary(c: NonNullable<ReturnType<typeof cloudinary>>, webp: Buffer, folder: string) {
+  const params = { folder: `varad/${folder}`, timestamp: Math.floor(Date.now() / 1000) };
+  const form = new FormData();
+  form.set("file", new Blob([new Uint8Array(webp)], { type: "image/webp" }));
+  form.set("api_key", c.key);
+  for (const [k, v] of Object.entries(params)) form.set(k, String(v));
+  form.set("signature", cloudinarySignature(params, c.secret));
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${c.cloud}/image/upload`, { method: "POST", body: form, signal: AbortSignal.timeout(30_000) });
+  const body = (await res.json().catch(() => ({}))) as { secure_url?: string; error?: { message?: string } };
+  if (!res.ok || !body.secure_url) {
+    console.error("[storage] Cloudinary upload failed", res.status, body.error?.message);
+    throw new AppError("Image upload failed. Please try again.");
+  }
+  return body.secure_url;
+}
+
 export async function savePublicImage(file: File, folder: (typeof FOLDERS)[number]) {
   const { buf } = await readImage(file);
   const out = await processImage(buf, folder);
+  const c = cloudinary();
+  if (c) return saveToCloudinary(c, out, folder);
+  if (process.env.NODE_ENV === "production") throw new AppError("Image storage is not configured (CLOUDINARY_URL missing).");
   const name = `${folder}/${Date.now()}-${randomBytes(6).toString("hex")}.webp`;
   const dest = path.join(uploadsDir(), name);
   await mkdir(path.dirname(dest), { recursive: true });
@@ -73,7 +110,7 @@ export async function readPublicImage(name: string) {
 }
 
 /** false on a host without its own disk (the vercel branch), where Admin then offers no videos. */
-export const VIDEOS_ON = true;
+export const VIDEOS_ON: boolean = false;
 export const MAX_VIDEO_BYTES = 60 * 1024 * 1024;
 
 /** What the file's own first bytes say it is; MOV is served as MP4, which is how browsers play it. */

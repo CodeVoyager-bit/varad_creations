@@ -9,6 +9,8 @@
 
 All work goes to `main`. To bring it to Vercel: `git switch vercel && git merge main`.
 
+**You are on the `vercel` branch.** In Vercel, set Settings → Git → Production Branch to `vercel`, and the variables from `.env.example` (`CLOUDINARY_URL` instead of `UPLOADS_DIR`) under Environment Variables. `vercel.json` runs the daily job at 08:30 IST. The rest of this guide describes the server setup on `main`.
+
 ## 1. Where it runs
 
 Everything runs on one VPS and is managed in the Coolify panel, project **Varad Creations**:
