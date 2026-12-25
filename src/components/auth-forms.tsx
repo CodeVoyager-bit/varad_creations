@@ -82,7 +82,6 @@ export function LoginForm() {
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      {sp.get("reason") === "expired" && <Notice tone="warn">For security, admin sessions expire after 12 hours. Please sign in again.</Notice>}
       <PhoneInput value={phone} onChange={setPhone} />
       <PasswordInput label="Password" value={password} onChange={setPassword} autoComplete="current-password" />
       {err && <Notice tone="bad">{err}</Notice>}

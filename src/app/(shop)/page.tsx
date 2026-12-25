@@ -44,7 +44,7 @@ export default async function HomePage() {
             address: { "@type": "PostalAddress", streetAddress: a.line1, addressLocality: a.city, addressRegion: a.state, postalCode: a.pincode, addressCountry: "IN" },
             areaServed: [{ "@type": "City", name: "Pune" }, { "@type": "City", name: "Pimpri-Chinchwad" }],
             ...(s.instagram ? { sameAs: [s.instagram] } : {}),
-            logo: new URL(s.logoUrl ?? "/brand/varad-logo.png", siteUrl).href,
+            logo: new URL(s.logoUrl ?? "/brand/varad-round.png", siteUrl).href,
           },
         ]}
       />

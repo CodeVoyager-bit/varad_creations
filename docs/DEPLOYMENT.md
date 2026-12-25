@@ -63,7 +63,7 @@ Coolify → `varad-shop` → Scheduled Tasks runs `node scripts/maintenance.mjs`
 ## 6. Security notes
 
 - Every admin/delivery/customer page and server action re-checks the session, role and ownership on the server. Proxy redirects are only a convenience.
-- Admins: phone + password (no second factor), sessions expire after 12 h, all changes go to the audit log (prices, stock, payments, refunds, settings, content, deliveries, users, customer-record views, file views, CSV exports).
+- Admins: phone + password (no second factor), sessions last 30 days like everyone's (changing the password or role ends them), all changes go to the audit log (prices, stock, payments, refunds, settings, content, deliveries, users, customer-record views, file views, CSV exports).
 - Rate limits: Better Auth (sign-in, reset, invite redemption — stored in MongoDB) plus app-level limits on registration OTPs (per IP and per number), checkout, UPI submissions, support requests, location lookups.
 - Account enumeration: sign-in errors are generic; password-reset responses are identical whether or not the number exists; registration reveals an existing account only after the OTP proves ownership.
 - Uploads: JPEG/PNG/WebP only, detected from file bytes, ≤4 MB (bigger phone photos are made smaller in the browser first), re-encoded on the server; SVG rejected. Product videos: admins only, MP4/MOV/WebM by file bytes, ≤60 MB; HEVC refused (many devices cannot play it), and the place and phone details in the file are blanked.

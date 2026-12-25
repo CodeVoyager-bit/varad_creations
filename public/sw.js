@@ -1,6 +1,6 @@
 // Minimal service worker: offline fallback for page navigations only.
 // Nothing private (orders, payments, admin, delivery) is ever cached.
-const CACHE = "vc-shell-v2" /* raise the number whenever offline.html changes, or phones keep the old one */;
+const CACHE = "vc-shell-v3" /* raise the number whenever offline.html changes, or phones keep the old one */;
 const OFFLINE = "/offline.html";
 
 self.addEventListener("install", (e) => {
