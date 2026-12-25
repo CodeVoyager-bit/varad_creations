@@ -104,22 +104,27 @@ We may update these terms. The version published on this page when you place an 
 - **Payment details** — your UPI transaction reference and, only if you choose to upload it, a payment screenshot, so we can match your payment. We never see or store your UPI PIN, bank account number or card details.
 - **Delivery records** — who delivered, when, failed-attempt reasons and how a cash-on-delivery amount was collected.
 - **Support messages** — what you tell us when you raise a request.
+- **Visits** — the pages you open, what you search for in the shop, your type of browser and device, and your approximate city, through Google Analytics, so we can see how people find us and which products they look for.
 - **Security logs** — IP address and basic request information, to prevent abuse (for example, limiting repeated sign-in or code requests).
 
 We don't send marketing messages, and we don't sell your personal data.
 
 ## Who we share it with
 - **Delivery partners** — our staff or delivery partners we assign see only what they need for the deliveries currently assigned to them: your name, phone number, delivery address, items and the amount to collect. Temporary partners' access ends when their delivery batch is completed, revoked or timed out.
-- **Service providers** who process data for us: website hosting, database and file storage; the one-time-code delivery service (receives your mobile number to send the code by WhatsApp or SMS); and an address-lookup service (receives coordinates only, when you use “Use my location”; address data © OpenStreetMap contributors).
+- **Service providers** who process data for us: website hosting, database and file storage; the one-time-code delivery service (receives your mobile number to send the code by WhatsApp or SMS); and an address-lookup service (receives coordinates only, when you use “Use my location”; address data © OpenStreetMap contributors); and Google Analytics (receives the visit details above; we don't send it your name, phone number or address).
 - **Authorities**, when the law requires it.
 
 ## Cookies and device storage
-We use only what the site needs to work: a sign-in cookie, and your device's local storage for your cart and delivery pincode. No advertising or tracking cookies.
+- **Needed for the site to work** — a sign-in cookie, and your device's local storage for your cart and delivery pincode.
+- **To count visits** — Google Analytics cookies (_ga and _ga_…), which hold a random number and last up to 2 years.
+
+We use no advertising cookies, and Google's advertising features are switched off. To stop Google Analytics, block cookies for this site in your browser settings, or install Google's [Analytics opt-out add-on](https://tools.google.com/dlpage/gaoptout) on a computer.
 
 ## How long we keep data
 - Your account and saved addresses: until you ask us to delete your account.
 - Order, payment, refund and delivery records: for at least one year, and longer where tax, accounting or consumer law requires.
 - Payment screenshots: deleted automatically 180 days after upload.
+- Visit details in Google Analytics: 2 months, after which Google deletes them.
 - Security logs and rate-limit counters: short periods (minutes to days).
 
 ## Your choices and rights

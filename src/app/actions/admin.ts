@@ -17,11 +17,12 @@ import { addAdminNote, cancelOrder, confirmOrder, markReady, proposeSubstitution
 import { completeRefund, initiateRefund, markNoPayment, reconcileCod, requestClarification, verifyUpiPayment } from "@/server/payments";
 import { loadSettings } from "@/server/settings";
 import { savePublicImage } from "@/server/storage";
+import { applyStockSheet, planStockSheet, type SheetPack } from "@/server/stock-sheet";
 import { TAGS } from "@/server/storefront";
 import { addAdmin, createPartner, removeAdmin, setUserDisabled } from "@/server/users";
 import { siteUrl } from "@/lib/site";
 
-export type AdminResult = { ok: true; message?: string; data?: Record<string, string> } | { ok: false; error: string };
+export type AdminResult<D = Record<string, string>> = { ok: true; message?: string; data?: D } | { ok: false; error: string };
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const opt = (fd: FormData, k: string) => str(fd, k) || undefined;
@@ -32,7 +33,7 @@ const optMoney = (fd: FormData, k: string) => (str(fd, k) ? toPaise(str(fd, k)) 
 const optDate = (fd: FormData, k: string) => (str(fd, k) ? new Date(str(fd, k)) : null);
 
 /** Every admin action: server-side role + session-age check, then expected errors become messages. */
-async function admin(fn: (a: ReturnType<typeof actorOf>) => Promise<string | void | { message?: string; data?: Record<string, string> }>): Promise<AdminResult> {
+async function admin<D = Record<string, string>>(fn: (a: ReturnType<typeof actorOf>) => Promise<string | void | { message?: string; data?: D }>): Promise<AdminResult<D>> {
   const user = await requireAdmin();
   try {
     const r = await fn(actorOf(user));
@@ -262,6 +263,13 @@ export const moveBatchA = async (fd: FormData) =>
     await moveBatch(a, { batchId: str(fd, "batchId"), qty: int(fd, "qty"), to: str(fd, "to") as BatchStatus, reason: str(fd, "reason") });
     stockChanged();
     return "Stock moved.";
+  });
+export const previewStockSheetA = async (text: string) => admin<SheetPack[]>(async () => ({ data: await planStockSheet(String(text)) }));
+export const applyStockSheetA = async (text: string) =>
+  admin(async (a) => {
+    const n = await applyStockSheet(a, String(text));
+    stockChanged();
+    return n === 1 ? "1 pack updated." : `${n} packs updated.`;
   });
 export const resolveAlert = async (id: string) =>
   admin(async (a) => {

@@ -1,6 +1,7 @@
 import { ObjectId, type AggregationCursor, type FindCursor } from "mongodb";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { C, client, db, ensureIndexes } from "@/lib/db";
+import { WAITING_FOR_SHOP } from "@/server/orders";
 
 /**
  * The hot queries, as the app runs them, must be served by an index. A collection scan or an
@@ -28,6 +29,7 @@ const HOT: [string, () => FindCursor | AggregationCursor, boolean?][] = [
   ["my orders", () => C.orders.find({ userId: "u" }).sort({ createdAt: -1 }).limit(100)],
   ["all orders, newest first", () => C.orders.find({}).sort({ createdAt: -1 }).limit(200)],
   ["orders to accept", () => C.orders.find({ status: "placed", paymentStatus: { $in: ["paid", "cod_due"] } })],
+  ["new-order alert, every 20 s", () => C.orders.find(WAITING_FOR_SHOP).sort({ createdAt: -1 }).limit(200)],
   ["orders by status tab", () => C.orders.find({ status: { $in: ["confirmed", "packing"] } }).sort({ createdAt: -1 })],
   ["orders in a date range", () => C.orders.find({ createdAt: { $gte: now }, status: { $ne: "cancelled" } })],
   ["UPI awaiting verification", () => C.orders.find({ paymentStatus: "verification_pending" }), true],

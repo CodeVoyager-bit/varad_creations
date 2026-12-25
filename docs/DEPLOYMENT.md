@@ -21,6 +21,7 @@ Coolify → `varad-shop` → Environment Variables; press **Redeploy** after a c
 | `MONGODB_URI`, `BETTER_AUTH_SECRET`, `NEXT_PUBLIC_SITE_URL` | Yes: pages are prepared from the live catalogue during the build |
 | `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` (`openssl rand -base64 32`) | Yes: keeps open tabs working across a deploy |
 | `MINIMOTH_API_KEY`, `CRON_SECRET`, `UPLOADS_DIR=/uploads` | No |
+| `NEXT_PUBLIC_GA_ID` (optional, Google Analytics `G-…`) | Yes. Only once the published privacy policy mentions Google Analytics |
 
 Keep **Use Docker Build Secrets** on (Advanced), so build-time values are not stored in the image.
 

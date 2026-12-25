@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ActionButton } from "@/components/admin-ui";
+import { ActionButton, Disclosure } from "@/components/admin-ui";
+import { StockSheet } from "@/components/stock-sheet";
 import { Badge, cx, fmtDate, Icon } from "@/components/ui";
 import { restockNotified } from "@/app/actions/admin";
 import { C } from "@/lib/db";
@@ -37,6 +38,9 @@ export default async function Inventory({ searchParams }: PageProps<"/admin/inve
   return (
     <div className="space-y-4">
       <h1 className="text-[1.75rem] font-semibold tracking-tight text-ink-900">Inventory</h1>
+      <Disclosure label="Update stock from a spreadsheet">
+        <StockSheet />
+      </Disclosure>
       <nav className="flex flex-wrap gap-1">
         {tabs.map(([k, l]) => (
           <Link key={k} href={`/admin/inventory?filter=${k}`} className={cx("rounded-full px-3.5 py-2.5 text-sm font-semibold md:py-1.5", filter === k ? "bg-burgundy-600 text-white" : "bg-white")}>

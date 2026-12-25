@@ -109,7 +109,7 @@ export function AdminSidebar() {
 }
 
 /** A bottom sheet (native <dialog>) opened by its trigger; any link inside closes it. */
-function Sheet({ title, button, buttonClass, children }: { title: string; button: React.ReactNode; buttonClass: string; children: React.ReactNode }) {
+export function Sheet({ title, button, buttonClass, children }: { title: string; button: React.ReactNode; buttonClass: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const close = () => ref.current?.close();
   return (

@@ -15,7 +15,8 @@ export async function getSession() {
   return auth.api.getSession({ headers: await headers() });
 }
 
-export type SessionUser = NonNullable<Awaited<ReturnType<typeof getSession>>>["user"];
+type Session = NonNullable<Awaited<ReturnType<typeof getSession>>>;
+export type SessionUser = Session["user"];
 
 export const actorOf = (u: SessionUser): Actor => ({ id: u.id, role: u.role as Actor["role"], name: u.name });
 
@@ -25,12 +26,20 @@ export async function requireUser(next = "/account") {
   return s.user;
 }
 
+const tooOld = (s: Session) => Date.now() - new Date(s.session.createdAt).getTime() > ADMIN_MAX_SESSION_AGE_MS;
+
+/** Same checks as requireAdmin for background requests, which can't follow a redirect to sign-in. */
+export async function adminOrNull() {
+  const s = await getSession();
+  return s && !s.user.disabled && s.user.role === "admin" && !tooOld(s) ? s.user : null;
+}
+
 /** Every admin page and action goes through this. Hiding buttons is not authorization. */
 export async function requireAdmin() {
   const s = await getSession();
   if (!s || s.user.disabled) redirect("/login?next=/admin");
   if (s.user.role !== "admin") redirect("/");
-  if (Date.now() - new Date(s.session.createdAt).getTime() > ADMIN_MAX_SESSION_AGE_MS) {
+  if (tooOld(s)) {
     await auth.api.signOut({ headers: await headers() });
     redirect("/login?next=/admin&reason=expired");
   }

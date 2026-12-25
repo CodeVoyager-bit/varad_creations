@@ -1,6 +1,7 @@
 import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Analytics } from "@/components/analytics";
 import { Logo } from "@/components/logo";
 import { SearchBox } from "@/components/search-box";
 import { AccountMenu, BottomNav, CartBar, CartButton, DesktopNav, LocationPill } from "@/components/shop-chrome";
@@ -46,6 +47,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
         <CartBar />
         <BottomNav />
       </Suspense>
+      <Analytics />
     </>
   );
 }

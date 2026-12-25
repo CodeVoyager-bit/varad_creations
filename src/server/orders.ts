@@ -1,4 +1,4 @@
-import { ObjectId, MongoServerError, type ClientSession } from "mongodb";
+import { ObjectId, MongoServerError, type ClientSession, type Filter } from "mongodb";
 import { C, nextSeq, withTxn } from "@/lib/db";
 import { canMoveOrder, CUSTOMER_CANCELLABLE, ORDER_LABEL } from "@/lib/order-rules";
 import { evaluateCoupon, priceCart, type CouponRule, type QuoteLine } from "@/lib/pricing";
@@ -236,6 +236,18 @@ export async function placeOrder(user: { id: string; name: string }, input: Plac
     throw e;
   }
 }
+
+/** Placed orders the shop has to act on (accept, or check a UPI payment), newest first. Admin asks every 20 s. */
+export const WAITING_FOR_SHOP = { status: "placed", paymentStatus: { $in: ["paid", "cod_due", "verification_pending"] } } satisfies Filter<OrderDoc>;
+export async function waitingOrders() {
+  const orders = await C.orders
+    .find(WAITING_FOR_SHOP, { projection: { number: 1, paymentMethod: 1, "pricing.totalPaise": 1, "address.pincode": 1 } })
+    .sort({ createdAt: -1 })
+    .limit(200) // ponytail: past 200 waiting orders the oldest could ring twice
+    .toArray();
+  return orders.map((o) => ({ id: o._id.toHexString(), number: o.number, totalPaise: o.pricing.totalPaise, paymentMethod: o.paymentMethod, pincode: o.address.pincode }));
+}
+export type WaitingOrder = Awaited<ReturnType<typeof waitingOrders>>[number];
 
 // ---------- lifecycle ----------
 

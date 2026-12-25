@@ -19,7 +19,7 @@ export class StockError extends AppError {
 
 type Line = { variantId: ObjectId; qty: number };
 
-async function move(type: import("@/lib/types").MovementType, lines: Line[], s?: ClientSession, extra: { orderId?: ObjectId; reason?: string; by?: string; batchId?: ObjectId } = {}) {
+export async function move(type: import("@/lib/types").MovementType, lines: Line[], s?: ClientSession, extra: { orderId?: ObjectId; reason?: string; by?: string; batchId?: ObjectId } = {}) {
   if (!lines.length) return;
   await C.movements.insertMany(
     lines.map((l) => ({ variantId: l.variantId, type, qty: l.qty, at: new Date(), ...extra })),

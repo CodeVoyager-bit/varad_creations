@@ -13,3 +13,13 @@ self.addEventListener("fetch", (e) => {
   if (e.request.mode !== "navigate") return;
   e.respondWith(fetch(e.request).catch(() => caches.match(OFFLINE)));
 });
+// a new-order alert was tapped: bring Admin forward (its pop-up links to the order), or open the order
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: "window" }).then((tabs) => {
+      const admin = tabs.find((t) => new URL(t.url).pathname.startsWith("/admin"));
+      return admin ? admin.focus() : self.clients.openWindow(e.notification.data?.href ?? "/admin");
+    }),
+  );
+});
