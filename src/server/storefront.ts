@@ -123,11 +123,11 @@ export async function getCatalog() {
   return { categories, brands: shopBrands, products: details };
 }
 
-/** Up to three pack photos, one per brand first so a tile shows the range. */
-function packShots(list: ShopProduct[]) {
+/** Up to three pack photos from a list ranked best first: each brand's best one first, so a tile shows the range. */
+export function packShots(list: Pick<ShopProduct, "image" | "brand">[]) {
   const withImage = list.filter((p) => p.image);
-  const byBrand = [...new Map(withImage.map((p) => [p.brand.slug, p.image!])).values()];
-  return [...new Set([...byBrand, ...withImage.map((p) => p.image!)])].slice(0, 3);
+  const byBrand = withImage.filter((p, i) => withImage.findIndex((q) => q.brand.slug === p.brand.slug) === i);
+  return [...new Set([...byBrand, ...withImage].map((p) => p.image!))].slice(0, 3);
 }
 
 export function unitPrice(v: Pick<VariantDoc, "pricePaise" | "netQty" | "netUnit">) {
