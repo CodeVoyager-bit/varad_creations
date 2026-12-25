@@ -28,7 +28,8 @@ export function ActionForm({ action, children, className, confirm, resetOnSucces
         });
       })}
     >
-      <fieldset disabled={pending} className="contents">
+      {/* "contents" lets the form's grid or flex reach the fields; space-y only reaches direct children, so it is repeated here */}
+      <fieldset disabled={pending} className={cx("contents", className?.match(/\bspace-y-\S+/)?.[0])}>
         {children}
       </fieldset>
       {pending && (
