@@ -41,7 +41,7 @@ export function LocationPill({ areasLabel }: { areasLabel: string }) {
 
   return (
     <>
-      <button onClick={() => ref.current?.showModal()} className="-mx-1 inline-flex min-h-11 max-w-full cursor-pointer items-center gap-1.5 rounded-lg px-1 text-sm text-ink-700 hover:bg-cream-200" aria-haspopup="dialog">
+      <button onClick={() => ref.current?.showModal()} className="-mx-1 inline-flex min-h-11 max-w-[calc(100%+0.5rem)] cursor-pointer items-center gap-1.5 rounded-lg px-1 text-sm text-ink-700 hover:bg-cream-200" aria-haspopup="dialog">
         <Icon name="pin" className="size-4 shrink-0 text-burgundy-600" />
         <span className="truncate">
           Deliver to <b className="font-semibold text-ink-900">{state.pincode ? `${state.area ?? ""} ${state.pincode}`.trim() : areasLabel}</b>
@@ -168,7 +168,7 @@ export function AccountMenu() {
   if (pending) return <span aria-hidden className="block h-9 w-9 animate-pulse rounded-full bg-cream-200 md:w-24 md:rounded-lg" />;
   if (!user)
     return (
-      <Link href={signInHref(path)} className="inline-flex h-9 items-center rounded-lg border border-burgundy-600/30 bg-white px-3 text-sm font-semibold text-burgundy-700 hover:bg-burgundy-50">
+      <Link href={signInHref(path)} className="inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-burgundy-600/30 bg-white px-3 text-sm font-semibold text-burgundy-700 hover:bg-burgundy-50">
         Sign in
       </Link>
     );
@@ -180,11 +180,11 @@ export function AccountMenu() {
           {portal.label}
         </Link>
       )}
-      <Link href="/account" aria-label={`My account (${user.first})`} className="flex items-center gap-2 rounded-full py-1 pl-1 pr-1 text-sm font-semibold text-ink-900 hover:bg-cream-200 md:rounded-lg md:pr-3">
+      <Link href="/account" aria-label={`My account (${user.first})`} className="flex items-center gap-2 rounded-full py-1 pl-1 pr-1 text-sm font-semibold text-ink-900 hover:bg-cream-200 xl:rounded-lg xl:pr-3">
         <span aria-hidden className="grid size-8 place-items-center rounded-full bg-burgundy-600 text-sm font-bold text-white">
           {user.first[0]?.toUpperCase()}
         </span>
-        <span className="hidden md:inline">Hi, {user.first}</span>
+        <span className="hidden whitespace-nowrap xl:inline">Hi, {user.first}</span>
       </Link>
     </span>
   );

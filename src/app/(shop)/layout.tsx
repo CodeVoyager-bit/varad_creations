@@ -21,7 +21,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
       <header style={{ viewTransitionName: "site-header" }} className="header-elevate no-print sticky top-0 z-30 border-b border-black/[0.06] bg-white/95 pt-[var(--safe-top)] backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 pb-2 pt-2.5 md:gap-5 md:py-3">
           <Logo name={s.businessName} logoUrl={s.logoUrl} />
-          <div className="hidden min-w-0 md:block md:max-w-56">
+          <div className="hidden min-w-0 max-w-56 lg:block">
             <LocationPill areasLabel={s.service.areasLabel} />
           </div>
           <SearchBox className="hidden flex-1 md:flex" />

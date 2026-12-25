@@ -6,7 +6,7 @@ const arches = (xs: number[], base: number, h = 7, w = 7) => xs.map((x) => `M${x
 const range = (from: number, to: number, step: number) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
 
 /** `draw`: the buildings sketch themselves in as the art scrolls into view and the route's dots travel to Pune (globals.css). */
-export function Skyline({ className, labels = true, draw }: { className?: string; labels?: boolean; draw?: boolean }) {
+export function Skyline({ className, draw }: { className?: string; draw?: boolean }) {
   const d = draw ? { pathLength: 1 } : {};
   return (
     <svg aria-hidden viewBox="0 0 640 152" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" className={[className, draw && "draw"].filter(Boolean).join(" ")}>
@@ -25,12 +25,10 @@ export function Skyline({ className, labels = true, draw }: { className?: string
       <path {...d} d="M530 135V58H572V135M526 58H576M538 58a13 13 0 0 1 26 0" />
       <path {...d} d="M540 135V104Q551 86 562 104V135" />
       <path {...d} d={arches([482, 612], 100, 9, 8) + arches(range(508, 520, 12), 112, 6, 5) + arches(range(582, 594, 12), 112, 6, 5)} />
-      {labels && (
-        <g fill="currentColor" stroke="none" fontSize="11" fontFamily="system-ui, sans-serif" letterSpacing="3" textAnchor="middle">
-          <text x="90" y="150">INDORE</text>
-          <text x="551" y="150">PUNE</text>
-        </g>
-      )}
+      <g fill="currentColor" stroke="none" fontSize="11" fontFamily="system-ui, sans-serif" letterSpacing="3" textAnchor="middle">
+        <text x="90" y="150">INDORE</text>
+        <text x="551" y="150">PUNE</text>
+      </g>
     </svg>
   );
 }

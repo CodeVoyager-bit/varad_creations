@@ -116,7 +116,7 @@ export function SearchBox({ className = "flex" }: { className?: string }) {
         className="peer h-full w-full bg-transparent text-base md:text-[15px]"
       />
       {/* animated placeholder: hidden as soon as there's text */}
-      <span aria-hidden className="pointer-events-none absolute inset-y-0 left-11 flex items-center gap-1 text-base text-ink-500 peer-[:not(:placeholder-shown)]:hidden md:text-[15px]">
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 left-11 right-2 flex overflow-hidden whitespace-nowrap items-center gap-1 text-base text-ink-500 peer-[:not(:placeholder-shown)]:hidden md:text-[15px]">
         Search
         <span className="relative h-6 overflow-hidden">
           <span className="block animate-[hints_12s_cubic-bezier(.7,0,.3,1)_infinite]">
