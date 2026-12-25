@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Mark } from "./logo";
+import { RoundLogo } from "./logo";
 import { addressLines, Bill, type PlainOrder } from "./order-bits";
 import { fmtDate } from "./ui";
 import { rupees } from "@/lib/money";
@@ -13,7 +13,7 @@ export function BillDoc({ o, s }: { o: PlainOrder; s: SettingsDoc }) {
     <article className="mx-auto max-w-2xl bg-white p-6 text-sm shadow-[var(--shadow-card)] print:shadow-none">
       <header className="flex justify-between gap-4 border-b border-cream-300 pb-4">
         <div>
-          {s.logoUrl ? <Image src={s.logoUrl} alt="" width={160} height={40} className="mb-2 h-10 w-auto object-contain" loading="eager" /> : <Mark className="mb-1 size-11" />}
+          {s.logoUrl ? <Image src={s.logoUrl} alt="" width={160} height={40} className="mb-2 h-10 w-auto object-contain" loading="eager" /> : <RoundLogo name="" className="mb-2 size-28" />}
           <p className="font-display text-xl font-semibold text-burgundy-700">{s.legalName ?? s.businessName}</p>
           <p>
             {a.line1}

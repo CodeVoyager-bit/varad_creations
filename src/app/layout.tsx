@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Lora, Plus_Jakarta_Sans } from "next/font/google";
+import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { getSettings } from "@/server/storefront";
 import { Suspense } from "react";
 import { NavProgress } from "@/components/nav-progress";
@@ -9,8 +9,6 @@ import "./globals.css";
 
 const body = Inter({ variable: "--font-body", subsets: ["latin"], display: "swap" });
 const heading = Plus_Jakarta_Sans({ variable: "--font-heading", subsets: ["latin"], weight: ["600", "700", "800"], display: "swap" });
-// serif only for the "Varad Creation" wordmark
-const brand = Lora({ variable: "--font-brand-serif", subsets: ["latin"], weight: ["600", "700"], display: "swap" });
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSettings();
@@ -36,7 +34,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-IN" className={`${body.variable} ${heading.variable} ${brand.variable} h-full antialiased`}>
+    <html lang="en-IN" className={`${body.variable} ${heading.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         {children}
         <SwRegister />

@@ -2,7 +2,7 @@ import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Analytics } from "@/components/analytics";
-import { Logo, Mark } from "@/components/logo";
+import { Logo, RoundLogo } from "@/components/logo";
 import { SearchBox } from "@/components/search-box";
 import { AccountMenu, BottomNav, CartBar, CartButton, DesktopNav, LocationPill } from "@/components/shop-chrome";
 import { Icon } from "@/components/ui";
@@ -84,9 +84,7 @@ async function Footer({ s }: { s: PublicSettings }) {
       </div>
       <div className="mx-auto grid max-w-6xl gap-8 border-t border-black/[0.06] px-4 py-10 md:grid-cols-3">
         <div className="space-y-2 text-sm">
-          <p className="flex items-center gap-2 font-brand text-xl font-bold text-burgundy-700">
-            {!s.logoUrl && <Mark className="size-9" />} {s.businessName}
-          </p>
+          {s.logoUrl ? <p className="font-display text-xl font-bold text-ink-900">{s.businessName}</p> : <RoundLogo name={s.businessName} className="-ml-1 size-44" />}
           <p>{s.tagline}.</p>
           <p>
             {a.line1}
