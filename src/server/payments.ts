@@ -110,23 +110,28 @@ export async function markNoPayment(actor: Actor, id: string, note: string) {
 }
 
 /** Settlement: the partner handed over the COD money. Separate from the customer paying. */
+export async function settleCod(actor: Actor, o: OrderDoc, note?: string, s?: import("mongodb").ClientSession) {
+  const now = new Date();
+  const r = await C.orders.updateOne(
+    // handoverId as it was read: cash the partner has just put into a handover is settled by counting that
+    { _id: o._id, "cod.reconciledAt": { $exists: false }, "cod.handoverId": o.cod!.handoverId ?? { $exists: false } },
+    {
+      $set: { "cod.reconciledBy": actor.id, "cod.reconciledAt": now, ...(o.paymentStatus === "collection_recorded" ? { paymentStatus: "paid" } : {}) },
+      $push: { timeline: { at: now, event: "COD collection settled with the shop", by: actor.name } },
+    },
+    { session: s },
+  );
+  if (r.modifiedCount) await ledger(o, { type: "cod_reconciled", amountPaise: o.cod!.collectedPaise, method: o.cod!.method, note, by: actor.id, byRole: "admin" }, s);
+  return r.modifiedCount;
+}
+
+/** Order by order, for UPI taken at the door and cash that wasn't handed over in the partner's app. */
 export async function reconcileCod(actor: Actor, ids: string[], note?: string) {
   let n = 0;
   for (const id of ids) {
     const o = await find(id);
-    if (!o.cod || o.cod.reconciledAt) continue;
-    const now = new Date();
-    const r = await C.orders.updateOne(
-      { _id: o._id, "cod.reconciledAt": { $exists: false } },
-      {
-        $set: { "cod.reconciledBy": actor.id, "cod.reconciledAt": now, ...(o.paymentStatus === "collection_recorded" ? { paymentStatus: "paid" } : {}) },
-        $push: { timeline: { at: now, event: "COD collection settled with the shop", by: actor.name } },
-      },
-    );
-    if (r.modifiedCount) {
-      n++;
-      await ledger(o, { type: "cod_reconciled", amountPaise: o.cod.collectedPaise, method: o.cod.method === "cash" ? "cash" : "upi", note, by: actor.id, byRole: "admin" });
-    }
+    if (!o.cod || o.cod.reconciledAt || o.cod.handoverId) continue;
+    n += await settleCod(actor, o, note);
   }
   await audit(actor, "payment.reconcile", "order", ids.join(","), `${n} collection(s) settled`);
   return n;

@@ -1,13 +1,21 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { deleteAddress, updateProfile } from "@/app/actions/customer";
+import { deleteAddress, deleteMyAccount, updateProfile } from "@/app/actions/customer";
 import { authClient, signOut } from "@/lib/auth-client";
 import { AddressForm, type SavedAddress } from "./address-form";
 import { SupportForm } from "./order-customer";
-import { Button, Card, Field, Input, Notice } from "./ui";
+import { PushSwitch } from "./push-switch";
+import { Button, Card, Field, Input, Notice, offline } from "./ui";
 
-export function AccountView({ user, addresses }: { user: { name: string; phone: string }; addresses: SavedAddress[] }) {
+/** Next keeps recent pages mounted, so leaving an account needs a full load or its details stay for the next person. */
+async function leave() {
+  await signOut();
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign("/");
+}
+
+export function AccountView({ user, addresses, pushKey }: { user: { name: string; phone: string; customer: boolean }; addresses: SavedAddress[]; pushKey: string | null }) {
   const router = useRouter();
   const [editing, setEditing] = useState<SavedAddress | "new" | null>(null);
   const [name, setName] = useState(user.name);
@@ -25,9 +33,10 @@ export function AccountView({ user, addresses }: { user: { name: string; phone: 
           onSubmit={(e) => {
             e.preventDefault();
             start(async () => {
-              const r = await updateProfile(name);
+              const r = await updateProfile(name).catch(offline);
               setMsg(r.ok ? { tone: "good", text: "Name updated." } : { tone: "bad", text: r.error });
-              if (r.ok) authClient.$store.notify("$sessionSignal");
+              if (!r.ok) return;
+              authClient.$store.notify("$sessionSignal");
               router.refresh();
             });
           }}
@@ -82,7 +91,8 @@ export function AccountView({ user, addresses }: { user: { name: string; phone: 
                     onClick={() =>
                       start(async () => {
                         if (!window.confirm(`Delete the address “${a.label}”?`)) return;
-                        await deleteAddress(a.id);
+                        const r = await deleteAddress(a.id).catch(offline);
+                        if (!r.ok) return window.alert(r.error);
                         router.refresh();
                       })
                     }
@@ -98,6 +108,8 @@ export function AccountView({ user, addresses }: { user: { name: string; phone: 
         )}
       </Card>
 
+      {pushKey && <PushSwitch pushKey={pushKey} />}
+
       <Card className="space-y-3 p-4">
         <h2 className="font-semibold">Change password</h2>
         <form
@@ -105,8 +117,8 @@ export function AccountView({ user, addresses }: { user: { name: string; phone: 
           onSubmit={(e) => {
             e.preventDefault();
             start(async () => {
-              const r = await authClient.changePassword({ currentPassword: pw.current, newPassword: pw.next, revokeOtherSessions: true });
-              setPwMsg(r.error ? { tone: "bad", text: "Current password is incorrect, or the new one is too short." } : { tone: "good", text: "Password changed. Other devices were signed out." });
+              const r = await authClient.changePassword({ currentPassword: pw.current, newPassword: pw.next, revokeOtherSessions: true }).catch(offline);
+              setPwMsg(r.error ? { tone: "bad", text: typeof r.error === "string" ? r.error : "Current password is incorrect, or the new one is too short." } : { tone: "good", text: "Password changed. Other devices were signed out." });
               if (!r.error) setPw({ current: "", next: "" });
             });
           }}
@@ -130,24 +142,52 @@ export function AccountView({ user, addresses }: { user: { name: string; phone: 
           topics={[
             ["other", "General question or complaint"],
             ["payment", "Payment or refund question"],
-            ["account_deletion", "Delete my account and personal data"],
+            ["account_deletion", "My personal data: see it, correct it or delete it"],
           ]}
         />
       </Card>
 
       <Button
         variant="ghost"
-        onClick={() =>
-          start(async () => {
-            await signOut();
-            // full load on purpose: Next keeps recent pages mounted, which would leave this person's details for the next one
-            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-            window.location.assign("/");
-          })
-        }
+        onClick={() => start(leave)}
       >
         Sign out
       </Button>
+      {user.customer && <DeleteAccount />}
     </div>
+  );
+}
+
+function DeleteAccount() {
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+  return (
+    <details className="rounded-2xl bg-white p-4 text-sm shadow-[var(--shadow-card)]">
+      <summary className="cursor-pointer font-semibold text-danger-600">Delete my account</summary>
+      <form
+        className="mt-3 space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!window.confirm("Delete your account for good? This can’t be undone.")) return;
+          start(async () => {
+            const r = await deleteMyAccount(password).catch(offline);
+            if (!r.ok) return setError(r.error);
+            await leave();
+          });
+        }}
+      >
+        <p className="text-ink-700">
+          This removes your sign-in, saved addresses, notifications and general requests straight away. Your reviews stay without your name. We keep past orders and bills, because the law asks shops to. You can register again with the same number later.
+        </p>
+        <Field label="Your password">
+          <Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+        {error && <Notice tone="bad">{error}</Notice>}
+        <Button variant="danger" disabled={pending}>
+          {pending ? "Deleting…" : "Delete my account"}
+        </Button>
+      </form>
+    </details>
   );
 }

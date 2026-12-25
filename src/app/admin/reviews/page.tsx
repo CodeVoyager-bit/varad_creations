@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { listSize, More } from "@/components/admin-list";
 import { ActionButton } from "@/components/admin-ui";
 import { Stars } from "@/components/reviews";
 import { cx, fmtDate } from "@/components/ui";
@@ -8,6 +9,7 @@ import { requireAdmin } from "@/lib/session";
 
 export const metadata = { title: "Reviews" };
 
+const PAGE = 50;
 const TABS = [
   ["pending", "To check"],
   ["approved", "Published"],
@@ -16,10 +18,11 @@ const TABS = [
 
 export default async function Reviews({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdmin();
-  const q = String((await searchParams).tab ?? "pending");
+  const sp = await searchParams;
+  const q = String(sp.tab ?? "pending");
   const tab = TABS.some(([k]) => k === q) ? (q as (typeof TABS)[number][0]) : "pending";
   const [list, counts] = await Promise.all([
-    C.reviews.find({ status: tab }).sort({ createdAt: tab === "pending" ? 1 : -1 }).limit(100).toArray(),
+    C.reviews.find({ status: tab }).sort({ createdAt: tab === "pending" ? 1 : -1 }).limit(listSize(sp, PAGE)).toArray(),
     C.reviews.aggregate<{ _id: string; n: number }>([{ $group: { _id: "$status", n: { $sum: 1 } } }]).toArray(),
   ]);
   const products = await C.products.find({ _id: { $in: list.map((r) => r.productId) } }, { projection: { name: 1, slug: 1 } }).toArray();
@@ -84,6 +87,7 @@ export default async function Reviews({ searchParams }: { searchParams: Promise<
           })}
         </ul>
       )}
+      <More shown={list.length} total={counts.find((c) => c._id === tab)?.n ?? 0} query={sp} page={PAGE} />
     </div>
   );
 }

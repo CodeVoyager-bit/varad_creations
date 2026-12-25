@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import { signOut } from "@/lib/auth-client";
 import { cx, Icon } from "./ui";
@@ -41,7 +41,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     items: [
       ["/admin/customers", "Customers", "users"],
       ["/admin/support", "Support", "phone"],
-      ["/admin/team", "Admins", "shield"],
+      ["/admin/team", "Team", "shield"],
     ],
   },
   {
@@ -62,7 +62,7 @@ const ADD: [href: string, label: string, hint: string, icon: IconName][] = [
   ["/admin/categories?add=1", "Category", "A shelf such as Namkeen or Sweets", "grid"],
   ["/admin/brands?add=1", "Brand", "The maker of a product", "star"],
   ["/admin/coupons?add=1", "Coupon", "A discount code for customers", "tag"],
-  ["/admin/team", "Admin", "Someone else who can manage the shop", "shield"],
+  ["/admin/team", "Team member", "Another admin or a delivery partner", "shield"],
 ];
 
 const useActive = () => {
@@ -70,18 +70,14 @@ const useActive = () => {
   return (h: string) => (h === "/admin" ? path === h : path.startsWith(h));
 };
 
-function useSignOut() {
-  const router = useRouter();
-  return async () => {
-    await signOut();
-    router.replace("/login");
-  };
+async function leaveAdmin() {
+  await signOut();
+  window.location.replace("/login"); // a full load, so nothing private stays behind the Back button
 }
 
 /** Desktop: one sidebar with headed groups. */
 export function AdminSidebar() {
   const active = useActive();
-  const signOut = useSignOut();
   const row = "flex min-h-9 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors";
   return (
     <aside aria-label="Admin sections" className="no-print scrollbar-none sticky top-20 hidden h-[calc(100dvh-6rem)] w-56 shrink-0 overflow-y-auto rounded-3xl bg-white p-2 ring-1 ring-black/5 md:block">
@@ -100,7 +96,7 @@ export function AdminSidebar() {
         <Link href="/" className={cx(row, "text-ink-700 hover:bg-cream-100")}>
           <Icon name="store" className="size-[18px]" /> View shop
         </Link>
-        <button type="button" onClick={signOut} className={cx(row, "w-full cursor-pointer text-danger-600 hover:bg-danger-50")}>
+        <button type="button" onClick={leaveAdmin} className={cx(row, "w-full cursor-pointer text-danger-600 hover:bg-danger-50")}>
           <Icon name="logout" className="size-[18px]" /> Sign out
         </button>
       </div>
@@ -172,7 +168,6 @@ export function AdminAddButton() {
 /** Phones: the daily jobs and "Add" sit under the thumb; everything else is in "More". */
 export function AdminBottomNav() {
   const active = useActive();
-  const signOut = useSignOut();
   const tab = (on: boolean) => cx("flex h-16 cursor-pointer flex-col items-center justify-center gap-0.5 text-xs font-medium", on ? "text-ink-900" : "text-ink-500");
   const pill = (on: boolean) => cx("grid h-7 w-12 place-items-center rounded-full", on && "bg-ink-900 text-white");
   const link = ([h, l, i]: Item) => (
@@ -232,7 +227,7 @@ export function AdminBottomNav() {
           <Link href="/" className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-cream-300 font-semibold">
             <Icon name="store" className="size-5" /> View shop
           </Link>
-          <button type="button" onClick={signOut} className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-cream-300 font-semibold text-danger-600">
+          <button type="button" onClick={leaveAdmin} className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-cream-300 font-semibold text-danger-600">
             <Icon name="logout" className="size-5" /> Sign out
           </button>
         </div>

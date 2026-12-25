@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ObjectId } from "mongodb";
 import { adjustStockA, moveBatchA, receiveStockA } from "@/app/actions/admin";
+import { listSize, More } from "@/components/admin-list";
 import { ActionForm, Disclosure, QuickPick } from "@/components/admin-ui";
 import { Badge, Button, Card, Field, fmtDate, Input, Choice } from "@/components/ui";
 import { C } from "@/lib/db";
@@ -26,15 +27,19 @@ const MOVES: Record<BatchStatus, [BatchStatus, string][]> = {
   disposed: [],
 };
 
-export default async function VariantStock({ params }: PageProps<"/admin/inventory/[id]">) {
+const PAGE = 50;
+
+export default async function VariantStock({ params, searchParams }: PageProps<"/admin/inventory/[id]">) {
   await requireAdmin();
   const { id } = await params;
+  const sp = await searchParams;
   const v = ObjectId.isValid(id) ? await C.variants.findOne({ _id: new ObjectId(id) }) : null;
   if (!v) notFound();
-  const [p, batches, moves] = await Promise.all([
+  const [p, batches, moves, moveCount] = await Promise.all([
     C.products.findOne({ _id: v.productId }),
     C.batches.find({ variantId: v._id, qty: { $gt: 0 } }).sort({ status: 1, expiryDate: 1 }).toArray(),
-    C.movements.find({ variantId: v._id }).sort({ at: -1 }).limit(60).toArray(),
+    C.movements.find({ variantId: v._id }).sort({ at: -1 }).limit(listSize(sp, PAGE)).toArray(),
+    C.movements.countDocuments({ variantId: v._id }),
   ]);
   const sellable = batches.filter((b) => b.status === "sellable").reduce((a, b) => a + b.qty, 0);
   return (
@@ -142,6 +147,7 @@ export default async function VariantStock({ params }: PageProps<"/admin/invento
             ))}
           </tbody>
         </table>
+        <More shown={moves.length} total={moveCount} query={sp} page={PAGE} />
       </Card>
     </div>
   );

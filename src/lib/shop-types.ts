@@ -1,4 +1,4 @@
-import type { FoodInfo, NonFoodInfo } from "./types";
+import type { FoodInfo, NonFoodInfo, ProductVideo } from "./types";
 
 /** Public, serializable catalog shapes (no internal stock numbers beyond what's shown). */
 export interface ShopVariant {
@@ -35,6 +35,7 @@ export interface ShopProductDetail extends ShopProduct {
   description: string;
   images: string[];
   labelImages: string[];
+  videos: ProductVideo[];
   status: "active" | "discontinued";
   food?: FoodInfo;
   nonFood?: NonFoodInfo;

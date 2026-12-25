@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { ObjectId } from "mongodb";
 import { C, nextSeq, withTxn } from "@/lib/db";
 import type { DeliveryBatchDoc, OrderDoc } from "@/lib/types";
@@ -167,6 +168,7 @@ export function partnerView(o: OrderDoc) {
     attempts: o.delivery.attempts.map((a) => ({ at: a.at, reason: a.reason })),
     deliveredAt: o.delivery.deliveredAt,
     customerNote: o.customerNote,
+    asksForCode: !!o.delivery.code, // the code itself stays with the customer and the shop
   };
 }
 
@@ -182,33 +184,51 @@ export async function pickUpBatch(u: PartnerUser & { name?: string }, batchId: s
   const b = batches?.find((x) => x._id.toHexString() === batchId);
   if (!b) throw new AppError("Not found.", "not_found");
   const now = new Date();
-  await C.orders.updateMany(
-    { _id: { $in: b.orderIds }, "delivery.batchId": b._id, status: { $in: ["ready_for_dispatch", "rescheduled"] } },
-    { $set: { status: "out_for_delivery", updatedAt: now }, $push: { timeline: { at: now, event: "Out for delivery", by: u.name ?? "Delivery partner" } } },
+  await C.orders.bulkWrite(
+    b.orderIds.map((_id) => ({
+      updateOne: {
+        filter: { _id, "delivery.batchId": b._id, status: { $in: ["ready_for_dispatch", "rescheduled"] } },
+        update: {
+          $set: { status: "out_for_delivery", "delivery.code": String(randomInt(1000, 10_000)), updatedAt: now },
+          $push: { timeline: { at: now, event: "Out for delivery", by: u.name ?? "Delivery partner" } },
+        },
+      },
+    })),
   );
   await C.deliveryBatches.updateOne({ _id: b._id, status: "assigned" }, { $set: { status: "in_progress" } });
+  return b.orderIds;
 }
+
+/** Closed by the shop for a partner who couldn't: the parcel and the cash are still that partner's. */
+const answersFor = (actor: Actor, scope: PartnerUser | "admin", o: OrderDoc) => (scope === "admin" ? (o.delivery.partnerId ?? actor.id) : actor.id);
 
 export async function markDelivered(
   actor: Actor,
   scope: PartnerUser | "admin",
   orderId: string,
-  i: { confirm: boolean; note?: string; cod?: { method: "cash" | "upi"; amountPaise: number; reference?: string } },
+  i: { confirm: boolean; code?: string; withoutCode?: boolean; note?: string; cod?: { method: "cash" | "upi"; amountPaise: number; reference?: string } },
 ) {
   if (!i.confirm) throw new AppError("Please confirm the handover.");
   const o = scope === "admin" ? await C.orders.findOne({ _id: new ObjectId(orderId) }) : await partnerOrder(scope, orderId);
   if (!o) throw new AppError("Not found.", "not_found");
   if (o.status !== "out_for_delivery") throw new AppError("Only orders that are out for delivery can be marked delivered.");
+  // the code shows the parcel reached the right person; without it the partner says who took it
+  const withoutCode = scope !== "admin" && !!o.delivery.code && !!i.withoutCode;
+  if (withoutCode && !i.note?.trim()) throw new AppError("Write who took the parcel.");
+  if (scope !== "admin" && o.delivery.code && !withoutCode && i.code?.trim() !== o.delivery.code)
+    throw new AppError(i.code?.trim() ? "That code doesn’t match. Ask the customer to read it again from their order page." : "Enter the 4-digit code from the customer’s order page.");
   const now = new Date();
-  const set: Record<string, unknown> = { status: "delivered", "delivery.deliveredAt": now, "delivery.deliveredBy": actor.id, updatedAt: now };
+  const by = answersFor(actor, scope, o);
+  const set: Record<string, unknown> = { status: "delivered", "delivery.deliveredAt": now, "delivery.deliveredBy": by, updatedAt: now };
   if (i.note) set["delivery.note"] = i.note.slice(0, 300);
+  if (withoutCode) set["delivery.withoutCode"] = true;
   if (o.paymentMethod === "cod" && o.paymentStatus === "cod_due") {
     if (!i.cod) throw new AppError("Record the cash/UPI collection before marking this COD order delivered.");
     if (i.cod.amountPaise !== o.pricing.totalPaise) throw new AppError("Collected amount must equal the amount due. Contact the shop if the customer paid a different amount.");
     Object.assign(set, {
       paymentStatus: "collection_recorded",
       amountReceivedPaise: i.cod.amountPaise,
-      cod: { collectedPaise: i.cod.amountPaise, method: i.cod.method, reference: i.cod.reference?.slice(0, 40), recordedBy: actor.id, recordedAt: now },
+      cod: { collectedPaise: i.cod.amountPaise, method: i.cod.method, reference: i.cod.reference?.slice(0, 40), recordedBy: by, recordedAt: now },
     });
   } else if (o.paymentMethod === "upi" && o.paymentStatus !== "paid" && !o.paymentStatus.includes("refund")) {
     throw new AppError("This prepaid order is not marked paid. Contact the shop before handing it over.");
@@ -237,7 +257,7 @@ export async function markFailed(actor: Actor, scope: PartnerUser | "admin", ord
     { _id: o._id, status: "out_for_delivery" },
     {
       $set: { status: "delivery_failed", updatedAt: now },
-      $push: { "delivery.attempts": { at: now, reason, note: note?.slice(0, 300), by: actor.id }, timeline: { at: now, event: "Delivery attempt unsuccessful", by: actor.name, note: reason } },
+      $push: { "delivery.attempts": { at: now, reason, note: note?.slice(0, 300), by: answersFor(actor, scope, o) }, timeline: { at: now, event: "Delivery attempt unsuccessful", by: actor.name, note: reason } },
     },
   );
   if (!r.modifiedCount) throw new AppError("Only orders out for delivery can be marked unsuccessful.");

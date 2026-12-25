@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Lora, Plus_Jakarta_Sans } from "next/font/google";
 import { getSettings } from "@/server/storefront";
+import { Suspense } from "react";
+import { NavProgress } from "@/components/nav-progress";
 import { SwRegister } from "@/components/sw-register";
 import { isIndexable, siteUrl } from "@/lib/site";
 import "./globals.css";
@@ -38,6 +40,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="flex min-h-full flex-col">
         {children}
         <SwRegister />
+        {/* reads the address, which is request data */}
+        <Suspense>
+          <NavProgress />
+        </Suspense>
       </body>
     </html>
   );

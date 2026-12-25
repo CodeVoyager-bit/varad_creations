@@ -34,14 +34,17 @@ export async function adminOrNull() {
   return s && !s.user.disabled && s.user.role === "admin" && !tooOld(s) ? s.user : null;
 }
 
+/** Where they were (src/proxy.ts), so an order opened from a notification comes back after signing in. */
+const signIn = async (fallback: string, extra = "") => redirect(`/login?next=${encodeURIComponent((await headers()).get("x-at") ?? fallback)}${extra}`);
+
 /** Every admin page and action goes through this. Hiding buttons is not authorization. */
 export async function requireAdmin() {
   const s = await getSession();
-  if (!s || s.user.disabled) redirect("/login?next=/admin");
+  if (!s || s.user.disabled) return signIn("/admin");
   if (s.user.role !== "admin") redirect("/");
   if (tooOld(s)) {
     await auth.api.signOut({ headers: await headers() });
-    redirect("/login?next=/admin&reason=expired");
+    return signIn("/admin", "&reason=expired");
   }
   return s.user;
 }

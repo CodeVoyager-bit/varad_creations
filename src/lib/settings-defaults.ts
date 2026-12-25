@@ -33,6 +33,9 @@ export interface SettingsDoc {
   /** customer-facing service commitments; left blank until the owner decides (never invented) */
   policy: { issueReportHours?: number; refundProcessingDays?: number };
   seo: { title: string; description: string };
+  /** no new orders for now (holiday, no stock count…); everything else keeps working */
+  paused?: boolean;
+  pauseMessage?: string;
   updatedAt?: Date;
 }
 
@@ -87,6 +90,8 @@ export const DEFAULT_SETTINGS: SettingsDoc = {
   },
 };
 
+export const pauseNotice = (s: Pick<SettingsDoc, "paused" | "pauseMessage">) => (s.paused ? s.pauseMessage || "We’re not taking new orders right now. Please check back soon." : null);
+
 /** Facts we must not invent. Shown to admin until filled in. */
 export function launchGaps(s: SettingsDoc): string[] {
   const gaps: string[] = [];
@@ -99,6 +104,5 @@ export function launchGaps(s: SettingsDoc): string[] {
   if (!s.openingHours) gaps.push("Opening / support hours");
   if (!s.policy.issueReportHours) gaps.push("How soon after delivery customers must report wrong/damaged/expired items");
   if (!s.policy.refundProcessingDays) gaps.push("Refund processing time stated in policies and on bills");
-  if (!s.logoUrl) gaps.push("Final logo (a temporary wordmark is shown)");
   return gaps;
 }

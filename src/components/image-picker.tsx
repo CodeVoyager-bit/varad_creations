@@ -4,6 +4,26 @@ import { cx, Icon } from "./ui";
 
 const ACCEPT = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BYTES = 4 * 1024 * 1024; // matches the server
+const MAX_EDGE = 2000; // the biggest the server keeps
+
+/** Phone cameras take 3 to 12 MB photos: made smaller here, they upload quickly and fit the limit. */
+async function shrink(file: File) {
+  // a PNG or WebP may be see-through, which a JPEG can't be, so one that fits is left as it is
+  if (file.size <= (file.type === "image/jpeg" ? 900 * 1024 : MAX_BYTES)) return file;
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
+  if (!bitmap) return file;
+  const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.85));
+  return blob && blob.size < file.size ? new File([blob], `${file.name.replace(/\.[^.]+$/, "")}.jpg`, { type: "image/jpeg" }) : file;
+}
 const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
 
 /**
@@ -17,7 +37,7 @@ export function ImagePicker({
   multiple,
   required,
   label = "Choose image",
-  hint = "JPEG, PNG or WebP · up to 4 MB",
+  hint = "JPEG, PNG or WebP",
   onFiles,
 }: {
   name?: string;
@@ -48,8 +68,17 @@ export function ImagePicker({
     return () => form?.removeEventListener("reset", clear);
   }, []);
 
-  function take(list: FileList | null) {
-    const files = [...(list ?? [])];
+  async function take(list: FileList | null) {
+    const el = input.current!;
+    const chosen = [...(list ?? [])];
+    el.setCustomValidity("One moment, the photo is still being made ready."); // not sent half done
+    const files = await Promise.all(chosen.map((f) => (ACCEPT.includes(f.type) ? shrink(f) : f)));
+    el.setCustomValidity("");
+    if (files.some((f, i) => f !== chosen[i])) {
+      const dt = new DataTransfer();
+      files.forEach((f) => dt.items.add(f));
+      el.files = dt.files;
+    }
     const bad = files.find((f) => !ACCEPT.includes(f.type) || f.size > MAX_BYTES);
     if (bad) {
       clear();
@@ -122,6 +151,7 @@ export function ImagePicker({
           onChange={(e) => take(e.target.files)}
           className="sr-only"
           tabIndex={-1}
+          aria-label={label}
         />
       </div>
       {error && (

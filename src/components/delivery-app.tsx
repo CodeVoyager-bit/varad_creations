@@ -2,12 +2,12 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { deliver, failDelivery, startBatch } from "@/app/actions/delivery";
+import { deliver, failDelivery, handOverCash, startBatch } from "@/app/actions/delivery";
 import { rupees } from "@/lib/money";
 import type { partnerView } from "@/server/delivery";
 import type { Jsonify } from "@/lib/db";
 import { PackArt } from "./product-card";
-import { Badge, Button, cx, Icon, Input, Notice, Textarea, onFormSubmit } from "./ui";
+import { Badge, Button, cx, Field, Icon, Input, Notice, Textarea, offline, onFormSubmit } from "./ui";
 
 type Stop = Jsonify<ReturnType<typeof partnerView>>;
 export interface BatchView {
@@ -19,12 +19,6 @@ export interface BatchView {
 
 // "rescheduled" is not done: an order re-batched after a reschedule keeps that status until pickup
 const DONE = ["delivered", "delivery_failed", "cancelled"];
-
-/** A dropped connection should keep the partner on the stop with a message, not crash the page. */
-function offline(e: unknown): { ok: false; error: string } {
-  if (e instanceof TypeError || !navigator.onLine) return { ok: false, error: "No connection. Check your signal and try again." };
-  throw e; // redirects (access ended) and real errors
-}
 
 function directions(a: Stop["address"]) {
   const dest = a.lat != null ? `${a.lat},${a.lng}` : encodeURIComponent(`${a.flat}, ${a.building}, ${a.street}, ${a.city} ${a.pincode}`);
@@ -58,6 +52,7 @@ function StopCard({ s, n }: { s: Stop; n: number }) {
   const [sheet, setSheet] = useState<"deliver" | "fail" | null>(null);
   const [err, setErr] = useState("");
   const [method, setMethod] = useState<"cash" | "upi">("cash");
+  const [noCode, setNoCode] = useState(false);
   const [pending, start] = useTransition();
   const [checked, setChecked] = useState<number[]>([]);
   const cod = s.amountToCollectPaise > 0;
@@ -169,7 +164,23 @@ function StopCard({ s, n }: { s: Stop; n: number }) {
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" name="confirm" required className="mt-0.5 size-5 accent-leaf-600" /> The customer received all packages
           </label>
-          <Textarea name="note" rows={2} placeholder="Note (optional)" maxLength={300} />
+          {s.asksForCode && (
+            <div className="space-y-2 rounded-xl bg-cream-100 p-3">
+              {!noCode && (
+                <Field label="Customer’s 4-digit code">
+                  {/* above the box, where the phone's keyboard doesn't cover it */}
+                  <span id={`code-hint-${s.id}`} className="mb-1.5 block text-xs text-ink-500">
+                    It’s on their order page. Ask for it when you hand over the parcel.
+                  </span>
+                  <Input aria-describedby={`code-hint-${s.id}`} name="code" required inputMode="numeric" autoComplete="off" pattern="[0-9]{4}" maxLength={4} className="text-center text-2xl font-bold tracking-[0.4em]" />
+                </Field>
+              )}
+              <label className="flex items-start gap-3 text-sm">
+                <input type="checkbox" name="withoutCode" checked={noCode} onChange={(e) => setNoCode(e.target.checked)} className="mt-0.5 size-5 accent-leaf-600" /> The customer can’t give the code
+              </label>
+            </div>
+          )}
+          <Textarea name="note" rows={2} required={noCode} placeholder={noCode ? "Who took the parcel? (for example: security guard Ramesh)" : "Note (optional)"} aria-label={noCode ? "Who took the parcel?" : "Note"} maxLength={300} />
           {err && <Notice tone="bad">{err}</Notice>}
           <Button size="lg" block variant="success" disabled={pending}>
             {pending ? "Saving…" : "Confirm delivered"}
@@ -198,6 +209,34 @@ function StopCard({ s, n }: { s: Stop; n: number }) {
   );
 }
 
+/** The Cash tab's one action: everything in the partner's pocket goes to the shop to be counted. */
+export function HandOverButton({ amount }: { amount: string }) {
+  const router = useRouter();
+  const [err, setErr] = useState("");
+  const [pending, start] = useTransition();
+  return (
+    <div className="space-y-2">
+      <Button
+        block
+        size="lg"
+        disabled={pending}
+        onClick={() => {
+          if (!window.confirm(`Give ${amount} to the shop now? The shop counts it and confirms.`)) return;
+          start(async () => {
+            const r = await handOverCash().catch(offline);
+            if (!r.ok) return setErr(r.error);
+            setErr("");
+            router.refresh();
+          });
+        }}
+      >
+        {pending ? "Saving…" : `I’m handing over ${amount}`}
+      </Button>
+      {err && <Notice tone="bad">{err}</Notice>}
+    </div>
+  );
+}
+
 export function DeliveryHome({ batches, shopPhone }: { batches: BatchView[]; shopPhone: string }) {
   const router = useRouter();
   const [tab, setTab] = useState<"pending" | "done">("pending");
@@ -205,8 +244,6 @@ export function DeliveryHome({ batches, shopPhone }: { batches: BatchView[]; sho
   const [pending, start] = useTransition();
   const all = batches.flatMap((b) => b.stops);
   const done = all.filter((s) => DONE.includes(s.status));
-  const cash = done.filter((s) => s.cod?.method === "cash").reduce((a, s) => a + (s.cod?.collectedPaise ?? 0), 0);
-  const upi = done.filter((s) => s.cod?.method === "upi").reduce((a, s) => a + (s.cod?.collectedPaise ?? 0), 0);
 
   return (
     <div className="space-y-4">
@@ -238,13 +275,13 @@ export function DeliveryHome({ batches, shopPhone }: { batches: BatchView[]; sho
                 disabled={pending}
                 onClick={() =>
                   start(async () => {
-                    const r = await startBatch(b.id);
+                    const r = await startBatch(b.id).catch(offline);
                     if (!r.ok) return setErr(r.error);
                     router.refresh();
                   })
                 }
               >
-                I’ve picked up all packages — start deliveries
+                I’ve picked up all packages
               </Button>
             )}
           </div>
@@ -263,18 +300,6 @@ export function DeliveryHome({ batches, shopPhone }: { batches: BatchView[]; sho
           <StopCard key={s.id} s={s} n={all.indexOf(s) + 1} />
         ))}
       </ul>
-      <div className="rounded-2xl bg-white p-4 text-sm shadow-sm">
-        <p className="font-semibold">Collection summary</p>
-        <p className="flex justify-between">
-          <span>Cash collected</span>
-          <b className="tabular-nums">{rupees(cash)}</b>
-        </p>
-        <p className="flex justify-between">
-          <span>UPI collected</span>
-          <b className="tabular-nums">{rupees(upi)}</b>
-        </p>
-        <p className="mt-1 text-xs text-ink-500">Hand over cash to the shop. The shop marks collections settled.</p>
-      </div>
     </div>
   );
 }

@@ -67,6 +67,12 @@ export interface NonFoodInfo {
   countryOfOrigin?: string;
 }
 
+/** A short clip on the shop's own server, and a still from it. */
+export interface ProductVideo {
+  src: string;
+  poster: string;
+}
+
 export interface ProductDoc {
   _id: ObjectId;
   slug: string;
@@ -77,6 +83,8 @@ export interface ProductDoc {
   description: string;
   images: string[];
   labelImages: string[];
+  /** shown after the photos, never as the main picture */
+  videos?: ProductVideo[];
   status: "draft" | "active" | "discontinued";
   featured: boolean;
   bestseller: boolean;
@@ -255,6 +263,8 @@ export interface OrderDoc {
     recordedAt: Date;
     reconciledBy?: string;
     reconciledAt?: Date;
+    /** The handover this cash went into, so it is handed over only once. */
+    handoverId?: ObjectId;
   };
   delivery: {
     batchId?: ObjectId;
@@ -264,6 +274,10 @@ export interface OrderDoc {
     deliveredBy?: string;
     note?: string;
     rescheduledFor?: Date;
+    /** Shown to the customer while the order is on its way; the partner asks for it at the door. */
+    code?: string;
+    /** Handed over without the code; the delivery note says to whom. */
+    withoutCode?: boolean;
   };
   substitution?: {
     status: "pending" | "approved" | "rejected";
@@ -348,6 +362,26 @@ export interface DeliveryBatchDoc {
   createdBy: string;
   createdAt: Date;
   completedAt?: Date;
+}
+
+/** Cash a delivery partner says they handed over at the shop, and what the shop counted. */
+export interface CashHandoverDoc {
+  _id: ObjectId;
+  partnerId: string;
+  partnerName: string;
+  orderIds: ObjectId[];
+  amountPaise: number;
+  createdAt: Date;
+  confirmedAt?: Date;
+  confirmedBy?: string;
+  confirmedByName?: string;
+  receivedPaise?: number;
+  /** counted minus handed over: negative = short. Open until `resolvedAt`. */
+  differencePaise?: number;
+  note?: string;
+  resolvedAt?: Date;
+  resolvedBy?: string;
+  resolution?: string;
 }
 
 export interface DeliveryInviteDoc {

@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { locate } from "@/app/actions/public";
 import { saveAddress, type AddressInput } from "@/app/actions/customer";
-import { Button, Field, Icon, Input, Notice, Textarea } from "./ui";
+import { Button, Field, Icon, Input, Notice, offline, Textarea } from "./ui";
 
 export interface SavedAddress extends AddressInput {
   id: string;
@@ -27,7 +27,7 @@ export function AddressForm({ initial, defaultName, defaultPhone, onSaved, onCan
       (pos) =>
         start(async () => {
           const { latitude: lat, longitude: lng } = pos.coords;
-          const r = await locate(lat, lng);
+          const r = await locate(lat, lng).catch(offline);
           if ("error" in r) {
             setA((x) => ({ ...x, lat, lng }));
             return setMsg({ tone: "bad", text: r.error! });
@@ -48,7 +48,7 @@ export function AddressForm({ initial, defaultName, defaultPhone, onSaved, onCan
   function submit(e: React.FormEvent) {
     e.preventDefault();
     start(async () => {
-      const r = await saveAddress({ ...a, id: initial?.id });
+      const r = await saveAddress({ ...a, id: initial?.id }).catch(offline);
       if (!r.ok) return setMsg({ tone: "bad", text: r.error });
       onSaved(r.id);
     });

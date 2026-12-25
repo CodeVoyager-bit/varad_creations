@@ -2,7 +2,7 @@
 
 Customer storefront, admin portal and delivery-partner app for Varad Creation (Sadhana Society, Hadapsar, Pune): branded packaged Indori namkeen, snacks, bakery items and pickles, delivered across Pune and PCMC.
 
-- **Stack:** Next.js 16 (App Router, Cache Components, TypeScript), Tailwind CSS 4, MongoDB (native driver, transactions), Better Auth (phone + password), MiniMoth OTP, photos on disk (sharp), Coolify on a VPS.
+- **Stack:** Next.js 16 (App Router, Cache Components, TypeScript), Tailwind CSS 4, MongoDB (native driver, transactions), Better Auth (phone + password), MiniMoth OTP, photos and videos on disk (sharp), Coolify on a VPS. The `vercel` branch holds the variant for Vercel.
 - **Docs:** [Deployment & operations](docs/DEPLOYMENT.md) · [Compliance notes & launch checklist](docs/COMPLIANCE.md)
 
 ## Run it locally
@@ -48,7 +48,7 @@ src/app/api         Better Auth handler, private payment-file route, maintenance
 src/server          business logic: orders, payments, inventory, delivery, coupons/catalog admin, storage, OTP, geo
 src/lib             db, auth, pricing (pure), order state machines (pure), types, policy drafts/renderer
 tests               vitest suites (pure + MongoDB integration)
-scripts             seed, admin bootstrap, indexes
+scripts             seed, admin bootstrap, indexes, logo and app-icon files (drawn in src/lib/brand.ts)
 ```
 
 ## Business rules (as implemented)
@@ -62,8 +62,12 @@ scripts             seed, admin bootstrap, indexes
 
 **Stock** per pack size: `available` (sellable now) + `reserved` (held for open orders) = Σ sellable batches. Checkout reserves atomically inside a transaction (no overselling). Holds: unpaid UPI = payment window (30 min); after a UTR is submitted = 12 h; COD awaiting acceptance = 24 h (all configurable). Expired holds are released by the cron **and** at request time (quote, checkout, order page, admin dashboard); an unpaid UPI order with no UTR is cancelled. Confirming an order whose hold lapsed re-reserves; if stock is gone the order is flagged for admin (substitute or refund). Stock leaves the shelf once, at "ready for dispatch", earliest-expiry batch first. Returns land in a separate "returned" bucket and are never automatically resellable; expired batches are segregated daily. Admin → Stock can also be updated from a spreadsheet: for each pack counted, the sheet's rows replace that pack's sellable batches (`src/server/stock-sheet.ts`).
 
+**Team** (Admin → Team, `src/server/team.ts`): everyone with an account is a customer; an admin picks someone from the accounts and makes them a delivery partner or an admin, or creates a new account by mobile number. Nobody changes their own role, so an admin always remains. A partner with parcels out, unsettled collections or an open cash difference can't be moved off deliveries until that is sorted out.
+
+**Partner accountability** (`src/server/partner-cash.ts`): cash collected at the door stays on the partner's name. They tap "I'm handing over ₹X" in their app, an admin counts it and enters the amount, and only then are those orders settled. A difference needs a note and stays open on the partner's record until an admin writes how it was settled. Each partner's page (Admin → Delivery) also shows deliveries, missed attempts and parcels given without the customer's code. What an admin closes on a partner's behalf still counts as that partner's.
+
 **Delivery partners:** permanent partners sign in normally. Temporary partners get a single-use, 2-hour invite link (token hashed at rest, carried in the URL fragment) that creates a Better Auth session limited to one batch; access ends when the batch completes, is revoked, or times out, and admin can reissue after re-verifying the partner.
 
 ## Verification status
 
-`npm test` → 94 tests passing (₹599/₹600/coupon-adjusted thresholds, coupon caps/limits/concurrency, last-unit concurrency, duplicate submissions, reservation expiry + late UPI verification, refund transitions, COD collection vs reconciliation, customer/partner isolation, invite reuse/expiry, cancellation stock & coupon release, substitution approval, batch expiry, stock spreadsheet, new-order list and push notifications (RFC 8291 example), signed file links, policy HTML escaping). `npm run build` passes. See docs/DEPLOYMENT.md for what was checked manually and what remains.
+`npm test` → 116 tests passing (₹599/₹600/coupon-adjusted thresholds, coupon caps/limits/concurrency, last-unit concurrency, duplicate submissions, reservation expiry + late UPI verification, refund transitions, COD collection vs reconciliation, partner cash handovers and shortages, team roles, customer/partner isolation, invite reuse/expiry, cancellation stock & coupon release, substitution approval, batch expiry, stock spreadsheet, product videos, activity log wording, new-order list and push notifications to admins and customers (RFC 8291 example), delivery codes, pausing the shop, account deletion, signed file links, policy HTML escaping). `npm run build` passes. See docs/DEPLOYMENT.md for what was checked manually and what remains.

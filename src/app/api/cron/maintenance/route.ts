@@ -5,6 +5,7 @@ import { GridFSBucket } from "mongodb";
 import { db, ensureIndexes } from "@/lib/db";
 import { expireBatches } from "@/server/inventory";
 import { processReservationExpiries } from "@/server/orders";
+import { pushDailySummary } from "@/server/push";
 import { TAGS } from "@/server/storefront";
 
 const PROOF_RETENTION_DAYS = 180; // stated in the privacy policy
@@ -28,5 +29,8 @@ export async function GET(req: Request) {
   for (const f of old) await bucket.delete(f._id);
   await ensureIndexes();
   if (reservations || expiredBatches) revalidateTag(TAGS.catalog, "max");
-  return Response.json({ ok: true, reservations, expiredBatches, proofsDeleted: old.length });
+  // never at night, whatever hour the job is set to
+  const hour = Number(new Intl.DateTimeFormat("en-IN", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Kolkata" }).format());
+  const told = hour >= 8 && hour < 21 ? await pushDailySummary() : 0;
+  return Response.json({ ok: true, reservations, expiredBatches, proofsDeleted: old.length, told });
 }

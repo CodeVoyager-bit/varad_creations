@@ -2,7 +2,7 @@ import { ObjectId } from "mongodb";
 import { C } from "@/lib/db";
 import type { BrandDoc, CategoryDoc, FoodInfo, NonFoodInfo, ProductDoc, VariantDoc } from "@/lib/types";
 import { AppError, audit, slugify, type Actor, randomToken } from "./core";
-import { savePublicImage } from "./storage";
+import { removePublicFile, savePublicImage, savePublicVideo, VIDEOS_ON } from "./storage";
 import { receiveStock } from "./inventory";
 
 async function uniqueSlug(col: "products" | "brands" | "categories", wanted: string, selfId?: ObjectId) {
@@ -99,6 +99,36 @@ export async function saveProduct(actor: Actor, i: ProductInput) {
 export async function setProductImages(actor: Actor, id: string, field: "images" | "labelImages", urls: string[]) {
   await C.products.updateOne({ _id: new ObjectId(id) }, { $set: { [field]: urls.slice(0, 12), updatedAt: new Date() } });
   await audit(actor, "product.images", "product", id, `${field}: ${urls.length}`);
+}
+
+export const MAX_VIDEOS = 3;
+
+/** A video after the product's photos, with a still from it as its preview. Needs a photo first: a product never opens on a video. */
+export async function addProductVideo(actor: Actor, id: string, file: File, poster: File) {
+  if (!VIDEOS_ON) throw new AppError("Videos need the shop to run on its own server.");
+  const p = ObjectId.isValid(id) ? await C.products.findOne({ _id: new ObjectId(id) }, { projection: { images: 1, videos: 1 } }) : null;
+  if (!p) throw new AppError("Product not found.");
+  if (!p.images.length) throw new AppError("Add a photo first. Videos come after the photos.");
+  const full = new AppError(`A product can have ${MAX_VIDEOS} videos. Remove one first.`);
+  if ((p.videos?.length ?? 0) >= MAX_VIDEOS) throw full;
+  const src = await savePublicVideo(file);
+  const video = { src, poster: await savePublicImage(poster, "banners").catch(async (e) => (await removePublicFile(src), Promise.reject(e))) };
+  // the limit is checked again as it joins, in case two uploads crossed
+  const r = await C.products.updateOne({ _id: p._id, [`videos.${MAX_VIDEOS - 1}`]: { $exists: false } }, { $push: { videos: video }, $set: { updatedAt: new Date() } });
+  if (!r.modifiedCount) {
+    await Promise.all([removePublicFile(video.src), removePublicFile(video.poster)]);
+    throw full;
+  }
+  await audit(actor, "product.video.add", "product", id);
+  return video;
+}
+
+export async function removeProductVideo(actor: Actor, id: string, src: string) {
+  const p = await C.products.findOneAndUpdate({ _id: new ObjectId(id), "videos.src": src }, { $pull: { videos: { src } }, $set: { updatedAt: new Date() } });
+  const video = p?.videos?.find((v) => v.src === src);
+  if (!video) throw new AppError("That video was already removed.");
+  await Promise.all([removePublicFile(video.src), removePublicFile(video.poster)]);
+  await audit(actor, "product.video.remove", "product", id);
 }
 
 export interface VariantInput {

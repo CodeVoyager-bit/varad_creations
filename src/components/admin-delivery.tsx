@@ -2,14 +2,14 @@
 import { useState } from "react";
 import type { AdminResult } from "@/app/actions/admin";
 import { ActionForm, InviteLink } from "./admin-ui";
-import { Button, Field, Input, Choice } from "./ui";
+import { Button, Field, Input, Choice, offline } from "./ui";
 
 export function BatchCreator({ action, orders, partners }: { action: (fd: FormData) => Promise<AdminResult>; orders: { id: string; label: string }[]; partners: { id: string; name: string }[] }) {
   const [type, setType] = useState<"permanent" | "temporary">(partners.length ? "permanent" : "temporary");
   const [invite, setInvite] = useState<{ link: string; phone?: string } | null>(null);
   return (
     <div className="space-y-3">
-      <ActionForm action={action} onDone={(r) => setInvite(r.ok && r.data?.link ? { link: r.data.link, phone: r.data.phone } : null)} className="space-y-3">
+      <ActionForm action={action} onDone={(r) => setInvite(r.ok && r.data?.link ? { link: r.data.link, phone: r.data.phone } : null)} className="grid gap-3">
         <fieldset className="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-cream-200 p-2">
           <legend className="px-1 text-sm font-semibold">Orders ready for dispatch</legend>
           {orders.length ? (
@@ -45,7 +45,7 @@ export function BatchCreator({ action, orders, partners }: { action: (fd: FormDa
             </Field>
           </div>
         )}
-        <Button disabled={!orders.length}>Create batch</Button>
+        <Button disabled={!orders.length} className="justify-self-start">Create batch</Button>
       </ActionForm>
       {invite && <InviteLink link={invite.link} phone={invite.phone} />}
     </div>
@@ -64,7 +64,7 @@ export function ReissueButton({ action }: { action: () => Promise<AdminResult> }
         onClick={async () => {
           if (!confirm("Only reissue after confirming the partner's identity (e.g. by phone). Old links and sessions will stop working.")) return;
           setBusy(true);
-          setRes(await action());
+          setRes(await action().catch(offline));
           setBusy(false);
         }}
       >

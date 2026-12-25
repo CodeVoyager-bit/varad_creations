@@ -20,8 +20,8 @@ export async function getSettings() {
   cacheTag(TAGS.settings);
   const s = await loadSettings();
   // only public fields leave the server
-  const { upi: _upi, updatedAt: _u, ...pub } = s;
-  return pub;
+  const { upi, updatedAt: _u, ...pub } = s;
+  return { ...pub, upiReady: !!(upi.vpa && upi.payeeName) };
 }
 export type PublicSettings = Awaited<ReturnType<typeof getSettings>>;
 
@@ -83,6 +83,7 @@ export async function getCatalog() {
       image: p.images[0],
       images: p.images,
       labelImages: p.labelImages,
+      videos: p.videos ?? [],
       bestseller: p.bestseller,
       featured: p.featured,
       tags: p.tags,

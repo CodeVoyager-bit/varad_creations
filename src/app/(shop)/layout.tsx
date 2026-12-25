@@ -2,15 +2,17 @@ import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Analytics } from "@/components/analytics";
-import { Logo } from "@/components/logo";
+import { Logo, Mark } from "@/components/logo";
 import { SearchBox } from "@/components/search-box";
 import { AccountMenu, BottomNav, CartBar, CartButton, DesktopNav, LocationPill } from "@/components/shop-chrome";
 import { Icon } from "@/components/ui";
 import { Skyline } from "@/components/skyline";
+import { pauseNotice } from "@/lib/settings-defaults";
 import { getSettings, type PublicSettings } from "@/server/storefront";
 
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
   const s = await getSettings();
+  const paused = pauseNotice(s);
   return (
     <>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2">
@@ -38,6 +40,11 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
           <SearchBox />
         </div>
       </header>
+      {paused && (
+        <p role="status" className="no-print bg-saffron-50 px-4 py-2.5 text-center text-sm font-semibold text-saffron-700">
+          {paused}
+        </p>
+      )}
       <main id="main" className="flex-1 pb-36 md:pb-16">
         {children}
       </main>
@@ -77,7 +84,9 @@ async function Footer({ s }: { s: PublicSettings }) {
       </div>
       <div className="mx-auto grid max-w-6xl gap-8 border-t border-black/[0.06] px-4 py-10 md:grid-cols-3">
         <div className="space-y-2 text-sm">
-          <p className="font-brand text-xl font-bold text-burgundy-700">{s.businessName}</p>
+          <p className="flex items-center gap-2 font-brand text-xl font-bold text-burgundy-700">
+            {!s.logoUrl && <Mark className="size-9" />} {s.businessName}
+          </p>
           <p>{s.tagline}.</p>
           <p>
             {a.line1}

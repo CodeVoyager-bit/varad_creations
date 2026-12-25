@@ -8,7 +8,8 @@ import type { ShopProduct } from "@/lib/shop-types";
 import { cart, qtyOf, useHydrated } from "./cart-store";
 import { ProductGrid, ProductRow } from "./catalog";
 import { recent, useRecent, useSaved } from "./device-lists";
-import { ButtonLink, cx, EmptyState, Icon } from "./ui";
+import { Mark } from "./logo";
+import { ButtonLink, cx, EmptyState, Icon, offline } from "./ui";
 
 const byIds = (ids: string[], products: ShopProduct[]) => ids.map((id) => products.find((p) => p.id === id)).filter((p): p is ShopProduct => !!p);
 
@@ -18,7 +19,7 @@ export function AutoRefresh({ every = 30_000 }: { every?: number }) {
   useEffect(() => {
     const t = setInterval(() => {
       const el = document.activeElement;
-      if (document.visibilityState === "visible" && !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) router.refresh();
+      if (navigator.onLine && document.visibilityState === "visible" && !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) router.refresh();
     }, every);
     return () => clearInterval(t);
   }, [router, every]);
@@ -62,8 +63,7 @@ export function InstallApp({ name }: { name: string }) {
   return (
     <div className="mx-auto max-w-6xl px-4 pt-4">
       <div role="region" aria-label="Install the app" className="flex animate-[rise_400ms_cubic-bezier(.2,.8,.2,1)] items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-black/[0.06]">
-        {/* eslint-disable-next-line @next/next/no-img-element -- generated app icon route */}
-        <img src="/icons/192" alt="" width={44} height={44} className="size-11 shrink-0 rounded-xl" />
+        <Mark tile className="size-11 shrink-0" />
         <p className="min-w-0 flex-1 text-sm leading-snug">
           <b className="block text-ink-900">Get the {name} app</b>
           <span className="text-ink-500">
@@ -71,7 +71,7 @@ export function InstallApp({ name }: { name: string }) {
               "Opens straight from your home screen — no app store needed."
             ) : (
               <>
-                Tap <Icon name="share" className="inline size-4 align-[-3px]" /> Share, then “Add to Home Screen”.
+                Tap <Icon name="share" className="inline size-4 align-[-3px]" /> Share, then “Add to Home Screen”. On newer iPhones: Safari’s menu, Share, View More.
               </>
             )}
           </span>
@@ -165,7 +165,7 @@ export function ReorderButton({ orderId, className }: { orderId: string; classNa
         disabled={pending}
         onClick={() =>
           start(async () => {
-            const r = await reorderLines(orderId);
+            const r = await reorderLines(orderId).catch(offline);
             if (!r.ok) return setMsg({ text: r.error });
             if (!r.lines.length) return setMsg({ text: "None of these items are available right now." });
             for (const l of r.lines) cart.setQty(l, Math.max(l.qty, qtyOf(cart.get(), l.variantId)));

@@ -82,7 +82,7 @@ export function Stepper({ product, variant, size = "md" }: { product: ShopProduc
           {qty}
         </span>
       </span>
-      <button className="grid h-full w-10 cursor-pointer place-items-center rounded-r-xl active:bg-burgundy-700 disabled:opacity-40" onClick={() => (setTouched(true), cart.setQty(line, qty + 1))} disabled={qty >= MAX_QTY} aria-label="Increase quantity">
+      <button className="grid h-full w-10 cursor-pointer place-items-center rounded-r-xl active:bg-burgundy-700 disabled:opacity-40" onClick={() => (setTouched(true), cart.setQty(line, qty + 1))} disabled={qty >= Math.min(MAX_QTY, variant.fewLeft ?? MAX_QTY)} aria-label="Increase quantity">
         <Icon name="plus" className="size-4" />
       </button>
     </div>

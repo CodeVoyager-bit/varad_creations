@@ -28,6 +28,7 @@ async function Checkout() {
       user={{ name: user.name, phone: user.phoneNumber ?? undefined }}
       windowHours={s.delivery.windowHours}
       upiMinutes={s.delivery.upiPaymentMinutes}
+      paused={!!s.paused}
       upiReady={!!(s.upi.vpa && s.upi.payeeName)}
     />
   );

@@ -9,7 +9,7 @@ import { BillSummary, FreeDeliveryBar, useQuote } from "./cart-view";
 import { cart, useHydrated } from "./cart-store";
 import { Button, ButtonLink, cx, EmptyState, Notice, Textarea } from "./ui";
 
-export function CheckoutView({ addresses, user, windowHours, upiMinutes, upiReady }: { addresses: SavedAddress[]; user: { name: string; phone?: string }; windowHours: number; upiMinutes: number; upiReady: boolean }) {
+export function CheckoutView({ addresses, user, windowHours, upiMinutes, upiReady, paused }: { addresses: SavedAddress[]; user: { name: string; phone?: string }; windowHours: number; upiMinutes: number; upiReady: boolean; paused: boolean }) {
   const router = useRouter();
   const { s, q, error, retry, pending: quoting } = useQuote();
   const [addressId, setAddressId] = useState(addresses.find((a) => a.isDefault)?.id ?? addresses[0]?.id);
@@ -93,15 +93,17 @@ export function CheckoutView({ addresses, user, windowHours, upiMinutes, upiRead
         <section className="rounded-2xl bg-white p-4 shadow-[var(--shadow-card)]">
           <h2 className="mb-3 font-semibold">2. Payment method</h2>
           <div className="space-y-2">
-            <label className={cx("flex gap-3 rounded-xl border-2 p-3", method === "upi" ? "border-burgundy-600 bg-burgundy-50/50" : "border-cream-200", upiReady ? "cursor-pointer" : "opacity-60")}>
-              <input type="radio" name="pay" className="mt-1 accent-burgundy-600" disabled={!upiReady} checked={method === "upi"} onChange={() => setMethod("upi")} />
+            {upiReady && (
+            <label className={cx("flex cursor-pointer gap-3 rounded-xl border-2 p-3", method === "upi" ? "border-burgundy-600 bg-burgundy-50/50" : "border-cream-200")}>
+              <input type="radio" name="pay" className="mt-1 accent-burgundy-600" checked={method === "upi"} onChange={() => setMethod("upi")} />
               <span className="text-sm">
-                <b>UPI</b> (any UPI app){!upiReady && " — temporarily unavailable"}
+                <b>UPI</b> (any UPI app)
                 <span className="block text-ink-500">
                   After placing the order you’ll see our UPI QR and payment link. Pay within {upiMinutes} minutes and enter your UPI transaction ID. We confirm your order once we see the payment in our account.
                 </span>
               </span>
             </label>
+            )}
             <label className={cx("flex cursor-pointer gap-3 rounded-xl border-2 p-3", method === "cod" ? "border-burgundy-600 bg-burgundy-50/50" : "border-cream-200")}>
               <input type="radio" name="pay" className="mt-1 accent-burgundy-600" checked={method === "cod"} onChange={() => setMethod("cod")} />
               <span className="text-sm">
@@ -159,8 +161,8 @@ export function CheckoutView({ addresses, user, windowHours, upiMinutes, upiRead
             </Notice>
           )}
           {err && <Notice tone="bad">{err}</Notice>}
-          <Button size="lg" block onClick={place} disabled={placing || quoting || !q || !addressId || adding || !!issues}>
-            {placing ? "Placing order…" : q ? `Place order · ${rupees(q.quote.totalPaise)}` : "Place order"}
+          <Button size="lg" block onClick={place} disabled={paused || placing || quoting || !q || !addressId || adding || !!issues}>
+            {paused ? "Not taking orders right now" : placing ? "Placing order…" : q ? `Place order · ${rupees(q.quote.totalPaise)}` : "Place order"}
           </Button>
         </div>
       </aside>

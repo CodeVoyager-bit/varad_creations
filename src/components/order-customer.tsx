@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { cancelMyOrder, createSupportRequest, respondToSubstitution, submitPayment } from "@/app/actions/customer";
 import { ImagePicker } from "./image-picker";
-import { Button, Field, Input, Notice, Select, Textarea, onFormSubmit } from "./ui";
+import { Button, Field, Input, Notice, Select, Textarea, offline, onFormSubmit } from "./ui";
 
 export function Countdown({ until }: { until: string }) {
   const [left, setLeft] = useState<number | null>(null);
@@ -15,11 +15,10 @@ export function Countdown({ until }: { until: string }) {
   }, [until]);
   if (left == null) return null;
   if (!left) return <span className="font-semibold text-danger-600">Payment window ended</span>;
-  const m = Math.floor(left / 60000);
-  const sec = Math.floor((left % 60000) / 1000);
+  const [h, m, sec] = [Math.floor(left / 3600_000), Math.floor(left / 60000) % 60, Math.floor(left / 1000) % 60].map((n) => String(n).padStart(2, "0"));
   return (
     <span className="font-semibold tabular-nums" aria-live="off">
-      {m}:{String(sec).padStart(2, "0")} left to pay
+      {h === "00" ? `${m}:${sec}` : `${h}:${m}:${sec}`} left to pay
     </span>
   );
 }
@@ -48,7 +47,7 @@ export function PaymentForm({ orderId, existingRef }: { orderId: string; existin
         start(async () => {
           setErr("");
           fd.set("orderId", orderId);
-          const r = await submitPayment(fd);
+          const r = await submitPayment(fd).catch(offline);
           if (!r.ok) return setErr(r.error);
           router.refresh();
         }),
@@ -103,7 +102,7 @@ export function CancelOrder({ orderId }: { orderId: string }) {
               disabled={pending}
               onClick={() =>
                 start(async () => {
-                  const r = await cancelMyOrder(orderId, reason);
+                  const r = await cancelMyOrder(orderId, reason).catch(offline);
                   if (!r.ok) return setErr(r.error);
                   ref.current?.close();
                   router.refresh();
@@ -125,7 +124,7 @@ export function SubstitutionDecision({ orderId }: { orderId: string }) {
   const [pending, start] = useTransition();
   const decide = (approve: boolean) =>
     start(async () => {
-      const r = await respondToSubstitution(orderId, approve);
+      const r = await respondToSubstitution(orderId, approve).catch(offline);
       if (!r.ok) return setErr(r.error);
       router.refresh();
     });
@@ -166,7 +165,7 @@ export function SupportForm({ orderId, topics = TOPICS }: { orderId?: string; to
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
-          const r = await createSupportRequest({ orderId, topic: topic as "other", message });
+          const r = await createSupportRequest({ orderId, topic: topic as "other", message }).catch(offline);
           if (!r.ok) return setRes({ ok: false, text: r.error });
           setRes({ ok: true, text: `Request ${r.ticket} received. We acknowledge requests within 48 hours.` });
           setMessage("");

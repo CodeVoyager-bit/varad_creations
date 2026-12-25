@@ -4,7 +4,7 @@ import { C, client, db, ensureIndexes } from "@/lib/db";
 import type { Actor } from "@/server/core";
 import { buildQuote, cancelOrder, confirmOrder, decideSubstitution, markReady, placeOrder, processReservationExpiries, proposeSubstitution, startPacking } from "@/server/orders";
 import { completeRefund, initiateRefund, reconcileCod, submitUpiReference, verifyUpiPayment } from "@/server/payments";
-import { createBatch, markDelivered, partnerOrder, pickUpBatch } from "@/server/delivery";
+import { createBatch, markDelivered, partnerOrder, partnerView, pickUpBatch } from "@/server/delivery";
 import { partnerBatches, redeemInvite } from "@/server/delivery-access";
 import { receiveStock } from "@/server/inventory";
 import { DEFAULT_SETTINGS } from "@/lib/settings-defaults";
@@ -208,8 +208,15 @@ describe("COD, dispatch and delivery partners", () => {
     await expect(partnerOrder(p, other._id.toHexString())).rejects.toThrow(/not found/i);
     await pickUpBatch(p, batch._id.toHexString());
     const pa: Actor = { id: p.id, role: "delivery", name: "Ravi" };
-    await expect(markDelivered(pa, p, id, { confirm: true })).rejects.toThrow(/Record the cash/);
-    await markDelivered(pa, p, id, { confirm: true, cod: { method: "cash", amountPaise: o.pricing.totalPaise } });
+    const { code } = (await order(id))!.delivery;
+    const cash = { method: "cash" as const, amountPaise: o.pricing.totalPaise };
+    expect(code).toMatch(/^[1-9]\d{3}$/);
+    expect(JSON.stringify(partnerView((await order(id))!))).not.toContain(code!); // the partner has to ask for it
+    await expect(markDelivered(pa, p, id, { confirm: true, cod: cash })).rejects.toThrow(/Enter the 4-digit code/);
+    await expect(markDelivered(pa, p, id, { confirm: true, code: "0000", cod: cash })).rejects.toThrow(/doesn’t match/);
+    await expect(markDelivered(pa, p, id, { confirm: true, withoutCode: true, note: " ", cod: cash })).rejects.toThrow(/who took the parcel/);
+    await expect(markDelivered(pa, p, id, { confirm: true, code })).rejects.toThrow(/Record the cash/);
+    await markDelivered(pa, p, id, { confirm: true, code, cod: cash });
     const done = await order(id);
     expect(done).toMatchObject({ status: "delivered", paymentStatus: "collection_recorded" });
     expect(done!.cod!.reconciledAt).toBeUndefined();
@@ -244,7 +251,8 @@ describe("COD, dispatch and delivery partners", () => {
     expect(await partnerBatches({ ...u, accessExpiresAt: new Date(Date.now() - 1) })).toBeNull();
 
     await pickUpBatch(u, batch._id.toHexString());
-    await markDelivered({ id: u.id, role: "delivery" }, u, id, { confirm: true, cod: { method: "upi", amountPaise: o.pricing.totalPaise, reference: "UPI1" } });
+    await markDelivered({ id: u.id, role: "delivery" }, u, id, { confirm: true, withoutCode: true, note: "Guard at the gate", cod: { method: "upi", amountPaise: o.pricing.totalPaise, reference: "UPI1" } });
+    expect((await order(id))!.delivery).toMatchObject({ withoutCode: true, note: "Guard at the gate" });
     const fresh = await C.users.findOne({ _id: tmp!._id });
     expect(await partnerBatches({ ...u, activeBatchId: fresh!.activeBatchId, accessExpiresAt: fresh!.accessExpiresAt })).toBeNull();
   });

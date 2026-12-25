@@ -6,11 +6,14 @@ import { editProductImages, saveProductA, saveVariantA, uploadProductImage } fro
 import { ActionButton, ActionForm, UploadForm } from "@/components/admin-ui";
 import { AddPanel, MoreOptions } from "@/components/admin-list";
 import { ImagePicker } from "@/components/image-picker";
+import { ProductVideos } from "@/components/product-videos";
 import { Badge, Button, ButtonLink, Card, Choice, Field, Icon, Input, Notice, Textarea } from "@/components/ui";
 import { C } from "@/lib/db";
 import { rupees } from "@/lib/money";
 import { requireAdmin } from "@/lib/session";
 import type { ProductDoc, VariantDoc } from "@/lib/types";
+import { MAX_VIDEOS } from "@/server/catalog-admin";
+import { MAX_VIDEO_BYTES, VIDEOS_ON } from "@/server/storage";
 
 export const metadata = { title: "Edit product" };
 
@@ -196,7 +199,7 @@ export default async function EditProduct({ params, searchParams }: PageProps<"/
         </AddPanel>
       </Part>
 
-      <Part id="photos" title="Photos" hint="The first product photo is the main picture in the shop.">
+      <Part id="photos" title={VIDEOS_ON ? "Photos and videos" : "Photos"} hint="The first product photo is the main picture in the shop.">
         {(["images", "labelImages"] as const).map((field) => (
           <Card key={field} className="space-y-3 p-4">
             <h3 className="font-semibold">{field === "images" ? "Product photos" : "Label / back-of-pack photos"}</h3>
@@ -220,11 +223,17 @@ export default async function EditProduct({ params, searchParams }: PageProps<"/
               </ul>
             )}
             <UploadForm action={uploadProductImage.bind(null, id, field)} className="space-y-2">
-              <ImagePicker name="files" multiple required label={field === "images" ? "Add product photos" : "Add label photos"} hint="Pick several at once · JPEG, PNG or WebP · up to 4 MB each" />
+              <ImagePicker name="files" multiple required label={field === "images" ? "Add product photos" : "Add label photos"} hint="Pick several at once · JPEG, PNG or WebP · big phone photos are made smaller for you" />
               <Button size="sm">Upload</Button>
             </UploadForm>
           </Card>
         ))}
+        {VIDEOS_ON && (
+          <Card className="space-y-3 p-4">
+            <h3 className="font-semibold">Videos</h3>
+            <ProductVideos productId={id} videos={p.videos ?? []} hasPhoto={p.images.length > 0} max={MAX_VIDEOS} maxMb={MAX_VIDEO_BYTES / 1024 / 1024} />
+          </Card>
+        )}
       </Part>
 
       <Part id="details" title="Details" hint="Name, shelf and whether it is on sale.">

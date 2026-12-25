@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { saveStorefrontDraft, uploadBannerImage } from "@/app/actions/admin";
 import type { Banner, Collection, StorefrontContent } from "@/lib/types";
 import { ImagePicker } from "./image-picker";
-import { Button, Card, Field, Input, Notice } from "./ui";
+import { Button, Card, Field, Input, Notice, offline } from "./ui";
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 
@@ -46,7 +46,7 @@ export function StorefrontEditor({ initial }: { initial: StorefrontContent }) {
                   const fd = new FormData();
                   fd.set("file", f);
                   start(async () => {
-                    const r = await uploadBannerImage(fd);
+                    const r = await uploadBannerImage(fd).catch(offline);
                     if (r.ok && r.data?.url) setBanner(i, { image: r.data.url });
                     else if (!r.ok) setMsg({ ok: false, text: r.error });
                   });
@@ -105,9 +105,9 @@ export function StorefrontEditor({ initial }: { initial: StorefrontContent }) {
         disabled={pending}
         onClick={() =>
           start(async () => {
-            const r = await saveStorefrontDraft(JSON.stringify(c));
+            const r = await saveStorefrontDraft(JSON.stringify(c)).catch(offline);
             setMsg(r.ok ? { ok: true, text: r.message ?? "Saved" } : { ok: false, text: r.error });
-            router.refresh();
+            if (r.ok) router.refresh();
           })
         }
       >

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ObjectId } from "mongodb";
 import { supportAck, supportResolve } from "@/app/actions/admin";
+import { listSize, More } from "@/components/admin-list";
 import { ActionButton, ActionForm, QuickPick } from "@/components/admin-ui";
 import { Badge, Button, Card, EmptyState, fmtDate, Input } from "@/components/ui";
 import { C } from "@/lib/db";
@@ -12,9 +13,12 @@ export const metadata = { title: "Support" };
 const H48 = 48 * 3600_000;
 const D30 = 30 * 86400_000;
 
-export default async function Support() {
+const PAGE = 20;
+
+export default async function Support({ searchParams }: PageProps<"/admin/support">) {
   await requireAdmin();
-  const [open, recent] = await Promise.all([C.support.find({ status: "open" }).sort({ createdAt: 1 }).toArray(), C.support.find({ status: "resolved" }).sort({ resolvedAt: -1 }).limit(20).toArray()]);
+  const sp = await searchParams;
+  const [open, recent, resolved] = await Promise.all([C.support.find({ status: "open" }).sort({ createdAt: 1 }).toArray(), C.support.find({ status: "resolved" }).sort({ resolvedAt: -1 }).limit(listSize(sp, PAGE)).toArray(), C.support.countDocuments({ status: "resolved" })]);
   const users = await C.users.find({ _id: { $in: [...open, ...recent].map((t) => new ObjectId(t.userId)) } }, { projection: { name: 1, phoneNumber: 1 } }).toArray();
   const who = (id: string) => users.find((u) => String(u._id) === id);
   const now = nowMs();
@@ -66,12 +70,13 @@ export default async function Support() {
       )}
       {recent.length > 0 && (
         <Card className="p-4">
-          <h2 className="mb-2 font-semibold">Recently resolved</h2>
+          <h2 className="mb-2 font-semibold">Resolved, newest first</h2>
           {recent.map((t) => (
             <p key={t.ticket} className="text-sm">
               <b>{t.ticket}</b> · {t.topic} · {t.resolution} <span className="text-ink-500">({fmtDate(t.resolvedAt)})</span>
             </p>
           ))}
+          <More shown={recent.length} total={resolved} query={sp} page={PAGE} />
         </Card>
       )}
     </div>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AdminAddButton, AdminBottomNav, AdminSidebar } from "@/components/admin-nav";
 import { StaffBrowser } from "@/components/analytics";
+import { Mark } from "@/components/logo";
 import { OrderAlerts } from "@/components/order-alerts";
 import { Icon, PageLoading } from "@/components/ui";
 import { C } from "@/lib/db";
@@ -18,13 +19,14 @@ export const instant = false;
 async function HeaderChips() {
   const s = await getSession();
   if (s?.user.role !== "admin") return null;
-  const [verify, accept, exceptions, support] = await Promise.all([
+  const [verify, accept, exceptions, support, handovers] = await Promise.all([
     C.orders.countDocuments({ paymentStatus: "verification_pending" }),
     C.orders.countDocuments({ status: "placed", paymentStatus: { $in: ["paid", "cod_due"] } }),
     C.orders.countDocuments({ exception: { $type: "string" }, status: { $ne: "delivered" } }),
     C.support.countDocuments({ status: "open" }),
+    C.cashHandovers.countDocuments({ confirmedAt: { $exists: false } }),
   ]);
-  const todo = verify + accept + exceptions + support;
+  const todo = verify + accept + exceptions + support + handovers;
   return (
     <div className="flex items-center gap-2">
       <StaffBrowser />
@@ -55,9 +57,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <header className="no-print sticky top-0 z-30 bg-[var(--color-canvas)]/90 px-3 pb-2 pt-[calc(0.75rem+var(--safe-top))] backdrop-blur-md md:px-5">
         <div className="flex items-center gap-3">
           <Link href="/admin" className="flex items-center gap-2 rounded-full bg-white py-1 pl-1 pr-4 ring-1 ring-black/5">
-            <span aria-hidden className="grid size-9 place-items-center rounded-full bg-burgundy-600 font-display text-lg font-bold text-white">
-              V
-            </span>
+            <Mark tile className="size-9 overflow-hidden rounded-full" />
             <span className="font-display text-[15px] font-semibold text-ink-900">Varad</span>
           </Link>
           <div className="ml-auto flex items-center gap-2">

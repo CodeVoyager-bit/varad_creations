@@ -1,9 +1,9 @@
-import { saveSettingsA } from "@/app/actions/admin";
+import { pauseShopA, saveSettingsA } from "@/app/actions/admin";
 import { ActionForm } from "@/components/admin-ui";
 import { ImagePicker } from "@/components/image-picker";
 import { Button, Card, Field, Input, Notice, Textarea } from "@/components/ui";
 import { requireAdmin } from "@/lib/session";
-import { launchGaps } from "@/lib/settings-defaults";
+import { launchGaps, pauseNotice } from "@/lib/settings-defaults";
 import { otpMode } from "@/server/otp";
 import { loadSettings } from "@/server/settings";
 
@@ -39,6 +39,17 @@ export default async function Settings() {
           ))}
         </ul>
       </Card>
+      <ActionForm action={pauseShopA} className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-black/5">
+        <h2 className="font-semibold">Take a break</h2>
+        <p className="text-sm text-ink-500">For holidays or stock-taking. Customers can still browse, track orders and pay, but can’t place new orders.</p>
+        <label className="flex min-h-11 items-center gap-3 font-semibold">
+          <input type="checkbox" name="paused" defaultChecked={s.paused} className="size-5 accent-burgundy-600" /> Pause new orders
+        </label>
+        <Field label="Message on every page" hint="Leave empty for our standard message.">
+          <Input name="pauseMessage" defaultValue={s.pauseMessage} maxLength={200} placeholder={pauseNotice({ paused: true })!} />
+        </Field>
+        <Button variant="secondary">Save</Button>
+      </ActionForm>
       <ActionForm action={saveSettingsA} className="space-y-4" confirm="Save business settings? Changes apply to the live store.">
         <Card className="grid gap-3 p-4 sm:grid-cols-2">
           <h2 className="font-semibold sm:col-span-2">Identity</h2>
@@ -53,11 +64,11 @@ export default async function Settings() {
           </Field>
           <div className="sm:col-span-2">
             <span className="mb-1 block text-sm font-medium text-ink-700">Logo</span>
-            <ImagePicker key={s.logoUrl} name="logo" current={s.logoUrl} label="Upload logo" hint="PNG with transparent background works best · JPEG, PNG or WebP · up to 4 MB" />
+            <ImagePicker key={s.logoUrl} name="logo" current={s.logoUrl} label="Use a different logo" hint="Leave empty to keep the Varad logo. PNG with transparent background works best · JPEG, PNG or WebP · up to 4 MB" />
           </div>
           {s.logoUrl && (
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="removeLogo" /> Remove current logo (use temporary wordmark)
+              <input type="checkbox" name="removeLogo" /> Remove this logo (go back to the Varad logo)
             </label>
           )}
           <Field label="FSSAI registration / licence no. (shop)">

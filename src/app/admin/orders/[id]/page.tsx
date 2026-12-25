@@ -118,7 +118,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
                     <QuickPick name="note" options={["Seen in bank statement", "Seen in UPI app"]} />
                   </div>
                   <label className="flex items-center gap-2 text-sm sm:col-span-2">
-                    <input type="checkbox" name="accept" defaultChecked className="accent-burgundy-600" /> Also accept the order (starts the 48-hour window)
+                    <input type="checkbox" name="accept" defaultChecked className="accent-burgundy-600" /> Also accept the order (starts the {settings.delivery.windowHours}-hour window)
                   </label>
                   <Button variant="success" className="sm:col-span-3 sm:justify-self-start">
                     Mark payment received
@@ -183,6 +183,12 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
                 </Link>
               )}
             </div>
+            {o.status === "out_for_delivery" && o.delivery.code && (
+              <p className="text-sm text-ink-700">
+                Delivery code: <b className="font-mono text-base">{o.delivery.code}</b>. The customer sees it on their order page and gives it to the partner. Read it to them if they call.
+              </p>
+            )}
+            {o.delivery.withoutCode && <p className="text-sm text-saffron-700">Handed over without the delivery code. The partner wrote: “{o.delivery.note}”</p>}
             {o.status === "out_for_delivery" && (
               <div className="grid gap-2 sm:grid-cols-2">
                 <Disclosure label="Mark delivered (on partner's behalf)">
@@ -319,7 +325,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
             {o.cod && (
               <p className="mt-3 text-sm">
                 COD: {rupees(o.cod.collectedPaise)} by {o.cod.method} recorded {fmtDate(o.cod.recordedAt)} ·{" "}
-                {o.cod.reconciledAt ? <span className="text-leaf-700">settled {fmtDate(o.cod.reconciledAt)}</span> : <span className="font-semibold text-saffron-700">not yet settled with shop</span>}
+                {o.cod.reconciledAt ? <span className="text-leaf-700">settled {fmtDate(o.cod.reconciledAt)}</span> : <span className="font-semibold text-saffron-700">{o.cod.handoverId ? "handed over, not counted yet" : "not yet settled with shop"}</span>}
               </p>
             )}
           </Card>

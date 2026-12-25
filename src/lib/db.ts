@@ -3,6 +3,7 @@ import type {
   AddressDoc,
   AuditDoc,
   BrandDoc,
+  CashHandoverDoc,
   CategoryDoc,
   ContentDoc,
   CouponDoc,
@@ -21,7 +22,6 @@ import type {
   VariantDoc,
 } from "./types";
 import type { SettingsDoc } from "./settings-defaults";
-import { attachDatabasePool } from "@vercel/functions";
 
 const uri = process.env.MONGODB_URI;
 if (!uri) throw new Error("MONGODB_URI is not set. See .env.example.");
@@ -39,15 +39,13 @@ export const client = (g._vcMongo ??= (() => {
     // ~5x less data on the wire for catalogue reads (zlib ships with the driver; Atlas supports it)
     compressors: ["zlib"],
     monitorCommands: true,
-    // Vercel freezes an idle server after a few minutes. Connections left open across that pause go
-    // stale, and the next click used to wait on one with no time limit. Idle ones are now dropped,
-    // and anything that does hang fails in seconds and retries on a fresh connection.
+    // a connection the database or the network dropped used to leave the next click waiting with no time
+    // limit: idle ones are closed, and one that hangs fails in seconds and retries on a fresh connection
     maxIdleTimeMS: 30_000,
     socketTimeoutMS: 20_000,
     connectTimeoutMS: 10_000,
     serverSelectionTimeoutMS: 10_000,
   });
-  attachDatabasePool(c); // keeps the instance alive just long enough to close idle connections cleanly (no-op off Vercel)
   // slow-command log: command, collection and time only, never query values
   const inflight = new Map<number, string>();
   c.on("commandStarted", (e) => inflight.set(e.requestId, typeof e.command[e.commandName] === "string" ? e.command[e.commandName] : ""));
@@ -98,6 +96,7 @@ export const C = {
   }>("coupon_redemptions"),
   deliveryBatches: db.collection<DeliveryBatchDoc>("delivery_batches"),
   invites: db.collection<DeliveryInviteDoc>("delivery_invites"),
+  cashHandovers: db.collection<CashHandoverDoc>("cash_handovers"),
   support: db.collection<SupportRequestDoc>("support_requests"),
   restockRequests: db.collection<RestockRequestDoc>("restock_requests"),
   reviews: db.collection<ReviewDoc>("reviews"),
@@ -181,6 +180,9 @@ const INDEXES: IndexSpec[] = [
   // holds only orders flagged for review; queries must say `exception: { $type: "string" }` to use it
   ["orders", { status: 1, createdAt: -1 }, { name: "orders_exceptions", partialFilterExpression: { exception: { $type: "string" } } }],
   ["orders", { "cod.recordedAt": 1 }, { sparse: true }], // COD cash still to be reconciled
+  ["orders", { "cod.recordedBy": 1, "cod.recordedAt": 1 }, { sparse: true }], // cash with one delivery partner
+  ["orders", { "delivery.deliveredBy": 1, "delivery.deliveredAt": -1 }, { sparse: true }], // a partner's deliveries
+  ["orders", { "delivery.attempts.by": 1 }, { sparse: true }], // and the ones that didn't go through
   ["orders", { "upi.reference": 1 }, { sparse: true }], // duplicate-UTR check, admin search by UTR
   ["payment_events", { orderId: 1, at: 1 }],
   ["payment_events", { at: -1 }],
@@ -190,6 +192,8 @@ const INDEXES: IndexSpec[] = [
   ["coupon_redemptions", { orderId: 1 }],
   ["delivery_batches", { partnerId: 1, status: 1 }],
   ["delivery_batches", { createdAt: -1 }],
+  ["cash_handovers", { partnerId: 1, createdAt: -1 }],
+  ["cash_handovers", { confirmedAt: 1, createdAt: 1 }], // waiting to be counted
   ["delivery_invites", { tokenHash: 1 }, { unique: true }],
   ["delivery_invites", { batchId: 1 }],
   ["support_requests", { status: 1, createdAt: -1 }],
@@ -223,7 +227,17 @@ const SUPERSEDED: [collection: string, name: string][] = [
  * duplicate data under a new unique index) doesn't stop the others; all failures are reported at the end.
  */
 export async function ensureIndexes() {
-  const results = await Promise.allSettled(INDEXES.map(([coll, keys, options]) => db.collection(coll).createIndex(keys, options)));
+  const results = await Promise.allSettled(
+    INDEXES.map(async ([coll, keys, options]) => {
+      try {
+        await db.collection(coll).createIndex(keys, options);
+      } catch (e) {
+        // Better Auth makes some of these too, under its own names: whichever came first does the job
+        const same = (await db.collection(coll).indexes()).some((i) => JSON.stringify(i.key) === JSON.stringify(keys) && !!i.unique === !!options?.unique);
+        if ((e as { code?: number }).code !== 85 || !same) throw e;
+      }
+    }),
+  );
   const failed = results.flatMap((r, i) => (r.status === "rejected" ? [`${INDEXES[i][0]} ${JSON.stringify(INDEXES[i][1])}: ${(r.reason as Error).message}`] : []));
   if (failed.length) throw new Error(`${failed.length} index build(s) failed:\n${failed.join("\n")}`);
   for (const [coll, name] of SUPERSEDED) {

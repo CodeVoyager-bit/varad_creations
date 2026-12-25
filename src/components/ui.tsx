@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ComponentProps, FormEvent, ReactNode } from "react";
 import type { Tone } from "@/lib/order-rules";
+import { StillLoading } from "./nav-progress";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -14,6 +15,12 @@ export const onFormSubmit = (fn: (fd: FormData, form: HTMLFormElement) => void) 
   const form = e.currentTarget;
   fn(new FormData(form, (e.nativeEvent as SubmitEvent).submitter), form);
 };
+
+/** For `.catch()` on a server action: a dropped connection keeps the person on the form with a message instead of the error page. */
+export function offline(e: unknown): { ok: false; error: string } {
+  if (e instanceof TypeError || !navigator.onLine) return { ok: false, error: "No connection. Check your internet and try again." };
+  throw e; // redirects (signed out, access ended) and real errors
+}
 
 const btnBase =
   "inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl font-semibold transition-[transform,background-color,color,border-color] duration-150 active:scale-[0.98] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 select-none";
@@ -141,6 +148,7 @@ export function PageLoading() {
       <p className="flex items-center gap-2 text-sm font-medium text-ink-500">
         <Spinner className="size-4 text-burgundy-600" label="Loading…" />
       </p>
+      <StillLoading />
       <div className="h-8 w-48 animate-pulse rounded-lg bg-cream-200 motion-reduce:animate-none" />
       <div className="grid gap-3 sm:grid-cols-2">
         {[0, 1, 2, 3].map((i) => (
@@ -179,6 +187,9 @@ const paths = {
   user: <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" />,
   cart: <path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6.2M9 20.5a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1zM18 20.5a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1z" />,
   search: <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" />,
+  zoomIn: <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4M11 8v6M8 11h6" />,
+  zoomOut: <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4M8 11h6" />,
+  play: <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />,
   pin: <path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />,
   chevron: <path d="m9 6 6 6-6 6" />,
   down: <path d="m6 9 6 6 6-6" />,

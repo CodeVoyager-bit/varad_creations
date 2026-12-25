@@ -33,17 +33,20 @@ export default async function HomePage() {
   return (
     <PageMotion>
       <JsonLd
-        data={{
-          "@context": "https://schema.org",
-          "@type": "Store",
-          name: s.businessName,
-          url: siteUrl,
-          telephone: s.phone.replace(/\s/g, ""),
-          address: { "@type": "PostalAddress", streetAddress: a.line1, addressLocality: a.city, addressRegion: a.state, postalCode: a.pincode, addressCountry: "IN" },
-          areaServed: [{ "@type": "City", name: "Pune" }, { "@type": "City", name: "Pimpri-Chinchwad" }],
-          ...(s.instagram ? { sameAs: [s.instagram] } : {}),
-          ...(s.logoUrl ? { logo: new URL(s.logoUrl, siteUrl).href } : {}),
-        }}
+        data={[
+          { "@context": "https://schema.org", "@type": "WebSite", name: s.businessName, url: siteUrl },
+          {
+            "@context": "https://schema.org",
+            "@type": "Store",
+            name: s.businessName,
+            url: siteUrl,
+            telephone: s.phone.replace(/\s/g, ""),
+            address: { "@type": "PostalAddress", streetAddress: a.line1, addressLocality: a.city, addressRegion: a.state, postalCode: a.pincode, addressCountry: "IN" },
+            areaServed: [{ "@type": "City", name: "Pune" }, { "@type": "City", name: "Pimpri-Chinchwad" }],
+            ...(s.instagram ? { sameAs: [s.instagram] } : {}),
+            logo: new URL(s.logoUrl ?? "/brand/varad-logo.png", siteUrl).href,
+          },
+        ]}
       />
       {front.announcement && <p className="bg-saffron-100 px-4 py-2 text-center text-sm font-medium text-saffron-700">{front.announcement}</p>}
 
@@ -77,7 +80,7 @@ export default async function HomePage() {
           {[
             { icon: "clock" as const, text: `Delivery within ${s.delivery.windowHours} hours` },
             { icon: "truck" as const, text: `Free delivery over ${rupees(s.delivery.freeAbovePaise)}*` },
-            { icon: "wallet" as const, text: "UPI or cash on delivery" },
+            { icon: "wallet" as const, text: s.upiReady ? "UPI or cash on delivery" : "Cash on delivery" },
             { icon: "shield" as const, text: "Sealed, branded packs" },
           ].map((x, i) => (
             <li key={x.text} style={{ "--i": i + 3 } as React.CSSProperties} className="rise flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white px-3 text-[13px] font-medium text-ink-700 ring-1 ring-black/[0.06]">
@@ -178,11 +181,11 @@ export default async function HomePage() {
 function Promo({ href, title, sub, cta, tone, packs, image, heading }: { href: string; title: string; sub: string; cta: string; tone: string; packs: string[]; image?: string; heading?: boolean }) {
   const H = heading ? "h1" : "p";
   return (
-    <Link href={href} className={`group relative isolate flex h-[12.5rem] overflow-hidden rounded-3xl p-5 md:h-52 ${tone}`}>
+    <Link href={href} className={`group relative isolate flex h-full min-h-[12.5rem] overflow-hidden rounded-3xl p-5 md:min-h-52 ${tone}`}>
       {image && <Image src={image} alt="" fill priority={heading} sizes="(max-width:768px) 90vw, 520px" className="-z-10 object-cover opacity-25" />}
       <span className="relative z-10 flex max-w-[54%] flex-col">
         <H className="font-display text-[1.25rem] font-extrabold leading-[1.08] tracking-[-0.02em] text-ink-900 md:text-[1.625rem]">{title}</H>
-        <span className="mt-1.5 line-clamp-2 text-[13px] leading-snug text-ink-700 md:line-clamp-3">{sub}</span>
+        <span className="mb-3 mt-1.5 line-clamp-2 text-[13px] leading-snug text-ink-700 md:line-clamp-3">{sub}</span>
         <span className="mt-auto inline-flex h-9 w-fit items-center gap-1 rounded-full bg-ink-900 pl-4 pr-3 text-[13px] font-semibold text-white transition-transform group-active:scale-[0.97] motion-reduce:transform-none">
           {cta} <Icon name="chevron" className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
         </span>

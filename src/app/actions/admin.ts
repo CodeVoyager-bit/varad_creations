@@ -2,16 +2,18 @@
 import { ObjectId } from "mongodb";
 import { redirect } from "next/navigation";
 import { updateTag } from "next/cache";
+import { after } from "next/server";
 import { C } from "@/lib/db";
 import { fromIstInput } from "@/lib/ist";
-import { toPaise } from "@/lib/money";
+import { rupees, toPaise } from "@/lib/money";
 import { actorOf, requireAdmin } from "@/lib/session";
 import type { BatchStatus, CouponDoc, PolicyContent, StorefrontContent } from "@/lib/types";
-import { autoSku, quickAddProduct, saveBrand, saveCategory, saveProduct, saveRedirect, saveVariant, setProductImages } from "@/server/catalog-admin";
-import { AppError, audit, rateLimit } from "@/server/core";
+import { autoSku, quickAddProduct, removeProductVideo, saveBrand, saveCategory, saveProduct, saveRedirect, saveVariant, setProductImages } from "@/server/catalog-admin";
+import { AppError, audit } from "@/server/core";
 import { createBatch, markDelivered, markFailed, reissueInvite, revokeBatch } from "@/server/delivery";
 import { adjustStock, moveBatch, receiveStock } from "@/server/inventory";
-import { pushTest, savePushDevice } from "@/server/push";
+import { pushBackInStock, pushOrderUpdate, pushSupportReply } from "@/server/push";
+import { confirmHandover, resolveDifference } from "@/server/partner-cash";
 import { markRestockNotified } from "@/server/restock";
 import { moderateReview } from "@/server/reviews";
 import { addAdminNote, cancelOrder, confirmOrder, markReady, proposeSubstitution, rescheduleOrder, startPacking } from "@/server/orders";
@@ -20,7 +22,7 @@ import { loadSettings } from "@/server/settings";
 import { savePublicImage } from "@/server/storage";
 import { applyStockSheet, planStockSheet, type SheetPack } from "@/server/stock-sheet";
 import { TAGS } from "@/server/storefront";
-import { addAdmin, createPartner, removeAdmin, setUserDisabled } from "@/server/users";
+import { addTeamMember, ROLE_NAME, setTeamRole, setUserDisabled } from "@/server/team";
 import { siteUrl } from "@/lib/site";
 
 export type AdminResult<D = Record<string, string>> = { ok: true; message?: string; data?: D } | { ok: false; error: string };
@@ -48,29 +50,37 @@ async function admin<D = Record<string, string>>(fn: (a: ReturnType<typeof actor
   }
 }
 
-const stockChanged = () => updateTag(TAGS.catalog);
+const stockChanged = () => {
+  updateTag(TAGS.catalog);
+  after(pushBackInStock);
+};
+/** The customer hears about it on their phone, once the change is saved. */
+const tell = (...args: Parameters<typeof pushOrderUpdate>) => after(() => pushOrderUpdate(...args));
 
-// ---------- admins ----------
-export const addAdminA = async (fd: FormData) =>
+// ---------- team ----------
+export const addTeamMemberA = async (fd: FormData) =>
   admin(async (a) => {
     // typed twice: a wrong number here would hand a stranger the store
     const digits = (k: string) => str(fd, k).replace(/\D/g, "");
     if (digits("phone") !== digits("phone2")) throw new AppError("The two mobile numbers don't match.");
-    const r = await addAdmin(a, { name: str(fd, "name"), phone: str(fd, "phone") });
-    return r.existing
-      ? `${r.name} already had an account and is now an admin. They sign in with their usual password.`
-      : `${r.name} is now an admin. Ask them to open ${siteUrl}/forgot-password, enter their mobile number and set a password.`;
+    const role = str(fd, "role") === "admin" ? "admin" : "delivery";
+    const password = opt(fd, "password");
+    const r = await addTeamMember(a, { name: str(fd, "name"), phone: str(fd, "phone"), role, password });
+    const now = `${r.name} is now ${ROLE_NAME[role]}.`;
+    if (r.existing) return `${now} They already had an account, so they sign in with their usual password.`;
+    return password
+      ? `${now} Give them the temporary password; they can change it under My account.`
+      : `${now} Ask them to open ${siteUrl}/forgot-password, enter their mobile number and set a password.`;
   });
-export const removeAdminA = async (userId: string) => admin(async (a) => (await removeAdmin(a, userId), "Admin access removed."));
-
-// ---------- new-order notifications ----------
-export const savePushDeviceA = async (subscription: unknown) => admin((a) => savePushDevice(a.id, subscription));
-export const testPushA = async (endpoint: string) =>
-  admin(async (a) => {
-    if (!(await rateLimit(`push-test:${a.id}`, 10, 600))) throw new AppError("Too many tests. Please wait a few minutes.");
-    await pushTest(a.id, String(endpoint));
-    return "Sent. It should appear in a few seconds.";
+export async function setTeamRoleA(userId: string, fd: FormData) {
+  const role = (["customer", "delivery", "admin"] as const).find((r) => r === str(fd, "role"));
+  const r = await admin(async (a) => {
+    if (!role) throw new AppError("Pick a role.");
+    await setTeamRole(a, userId, role);
   });
+  if (r.ok) redirect(`/admin/team?done=${userId}`); // the person moves between the page's lists, so the page says it
+  return r;
+}
 
 // ---------- reviews ----------
 export const reviewDecision = async (id: string, approve: boolean, seenAt: string) =>
@@ -88,16 +98,17 @@ export const restockNotified = async (variantId: string) =>
   });
 
 // ---------- orders ----------
-export const acceptOrder = async (id: string) => admin(async (a) => (await confirmOrder(a, id), stockChanged(), "Order confirmed. The 48-hour delivery window has started."));
+export const acceptOrder = async (id: string) => admin(async (a) => (await confirmOrder(a, id), stockChanged(), tell("confirmed", id), "Order confirmed. The delivery window has started."));
 export const beginPacking = async (id: string) => admin(async (a) => void (await startPacking(a, id)));
 export const orderReady = async (id: string) => admin(async (a) => (await markReady(a, id), "Stock deducted (earliest expiry first). Ready for dispatch."));
-export const adminCancel = async (id: string, fd: FormData) => admin(async (a) => (await cancelOrder(a, id, str(fd, "reason")), stockChanged(), "Order cancelled."));
+export const adminCancel = async (id: string, fd: FormData) => admin(async (a) => (await cancelOrder(a, id, str(fd, "reason")), stockChanged(), tell("cancelled", id), "Order cancelled."));
 export const orderNote = async (id: string, fd: FormData) => admin(async (a) => void (await addAdminNote(a, id, str(fd, "text"))));
 export const reschedule = async (id: string, fd: FormData) =>
   admin(async (a) => {
     const d = optDate(fd, "date");
     if (!d || isNaN(+d)) throw new AppError("Pick a date.");
     await rescheduleOrder(a, id, d, opt(fd, "note"));
+    tell("rescheduled", id);
   });
 export const proposeSub = async (id: string, fd: FormData) =>
   admin(async (a) => {
@@ -108,6 +119,7 @@ export const proposeSub = async (id: string, fd: FormData) =>
       changes.push({ index: i, qty, variantId });
     }
     await proposeSubstitution(a, id, changes, opt(fd, "note"));
+    tell("change_proposed", id);
     return "Sent to the customer for approval.";
   });
 export const adminDelivered = async (id: string, fd: FormData) =>
@@ -115,21 +127,30 @@ export const adminDelivered = async (id: string, fd: FormData) =>
     const o = await C.orders.findOne({ _id: new ObjectId(id) });
     const cod = o?.paymentMethod === "cod" && o.paymentStatus === "cod_due" ? { method: (str(fd, "method") || "cash") as "cash" | "upi", amountPaise: money(fd, "amount"), reference: opt(fd, "reference") } : undefined;
     await markDelivered(a, "admin", id, { confirm: bool(fd, "confirm"), note: opt(fd, "note"), cod });
+    tell("delivered", id);
   });
-export const adminFailed = async (id: string, fd: FormData) => admin(async (a) => void (await markFailed(a, "admin", id, str(fd, "reason"), opt(fd, "note"))));
+export const adminFailed = async (id: string, fd: FormData) => admin(async (a) => (await markFailed(a, "admin", id, str(fd, "reason"), opt(fd, "note")), tell("missed", id)));
 
 // ---------- payments ----------
 export const verifyPayment = async (id: string, fd: FormData) =>
   admin(async (a) => {
     await verifyUpiPayment(a, id, { amountPaise: money(fd, "amount"), note: opt(fd, "note"), accept: bool(fd, "accept") });
     stockChanged();
+    tell("confirmed", id);
     return "Payment recorded as received.";
   });
-export const clarifyPayment = async (id: string, fd: FormData) => admin(async (a) => (await requestClarification(a, id, str(fd, "message")), "Customer asked to check their payment."));
+export const clarifyPayment = async (id: string, fd: FormData) => admin(async (a) => (await requestClarification(a, id, str(fd, "message")), tell("payment_query", id), "Customer asked to check their payment."));
 export const noPayment = async (id: string, fd: FormData) => admin(async (a) => void (await markNoPayment(a, id, str(fd, "note") || "No payment found")));
 export const reconcile = async (fd: FormData) => admin(async (a) => `${await reconcileCod(a, fd.getAll("ids").map(String), opt(fd, "note"))} collection(s) settled.`);
+export const countHandoverA = async (id: string, fd: FormData) =>
+  admin(async (a) => {
+    if (!str(fd, "received")) throw new AppError("Enter the amount you counted.");
+    const h = await confirmHandover(a, id, money(fd, "received"), str(fd, "note"));
+    return `Received ${rupees(h.receivedPaise)} from ${h.partnerName}.${h.differencePaise ? " The difference stays on their record until it is settled." : ""}`;
+  });
+export const resolveDifferenceA = async (id: string, fd: FormData) => admin(async (a) => (await resolveDifference(a, id, str(fd, "resolution")), "Marked settled."));
 export const refundStart = async (id: string, fd: FormData) => admin(async (a) => void (await initiateRefund(a, id, money(fd, "amount"), str(fd, "reason"))));
-export const refundDone = async (id: string, fd: FormData) => admin(async (a) => void (await completeRefund(a, id, str(fd, "reference"), int(fd, "expected"))));
+export const refundDone = async (id: string, fd: FormData) => admin(async (a) => (await completeRefund(a, id, str(fd, "reference"), int(fd, "expected")), tell("refunded", id)));
 
 // ---------- catalog ----------
 const seoOf = (fd: FormData) => ({ title: opt(fd, "seoTitle"), description: opt(fd, "seoDescription") });
@@ -234,6 +255,12 @@ export const editProductImages = async (id: string, field: "images" | "labelImag
     updateTag(TAGS.catalog);
   });
 
+export const removeProductVideoA = async (id: string, src: string) =>
+  admin(async (a) => {
+    await removeProductVideo(a, id, src);
+    updateTag(TAGS.catalog);
+  });
+
 export const saveVariantA = async (fd: FormData) =>
   admin(async (a) => {
     const unit = opt(fd, "netUnit") as "g" | "kg" | "ml" | "l" | "pc" | undefined;
@@ -305,7 +332,6 @@ export const reissueInviteA = async (batchId: string) =>
     return { message: "New link issued. Previous links and sessions were ended.", data: { link: `${siteUrl}/delivery/join#${token}` } };
   });
 export const revokeBatchA = async (batchId: string, fd: FormData) => admin(async (a) => (await revokeBatch(a, batchId, str(fd, "reason") || "Revoked by admin"), "Access revoked; undelivered orders are back in the dispatch queue."));
-export const createPartnerA = async (fd: FormData) => admin(async (a) => (await createPartner(a, { name: str(fd, "name"), phone: str(fd, "phone") }), "Partner added. They set their password using “Forgot password” on the sign-in page."));
 export const setDisabledA = async (userId: string, disabled: boolean) => admin(async (a) => void (await setUserDisabled(a, userId, disabled)));
 
 // ---------- coupons ----------
@@ -383,6 +409,15 @@ export const deleteRedirectA = async (from: string) =>
   });
 
 // ---------- business settings ----------
+export const pauseShopA = async (fd: FormData) =>
+  admin(async (a) => {
+    const paused = bool(fd, "paused");
+    const pauseMessage = str(fd, "pauseMessage").slice(0, 200);
+    await C.settings.updateOne({ _id: "business" }, { $set: { paused, pauseMessage, updatedAt: new Date() } }, { upsert: true });
+    await audit(a, paused ? "shop.pause" : "shop.reopen", "settings", "business", pauseMessage || undefined);
+    updateTag(TAGS.settings);
+    return paused ? "New orders are paused. The message is on every page of the shop." : "The shop is taking orders.";
+  });
 export const saveSettingsA = async (fd: FormData) =>
   admin(async (a) => {
     const before = await loadSettings();
@@ -444,4 +479,5 @@ export const supportResolve = async (id: string, fd: FormData) =>
     if (!resolution) throw new AppError("Write the resolution the customer will see.");
     await C.support.updateOne({ _id: new ObjectId(id) }, { $set: { status: "resolved", resolution, resolvedAt: new Date(), resolvedBy: a.id }, $min: { acknowledgedAt: new Date() } });
     await audit(a, "support.resolve", "support", id, resolution);
+    after(() => pushSupportReply(id));
   });

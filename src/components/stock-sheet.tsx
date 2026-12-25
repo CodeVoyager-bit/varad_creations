@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { applyStockSheetA, previewStockSheetA } from "@/app/actions/admin";
 import type { SheetPack } from "@/server/stock-sheet";
-import { Button, fmtDate, Icon, Notice, Spinner } from "./ui";
+import { Button, fmtDate, Icon, Notice, offline, Spinner } from "./ui";
 
 const packs = (n: number) => `${n} ${n === 1 ? "pack" : "packs"}`;
 
@@ -21,14 +21,14 @@ export function StockSheet() {
       setNote(null);
       if (chosen.size > 300_000) return setNote({ tone: "bad", text: "That file is too big for a stock sheet." });
       const text = await chosen.text();
-      const r = await previewStockSheetA(text);
+      const r = await previewStockSheetA(text).catch(offline);
       if (!r.ok) return setNote({ tone: "bad", text: r.error });
       setFile({ name: chosen.name, text });
       setPlan(r.data!);
     });
   const save = () =>
     start(async () => {
-      const r = await applyStockSheetA(file!.text);
+      const r = await applyStockSheetA(file!.text).catch(offline);
       setNote(r.ok ? { tone: "good", text: r.message! } : { tone: "bad", text: r.error });
       if (!r.ok) return;
       setPlan(null);

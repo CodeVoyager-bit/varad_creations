@@ -16,7 +16,7 @@ import { slugify } from "@/server/core";
 import { receiveStock } from "@/server/inventory";
 import { savePublicImage } from "@/server/storage";
 
-if (process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production") {
+if (process.env.NODE_ENV === "production") {
   console.error("Refusing to import sample catalogue data in production.");
   process.exit(1);
 }

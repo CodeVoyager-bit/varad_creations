@@ -16,7 +16,7 @@ import { receiveStock } from "@/server/inventory";
 import { slugify } from "@/server/core";
 import { POLICY_DRAFTS } from "@/lib/policy-drafts";
 
-if (process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production") {
+if (process.env.NODE_ENV === "production") {
   console.error("Refusing to seed demo data in production.");
   process.exit(1);
 }

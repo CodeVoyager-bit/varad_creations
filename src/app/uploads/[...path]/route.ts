@@ -1,9 +1,10 @@
-import { readPublicImage } from "@/server/storage";
+import { readPublicImage, videoResponse } from "@/server/storage";
 
-/** Public photos. `public/` only serves files that existed at build time, so uploads need a route. */
-export async function GET(_req: Request, { params }: RouteContext<"/uploads/[...path]">) {
-  const f = await readPublicImage((await params).path.join("/"));
-  if (!f) return new Response("Not found", { status: 404 });
+/** Public photos and product videos. `public/` only serves files that existed at build time, so uploads need a route. */
+export async function GET(req: Request, { params }: RouteContext<"/uploads/[...path]">) {
+  const name = (await params).path.join("/");
+  const f = await readPublicImage(name);
+  if (!f) return (await videoResponse(name, req.headers.get("range"))) ?? new Response("Not found", { status: 404 });
   return new Response(new Uint8Array(f.buf), {
     headers: { "Content-Type": f.contentType, "Cache-Control": "public, max-age=31536000, immutable" },
   });

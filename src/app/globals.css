@@ -163,6 +163,53 @@ dialog.sheet[open]::backdrop {
   }
 }
 
+/* a product's photos full screen (product-gallery.tsx) */
+dialog.photo-viewer {
+  width: 100%;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: #fff;
+  color: var(--color-ink-900);
+}
+dialog.photo-viewer[open] {
+  display: flex;
+  flex-direction: column;
+  animation: fade-in 200ms ease-out;
+}
+/* the page behind a pop-up stays where it is */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* a tapped link is on its way (nav-progress.tsx) */
+.nav-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  height: 3px;
+  background: var(--color-burgundy-600);
+  transform: scaleX(0);
+  transform-origin: left;
+  pointer-events: none;
+}
+.nav-progress[data-state="loading"] {
+  transform: scaleX(0.9);
+  transition: transform 10s cubic-bezier(0.05, 0.7, 0.1, 1) 120ms; /* a page that is already here shows nothing */
+}
+.nav-progress[data-state="done"] {
+  transform: scaleX(1);
+  opacity: 0;
+  transition: transform 150ms ease-out, opacity 250ms ease-out 100ms;
+}
+
 .scrollbar-none {
   scrollbar-width: none;
 }

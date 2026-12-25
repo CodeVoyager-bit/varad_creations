@@ -1,5 +1,4 @@
 "use client";
-import Image from "next/image";
 import { useState, useTransition } from "react";
 import { notifyWhenBack } from "@/app/actions/customer";
 import { percentOff, rupees } from "@/lib/money";
@@ -7,42 +6,9 @@ import type { ShopProduct } from "@/lib/shop-types";
 import Link from "next/link";
 import { cart, qtyOf, useCart } from "./cart-store";
 import { flyToCart } from "./fly-to-cart";
-import { PackArt, PackMorph, Stepper } from "./product-card";
-import { Badge, cx, Icon } from "./ui";
-
-export function Gallery({ id, images, labels, name, brand }: { id: string; images: string[]; labels: string[]; name: string; brand: string }) {
-  const all = [...images.map((src) => ({ src, alt: `${brand} ${name} pack` })), ...labels.map((src, i) => ({ src, alt: `${brand} ${name} label ${i + 1}` }))];
-  const [i, setI] = useState(0);
-  if (!all.length)
-    return (
-      <div>
-        <div className="mx-auto aspect-[4/3] overflow-hidden rounded-[1.75rem] bg-white ring-1 ring-cream-300/70 sm:aspect-square">
-          <PackArt name={name} brand={brand} className="size-full" />
-        </div>
-        <p className="mt-2 text-xs text-ink-500">Illustration — product and label photos will be added.</p>
-      </div>
-    );
-  return (
-    <div>
-      <PackMorph id={id}>
-        <div data-gallery className="relative aspect-[4/3] overflow-hidden rounded-3xl bg-[var(--color-tile)] sm:aspect-square">
-          <Image key={all[i].src} src={all[i].src} alt={all[i].alt} fill priority sizes="(max-width:768px) 100vw, 520px" className="animate-[fade-in_300ms_ease-out] object-contain p-8 mix-blend-multiply" />
-        </div>
-      </PackMorph>
-      {all.length > 1 && (
-        <ul className="mt-2 flex gap-2 overflow-x-auto" aria-label="Product images">
-          {all.map((im, k) => (
-            <li key={im.src}>
-              <button onClick={() => setI(k)} aria-current={k === i} aria-label={`Show image ${k + 1}`} className={cx("relative size-16 cursor-pointer overflow-hidden rounded-xl border-2 bg-[var(--color-tile)]", k === i ? "border-burgundy-600" : "border-cream-300")}>
-                <Image src={im.src} alt={im.alt} fill sizes="64px" className="object-contain p-1 mix-blend-multiply" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
+import { Stepper } from "./product-card";
+import { PushSwitch } from "./push-switch";
+import { Badge, cx, Icon, offline } from "./ui";
 
 export function BuyBox({ p, discontinued, whatsapp }: { p: ShopProduct; discontinued: boolean; whatsapp?: string }) {
   const [vid, setVid] = useState((p.variants.find((v) => v.inStock) ?? p.variants[0]).id);
@@ -115,19 +81,22 @@ export function BuyBox({ p, discontinued, whatsapp }: { p: ShopProduct; disconti
 /** Out of stock: leave a request the shop sees on its inventory page (signs in first if needed). */
 function NotifyMe({ variantId, slug }: { variantId: string; slug: string }) {
   const [pending, start] = useTransition();
-  const [result, setResult] = useState<{ ok: boolean; error?: string } | null>(null);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof notifyWhenBack>> | ReturnType<typeof offline> | null>(null);
   if (result?.ok)
     return (
-      <p role="status" className="flex items-center gap-2 rounded-2xl bg-leaf-50 px-4 py-3 text-sm font-medium text-leaf-700 sm:max-w-sm">
-        <Icon name="check" className="size-4" /> Done — we’ll message you when it’s back in stock.
-      </p>
+      <div className="space-y-2 sm:max-w-sm">
+        <p role="status" className="flex items-center gap-2 rounded-2xl bg-leaf-50 px-4 py-3 text-sm font-medium text-leaf-700">
+          <Icon name="check" className="size-4" /> Done — we’ll message you when it’s back in stock.
+        </p>
+        {result.pushKey && <PushSwitch quiet pushKey={result.pushKey} off="Want to hear the moment it’s back? Get a notification on this device." />}
+      </div>
     );
   return (
     <div className="sm:max-w-sm">
       <button
         type="button"
         disabled={pending}
-        onClick={() => start(async () => setResult(await notifyWhenBack(variantId, slug)))}
+        onClick={() => start(async () => setResult(await notifyWhenBack(variantId, slug).catch(offline)))}
         className="flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-burgundy-600 text-base font-semibold text-white transition-[transform,background-color] hover:bg-burgundy-700 active:scale-[0.99] disabled:opacity-60"
       >
         <Icon name="bell" className="size-5" />

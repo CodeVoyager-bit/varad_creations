@@ -6,7 +6,7 @@ import { checkPincode, locate } from "@/app/actions/public";
 import { authClient } from "@/lib/auth-client";
 import { rupees } from "@/lib/money";
 import { cart, countOf, estimateOf, useCart } from "./cart-store";
-import { cx, Icon, Input } from "./ui";
+import { cx, Icon, Input, offline } from "./ui";
 
 export function LocationPill({ areasLabel }: { areasLabel: string }) {
   const state = useCart();
@@ -17,8 +17,8 @@ export function LocationPill({ areasLabel }: { areasLabel: string }) {
 
   const check = (p: string, area?: string) =>
     start(async () => {
-      const r = await checkPincode(p);
-      setMsg({ ok: r.ok, text: r.message });
+      const r = await checkPincode(p).catch(offline);
+      setMsg({ ok: r.ok, text: "error" in r ? r.error : r.message });
       if (r.ok) cart.setLocation(p, area);
     });
 
@@ -28,7 +28,7 @@ export function LocationPill({ areasLabel }: { areasLabel: string }) {
     navigator.geolocation.getCurrentPosition(
       (pos) =>
         start(async () => {
-          const r = await locate(pos.coords.latitude, pos.coords.longitude);
+          const r = await locate(pos.coords.latitude, pos.coords.longitude).catch(offline);
           if ("error" in r) return setMsg({ ok: false, text: r.error! });
           setPin(r.suggestion.pincode);
           setMsg({ ok: r.serviceable, text: r.serviceable ? `We deliver to ${r.suggestion.locality || r.suggestion.city} (${r.suggestion.pincode}).` : r.message! });

@@ -5,7 +5,12 @@ import { useState } from "react";
 import { completeRegistration, startRegistration } from "@/app/actions/auth";
 import { authClient } from "@/lib/auth-client";
 import { safeNext } from "@/lib/safe-next";
-import { Button, Field, Input, Notice } from "./ui";
+import { Button, Field, Input, Notice, offline } from "./ui";
+
+/** What to tell someone when the sign-in service said no. */
+const why = (e: string | { status: number }, limited: string, wrong: string) => (typeof e === "string" ? e : e.status === 429 ? limited : e.status >= 500 ? "Something went wrong. Please try again." : wrong);
+// a full load: router.replace() followed by router.refresh() sometimes stayed on this page, signed in
+const enter = (path: string) => window.location.replace(path);
 
 const e164 = (ten: string) => `+91${ten}`;
 
@@ -46,8 +51,13 @@ function PasswordInput(p: { label: string; value: string; onChange: (v: string) 
   );
 }
 
+/** Keeps the page to go back to while someone moves between sign in, register and reset. */
+const withNext = (path: string, sp: { get(k: string): string | null }) => {
+  const next = safeNext(sp.get("next"));
+  return next ? `${path}?next=${encodeURIComponent(next)}` : path;
+};
+
 export function LoginForm() {
-  const router = useRouter();
   const sp = useSearchParams();
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -57,21 +67,17 @@ export function LoginForm() {
 
   const done = (role?: string) => {
     setPassword("");
-    router.replace(next ?? (role === "admin" ? "/admin" : role === "delivery" ? "/delivery" : "/"));
-    router.refresh();
+    enter(next ?? (role === "admin" ? "/admin" : role === "delivery" ? "/delivery" : "/"));
   };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr("");
     setBusy(true);
-    try {
-      const r = await authClient.signIn.phoneNumber({ phoneNumber: e164(phone), password, rememberMe: true });
-      if (r.error) return setErr(r.error.status === 429 ? "Too many attempts. Please wait a few minutes." : "Incorrect mobile number or password.");
-      done((r.data as { user?: { role?: string } })?.user?.role);
-    } finally {
-      setBusy(false);
-    }
+    const r = await authClient.signIn.phoneNumber({ phoneNumber: e164(phone), password, rememberMe: true }).catch(offline);
+    if (r.error === null) return done((r.data as { user?: { role?: string } }).user?.role); // stays busy until the next page is there
+    setBusy(false);
+    setErr(why(r.error, "Too many attempts. Please wait a few minutes.", "Incorrect mobile number or password."));
   }
 
   return (
@@ -84,10 +90,10 @@ export function LoginForm() {
         {busy ? "Please wait…" : "Sign in"}
       </Button>
       <div className="flex justify-between text-sm">
-        <Link href="/forgot-password" className="font-semibold text-burgundy-700 hover:underline">
+        <Link href={withNext("/forgot-password", sp)} className="font-semibold text-burgundy-700 hover:underline">
           Forgot password?
         </Link>
-        <Link href={`/register${next ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-semibold text-burgundy-700 hover:underline">
+        <Link href={withNext("/register", sp)} className="font-semibold text-burgundy-700 hover:underline">
           Create an account
         </Link>
       </div>
@@ -96,7 +102,6 @@ export function LoginForm() {
 }
 
 export function RegisterForm() {
-  const router = useRouter();
   const sp = useSearchParams();
   const [step, setStep] = useState<"phone" | "verify">("phone");
   const [phone, setPhone] = useState("");
@@ -110,7 +115,7 @@ export function RegisterForm() {
     e?.preventDefault();
     setErr(null);
     setBusy(true);
-    const r = await startRegistration(phone);
+    const r = await startRegistration(phone).catch(offline);
     setBusy(false);
     if (!r.ok) return setErr({ text: r.error });
     setStep("verify");
@@ -120,13 +125,13 @@ export function RegisterForm() {
     e.preventDefault();
     setErr(null);
     setBusy(true);
-    const r = await completeRegistration({ phone, code, name, password });
-    setBusy(false);
-    if (!r.ok) return setErr({ text: r.error, exists: r.exists });
+    const r = await completeRegistration({ phone, code, name, password }).catch(offline);
+    if (!r.ok) {
+      setBusy(false);
+      return setErr({ text: r.error, exists: "exists" in r && r.exists });
+    }
     setPassword(""); // the route stays mounted (hidden) after navigation
-    authClient.$store.notify("$sessionSignal"); // signed in by a server action: refresh the header
-    router.replace(safeNext(sp.get("next")) ?? "/");
-    router.refresh();
+    enter(safeNext(sp.get("next")) ?? "/");
   }
 
   if (step === "phone")
@@ -155,10 +160,10 @@ export function RegisterForm() {
           {err.text}
           {err.exists && (
             <span className="mt-1 flex gap-3">
-              <Link href="/login" className="font-semibold underline">
+              <Link href={withNext("/login", sp)} className="font-semibold underline">
                 Sign in
               </Link>
-              <Link href="/forgot-password" className="font-semibold underline">
+              <Link href={withNext("/forgot-password", sp)} className="font-semibold underline">
                 Reset password
               </Link>
             </span>
@@ -176,6 +181,7 @@ export function RegisterForm() {
 }
 
 export function ForgotPasswordForm() {
+  const sp = useSearchParams();
   const router = useRouter();
   const [step, setStep] = useState<"phone" | "reset" | "done">("phone");
   const [phone, setPhone] = useState("");
@@ -188,9 +194,9 @@ export function ForgotPasswordForm() {
     e?.preventDefault();
     setErr("");
     setBusy(true);
-    const r = await authClient.phoneNumber.requestPasswordReset({ phoneNumber: e164(phone) });
+    const r = await authClient.phoneNumber.requestPasswordReset({ phoneNumber: e164(phone) }).catch(offline);
     setBusy(false);
-    if (r.error) return setErr(r.error.status === 429 ? "Too many requests. Please wait 10 minutes." : "Something went wrong. Please try again.");
+    if (r.error) return setErr(why(r.error, "Too many requests. Please wait 10 minutes.", "Something went wrong. Please try again."));
     setStep("reset");
   }
 
@@ -198,9 +204,9 @@ export function ForgotPasswordForm() {
     e.preventDefault();
     setErr("");
     setBusy(true);
-    const r = await authClient.phoneNumber.resetPassword({ phoneNumber: e164(phone), otp: otp.trim(), newPassword: password });
+    const r = await authClient.phoneNumber.resetPassword({ phoneNumber: e164(phone), otp: otp.trim(), newPassword: password }).catch(offline);
     setBusy(false);
-    if (r.error) return setErr(r.error.status === 429 ? "Too many attempts. Please wait and request a new code." : "That code is incorrect or has expired.");
+    if (r.error) return setErr(why(r.error, "Too many attempts. Please wait and request a new code.", "That code is incorrect or has expired."));
     setStep("done");
   }
 
@@ -210,7 +216,7 @@ export function ForgotPasswordForm() {
         <Notice tone="good" title="Password updated">
           Sign in with your new password.
         </Notice>
-        <Button block size="lg" onClick={() => router.push("/login")}>
+        <Button block size="lg" onClick={() => router.push(withNext("/login", sp))}>
           Go to sign in
         </Button>
       </div>

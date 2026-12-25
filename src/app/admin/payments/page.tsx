@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { ObjectId } from "mongodb";
 import { reconcile } from "@/app/actions/admin";
 import { ActionForm, SelectAll } from "@/components/admin-ui";
+import { CountHandover } from "@/components/partner-record";
 import { Button, Card, EmptyState, fmtDate } from "@/components/ui";
 import { C, plain } from "@/lib/db";
 import { rupees } from "@/lib/money";
@@ -10,14 +12,15 @@ export const metadata = { title: "Payments" };
 
 export default async function Payments() {
   await requireAdmin();
-  const [verify, awaiting, exceptions, cod, refunds, partners] = await Promise.all([
+  const [verify, awaiting, exceptions, cod, refunds, handovers] = await Promise.all([
     C.orders.find({ paymentStatus: "verification_pending" }).sort({ "upi.submittedAt": 1 }).toArray(),
-    C.orders.find({ paymentStatus: "awaiting_payment", status: { $ne: "cancelled" } }).sort({ createdAt: -1 }).limit(50).toArray(),
+    C.orders.find({ paymentStatus: "awaiting_payment", status: { $ne: "cancelled" } }).sort({ createdAt: -1 }).toArray(),
     C.orders.find({ exception: { $type: "string" }, status: { $ne: "delivered" } }).toArray(),
-    C.orders.find({ "cod.recordedAt": { $exists: true }, "cod.reconciledAt": { $exists: false } }).sort({ "cod.recordedAt": 1 }).toArray(),
+    C.orders.find({ "cod.recordedAt": { $exists: true }, "cod.reconciledAt": { $exists: false }, "cod.handoverId": { $exists: false } }).sort({ "cod.recordedAt": 1 }).toArray(),
     C.orders.find({ paymentStatus: "refund_pending" }).toArray(),
-    C.users.find({ role: "delivery" }, { projection: { name: 1 } }).toArray(),
+    C.cashHandovers.find({ confirmedAt: { $exists: false } }).sort({ createdAt: 1 }).toArray(),
   ]);
+  const partners = await C.users.find({ _id: { $in: [...new Set(cod.map((o) => o.cod!.recordedBy))].filter(ObjectId.isValid).map((x) => new ObjectId(x)) } }, { projection: { name: 1 } }).toArray();
   const partnerName = (id: string) => partners.find((p) => p._id.toHexString() === id)?.name ?? "partner";
   const row = (o: (typeof verify)[number], extra: React.ReactNode) => (
     <li key={String(o._id)} className="flex flex-wrap items-center justify-between gap-2 border-b border-cream-100 py-2 last:border-0">
@@ -50,9 +53,17 @@ export default async function Payments() {
           <ul>{exceptions.map((o) => row(o, o.exception))}</ul>
         </Card>
       )}
+      {handovers.length > 0 && (
+        <Card className="space-y-3 p-4" id="handovers">
+          <h2 className="font-semibold">Cash handed over, to count ({handovers.length})</h2>
+          {handovers.map((h) => (
+            <CountHandover key={String(h._id)} h={h} />
+          ))}
+        </Card>
+      )}
       <Card className="p-4" id="cod">
         <h2 className="mb-1 font-semibold">COD collections to settle ({cod.length})</h2>
-        <p className="mb-2 text-xs text-ink-500">Delivery partners recorded these collections. Settle them only after you receive the cash / UPI transfer from the partner.</p>
+        <p className="mb-2 text-xs text-ink-500">Cash still with delivery partners, and UPI they took at the door. Partners hand cash over from their app; settle here only what you already have, and UPI once you see it in the account.</p>
         {codByPartner.length ? (
           codByPartner.map(([pid, list]) => (
             <ActionForm key={pid} action={reconcile} resetOnSuccess confirm="Confirm you have received this money from the partner." className="mb-3 rounded-xl border border-cream-200 p-3">

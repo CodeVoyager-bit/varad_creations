@@ -123,7 +123,7 @@ export function OrderAlerts({ pushKey }: { pushKey: string | null }) {
     setFresh([]);
     setProblem(null);
   };
-  const link = problem === "signed-out" ? { href: "/login?next=/admin", label: "Sign in" } : problem ? null : { href: hrefOf(fresh), label: fresh.length > 1 ? "See orders" : "Open order" };
+  const link = problem === "signed-out" ? { href: `/login?next=${encodeURIComponent(location.pathname + location.search)}`, label: "Sign in" } : problem ? null : { href: hrefOf(fresh), label: fresh.length > 1 ? "See orders" : "Open order" };
 
   return (
     <>
@@ -157,7 +157,7 @@ export function OrderAlerts({ pushKey }: { pushKey: string | null }) {
           </Button>
         )}
         <p className="text-sm text-ink-500">Rings while Admin is open in this browser. After opening Admin, tap the page once so the browser lets it play sound.</p>
-        {pushKey && <PushSwitch pushKey={pushKey} />}
+        {pushKey && <PushSwitch pushKey={pushKey} admin />}
         <p className="text-sm text-ink-500">These settings are only for this device.</p>
       </Sheet>
       <p className="sr-only" aria-live="assertive">

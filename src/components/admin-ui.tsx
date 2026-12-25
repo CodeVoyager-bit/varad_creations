@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { AdminResult } from "@/app/actions/admin";
-import { Button, cx, Notice, onFormSubmit, Spinner, type ButtonProps } from "./ui";
+import { Button, cx, Notice, offline, onFormSubmit, Spinner, type ButtonProps } from "./ui";
 
 type Act = (fd: FormData) => Promise<AdminResult>;
 
@@ -13,11 +13,12 @@ export function ActionForm({ action, children, className, confirm, resetOnSucces
   const [pending, start] = useTransition();
   return (
     <form
+      method="post" // submitted before the page is ready, what was typed stays out of the address (and the logs)
       className={className}
       onSubmit={onFormSubmit((fd, form) => {
         if (confirm && !window.confirm(confirm)) return;
         start(async () => {
-          const r = await action(fd);
+          const r = await action(fd).catch(offline);
           setRes(r);
           onDone?.(r);
           if (r.ok) {
@@ -31,11 +32,11 @@ export function ActionForm({ action, children, className, confirm, resetOnSucces
         {children}
       </fieldset>
       {pending && (
-        <p className="mt-2 flex items-center gap-2 text-sm font-medium text-ink-500">
+        <p className="col-span-full mt-2 flex items-center gap-2 text-sm font-medium text-ink-500">
           <Spinner className="size-4 text-burgundy-600" label="Saving…" />
         </p>
       )}
-      {!pending && res && (res.ok ? res.message && <Notice tone="good" className="mt-2">{res.message}</Notice> : <Notice tone="bad" className="mt-2">{res.error}</Notice>)}
+      {!pending && res && (res.ok ? res.message && <Notice tone="good" className="col-span-full mt-2">{res.message}</Notice> : <Notice tone="bad" className="col-span-full mt-2">{res.error}</Notice>)}
     </form>
   );
 }
@@ -75,7 +76,7 @@ export function UploadForm({ action, children, className }: { action: Act; child
         for (const file of fd.getAll("files")) {
           const one = new FormData();
           one.set("files", file);
-          r = await action(one);
+          r = await action(one).catch(offline);
           if (!r.ok) break;
         }
         return r;
@@ -100,7 +101,7 @@ export function ActionButton({ action, children, confirm, ...p }: Omit<ButtonPro
         onClick={() =>
           start(async () => {
             if (confirm && !window.confirm(confirm)) return;
-            const r = await action();
+            const r = await action().catch(offline);
             setRes(r);
             if (r.ok) router.refresh();
           })

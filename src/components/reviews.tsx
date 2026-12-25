@@ -3,7 +3,8 @@ import Image from "next/image";
 import { useState, useTransition } from "react";
 import { rateProduct } from "@/app/actions/customer";
 import type { ShopProduct, ShopReview } from "@/lib/shop-types";
-import { Button, cx, fmtDate, Icon } from "./ui";
+import { PackArt } from "./product-card";
+import { Button, cx, fmtDate, Icon, offline } from "./ui";
 
 export function Stars({ value, className = "size-4" }: { value: number; className?: string }) {
   const full = Math.round(value);
@@ -59,7 +60,7 @@ export function ReviewSection({ reviews, rating }: { reviews: ShopReview[]; rati
   );
 }
 
-type Item = { productId: string; name: string; image?: string };
+type Item = { productId: string; name: string; brand: string; image?: string };
 type Mine = { rating: number; text?: string; status: "pending" | "approved" | "rejected" };
 
 /** Delivered order: rate each product (stars, optional words). */
@@ -86,7 +87,7 @@ function RateOne({ orderId, item, mine }: { orderId: string; item: Item; mine?: 
     <li className="py-3">
       <div className="flex items-center gap-3">
         <span className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-[var(--color-tile)]">
-          {item.image && <Image src={item.image} alt="" fill sizes="48px" className="object-contain p-1 mix-blend-multiply" />}
+          {item.image ? <Image src={item.image} alt="" fill sizes="48px" className="object-contain p-1 mix-blend-multiply" /> : <PackArt name={item.name} brand={item.brand} className="size-full" />}
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{item.name}</p>
@@ -120,7 +121,7 @@ function RateOne({ orderId, item, mine }: { orderId: string; item: Item; mine?: 
             e.preventDefault();
             setError("");
             start(async () => {
-              const r = await rateProduct({ orderId, productId: item.productId, rating, text });
+              const r = await rateProduct({ orderId, productId: item.productId, rating, text }).catch(offline);
               if (!r.ok) return setError(r.error);
               setSaved({ rating, text, status: "pending" });
               setEditing(false);

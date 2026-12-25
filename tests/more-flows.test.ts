@@ -15,7 +15,7 @@ import sharp from "sharp";
 import { orderUpdateMessages } from "@/lib/order-messages";
 import { markRestockNotified, requestRestock, restockWaitlist } from "@/server/restock";
 import { moderateReview, publicName, submitReview } from "@/server/reviews";
-import { addAdmin, removeAdmin } from "@/server/users";
+import { addTeamMember, setTeamRole, setUserDisabled } from "@/server/team";
 import { quickAddProduct } from "@/server/catalog-admin";
 
 const admin: Actor = { id: "admin1", role: "admin", name: "Admin" };
@@ -146,28 +146,43 @@ describe("verified-buyer reviews", () => {
   });
 });
 
-describe("adding and removing admins", () => {
-  it("creates new ones, promotes customers, refuses partners and self-removal", async () => {
+describe("the team", () => {
+  it("creates people, gives existing accounts a role, and protects your own", async () => {
     const me: Actor = { id: new ObjectId().toHexString(), role: "admin", name: "Owner" };
-    expect(await addAdmin(me, { name: "New Admin", phone: "9844444441" })).toMatchObject({ existing: false });
+    const person = async (phone: string, role: "customer" | "delivery" = "customer") => {
+      const _id = new ObjectId();
+      await C.users.insertOne({ _id, name: "Regular", email: `${_id}@t.invalid`, phoneNumber: `+91${phone}`, role, ...(role === "delivery" ? { partnerType: "permanent" as const } : {}), createdAt: new Date() });
+      return _id;
+    };
+    const get = async (_id: ObjectId) => (await C.users.findOne({ _id }))!;
+
+    await expect(addTeamMember(me, { name: "New Admin", phone: "9844444441", role: "admin", password: "short-pass" })).rejects.toThrow(/at least 12/);
+    expect(await addTeamMember(me, { name: "New Admin", phone: "9844444441", role: "admin", password: "long-enough-pass" })).toMatchObject({ existing: false });
     const created = (await C.users.findOne({ phoneNumber: "+919844444441" }))!;
     expect(created.role).toBe("admin");
-    await expect(addAdmin(me, { name: "Again", phone: "9844444441" })).rejects.toThrow(/already an admin/);
+    await expect(addTeamMember(me, { name: "Again", phone: "9844444441", role: "admin" })).rejects.toThrow(/already an admin/);
 
-    const cust = new ObjectId();
-    await C.users.insertOne({ _id: cust, name: "Regular", email: `${cust}@t.invalid`, phoneNumber: "+919844444442", role: "customer", createdAt: new Date() });
+    const cust = await person("9844444442");
     await C.sessions.insertOne({ userId: cust, token: "t1" });
-    expect(await addAdmin(me, { name: "", phone: "9844444442" })).toMatchObject({ name: "Regular", existing: true });
-    expect((await C.users.findOne({ _id: cust }))!.role).toBe("admin");
-    expect(await C.sessions.countDocuments({ userId: cust })).toBe(0);
+    expect(await addTeamMember(me, { name: "", phone: "9844444442", role: "admin" })).toMatchObject({ name: "Regular", existing: true });
+    expect((await get(cust)).role).toBe("admin");
+    expect(await C.sessions.countDocuments({ userId: cust })).toBe(0); // signs in again as an admin
 
-    const rider = new ObjectId();
-    await C.users.insertOne({ _id: rider, name: "Rider", email: `${rider}@t.invalid`, phoneNumber: "+919844444443", role: "delivery", createdAt: new Date() });
-    await expect(addAdmin(me, { name: "R", phone: "9844444443" })).rejects.toThrow(/delivery partner/);
+    await expect(setTeamRole(me, me.id, "customer")).rejects.toThrow(/your own/);
+    await expect(setUserDisabled(me, me.id, true)).rejects.toThrow(/your own/);
+    await setTeamRole(me, String(created._id), "customer");
+    expect((await get(created._id)).role).toBe("customer");
 
-    await expect(removeAdmin(me, me.id)).rejects.toThrow(/your own/);
-    await removeAdmin(me, String(created._id));
-    expect((await C.users.findOne({ _id: created._id }))!.role).toBe("customer");
+    // picked from the list of customers, then back
+    const rider = await person("9844444443");
+    await setTeamRole(me, String(rider), "delivery");
+    expect(await get(rider)).toMatchObject({ role: "delivery", partnerType: "permanent" });
+    await setTeamRole(me, String(rider), "customer");
+    expect(await get(rider)).toMatchObject({ role: "customer", partnerType: null });
+
+    const paused = await person("9844444444");
+    await setUserDisabled(me, String(paused), true);
+    await expect(setTeamRole(me, String(paused), "admin")).rejects.toThrow(/paused/);
   });
 });
 

@@ -5,6 +5,7 @@ import { evaluateCoupon, priceCart, type CouponRule, type QuoteLine } from "@/li
 import type { CouponDoc, OrderDoc, OrderItem, OrderStatus, PaymentEventDoc, Pricing, ProductDoc } from "@/lib/types";
 import { addHours, addMinutes, AppError, audit, type Actor } from "./core";
 import { deductForOrder, receiveReturn, releaseLines, reserveLines, StockError } from "./inventory";
+import { pauseNotice } from "@/lib/settings-defaults";
 import { loadSettings, serviceability } from "./settings";
 
 export interface CartLineInput {
@@ -141,6 +142,8 @@ export async function placeOrder(user: { id: string; name: string }, input: Plac
   const address = ObjectId.isValid(input.addressId) ? await C.addresses.findOne({ _id: new ObjectId(input.addressId), userId: user.id }) : null;
   if (!address) throw new AppError("Please choose a delivery address.");
   const settings = await loadSettings();
+  const paused = pauseNotice(settings);
+  if (paused) throw new AppError(paused, "paused");
   const svc = serviceability(settings, address.pincode, address);
   if (!svc.ok) throw new AppError(svc.reason);
   if (input.paymentMethod === "upi" && !(settings.upi.vpa && settings.upi.payeeName)) throw new AppError("UPI payment isn't available right now. Please choose cash on delivery.");

@@ -24,7 +24,7 @@ const HOT: [string, () => FindCursor | AggregationCursor, boolean?][] = [
   ["Better Auth rate limit", () => db.collection("rateLimit").find({ key: "ip/sign-in" })],
   ["user by phone", () => C.users.find({ phoneNumber: "+919800000000" })],
   ["admin team", () => C.users.find({ role: "admin" }).sort({ createdAt: 1 })],
-  ["customer list", () => C.users.find({ role: "customer" }).sort({ createdAt: -1 }).limit(100)],
+  ["customer list", () => C.users.find({ role: { $in: ["customer", "admin", "delivery"] }, partnerType: { $ne: "temporary" } }).sort({ createdAt: -1 }).limit(100)],
 
   ["my orders", () => C.orders.find({ userId: "u" }).sort({ createdAt: -1 }).limit(100)],
   ["all orders, newest first", () => C.orders.find({}).sort({ createdAt: -1 }).limit(200)],
@@ -36,6 +36,11 @@ const HOT: [string, () => FindCursor | AggregationCursor, boolean?][] = [
   ["UPI awaiting payment", () => C.orders.find({ paymentStatus: "awaiting_payment", status: { $ne: "cancelled" } }).sort({ createdAt: -1 }).limit(50)],
   ["orders with an exception", () => C.orders.find({ exception: { $type: "string" }, status: { $ne: "delivered" } })],
   ["COD cash to reconcile", () => C.orders.find({ "cod.recordedAt": { $exists: true }, "cod.reconciledAt": { $exists: false } }).sort({ "cod.recordedAt": 1 })],
+  ["cash with one partner", () => C.orders.find({ "cod.recordedBy": "p", "cod.reconciledAt": { $exists: false } }).sort({ "cod.recordedAt": 1 })],
+  ["a partner's deliveries", () => C.orders.find({ "delivery.deliveredBy": "p" }).sort({ "delivery.deliveredAt": -1 }).limit(30)],
+  ["a partner's missed deliveries", () => C.orders.find({ "delivery.attempts.by": "p" })],
+  ["a partner's handovers", () => C.cashHandovers.find({ partnerId: "p" }).sort({ createdAt: -1 }).limit(20)],
+  ["handovers to count", () => C.cashHandovers.find({ confirmedAt: { $exists: false } }).sort({ createdAt: 1 })],
   ["order by UTR", () => C.orders.find({ "upi.reference": "ABC123456" })],
   ["reservation sweep", () => C.orders.find({ stock: "reserved", reservationExpiresAt: { $lt: now } })],
   ["orders in a delivery batch", () => C.orders.find({ "delivery.batchId": id })],
@@ -77,6 +82,13 @@ describe("indexes", () => {
   it("the exceptions query reads the small partial index, not every order", async () => {
     const plan = await winningPlan(C.orders.find({ exception: { $type: "string" }, status: { $ne: "delivered" } }));
     expect(plan).toContain("orders_exceptions");
+  });
+
+  it("accepts the same index made first by the sign-in library, under its own name", async () => {
+    await db.collection("account").dropIndex("userId_1").catch(() => {});
+    await db.collection("account").createIndex({ userId: 1 }, { name: "account_userId_idx" }).catch(() => {});
+    await ensureIndexes();
+    expect((await db.collection("account").indexes()).filter((i) => i.key.userId)).toHaveLength(1);
   });
 
   it("can run again, and the superseded indexes are gone", async () => {

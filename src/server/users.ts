@@ -1,8 +1,7 @@
 import { ObjectId } from "mongodb";
 import { auth } from "@/lib/auth";
-import { C } from "@/lib/db";
-import { AppError, audit, normalizePhone, randomToken, type Actor } from "./core";
-import { endUserSessions } from "./delivery-access";
+import { C, db, withTxn } from "@/lib/db";
+import { AppError, audit, normalizePhone, randomToken } from "./core";
 
 /** Phone accounts still need a unique email in Better Auth's schema; this one is never contacted. */
 const placeholderEmail = (phone: string) => `${phone.replace("+", "")}@phone.varad.invalid`;
@@ -40,50 +39,31 @@ export async function createPhoneUser(i: {
   return user;
 }
 
-export async function createPartner(actor: Actor, i: { name: string; phone: string }) {
-  const u = await createPhoneUser({ ...i, role: "delivery", partnerType: "permanent" });
-  await audit(actor, "partner.create", "user", u.id, `${i.name} (permanent)`);
-  return u;
-}
-
 /**
- * Gives someone admin access. A new number gets an account with no usable password (they set
- * their own with "Forgot password"); an existing customer keeps theirs.
+ * A customer deletes their own account. Orders, payments and requests about them stay, as the law asks of
+ * the shop (and the page says so); sign-in, addresses, devices, waiting-list entries and general requests
+ * go, and reviews stay up without a name. The number is free to register again.
  */
-export async function addAdmin(actor: Actor, i: { name: string; phone: string }) {
-  const phone = normalizePhone(i.phone);
-  if (!phone) throw new AppError("Enter a valid 10-digit Indian mobile number.");
-  const u = await C.users.findOne({ phoneNumber: phone });
-  if (!u) {
-    if (i.name.trim().length < 2) throw new AppError("Enter their name.");
-    const created = await createPhoneUser({ name: i.name, phone, role: "admin" });
-    await audit(actor, "admin.add", "user", created.id, created.name);
-    return { name: created.name, existing: false };
-  }
-  if (u.role === "admin") throw new AppError(`${u.name} is already an admin.`);
-  if (u.role === "delivery") throw new AppError("This number belongs to a delivery partner. Use a different number for admin access.");
-  if (u.disabled) throw new AppError("That account is disabled, so it can't be made an admin.");
-  await C.users.updateOne({ _id: u._id }, { $set: { role: "admin", updatedAt: new Date() } });
-  await endUserSessions(u._id.toHexString()); // they sign in again as an admin
-  await audit(actor, "admin.add", "user", u._id.toHexString(), `${u.name} (existing customer)`);
-  return { name: u.name, existing: true };
-}
-
-/** Back to an ordinary customer account. Nobody can remove themself, so one admin always remains. */
-export async function removeAdmin(actor: Actor, userId: string) {
-  if (userId === actor.id) throw new AppError("You can't remove your own admin access. Ask another admin.");
-  const u = ObjectId.isValid(userId) ? await C.users.findOneAndUpdate({ _id: new ObjectId(userId), role: "admin" }, { $set: { role: "customer", updatedAt: new Date() } }) : null;
-  if (!u) throw new AppError("Admin not found.");
-  await endUserSessions(userId);
-  await audit(actor, "admin.remove", "user", userId, u.name);
-}
-
-export async function setUserDisabled(actor: Actor, userId: string, disabled: boolean) {
-  const u = await C.users.findOne({ _id: new ObjectId(userId) });
-  if (!u) throw new AppError("User not found.");
-  if (u.role === "admin" && disabled && (await C.users.countDocuments({ role: "admin", disabled: { $ne: true } })) <= 1)
-    throw new AppError("You can't disable the last admin.");
-  await C.users.updateOne({ _id: u._id }, { $set: { disabled, updatedAt: new Date() } });
-  if (disabled) await endUserSessions(userId);
-  await audit(actor, disabled ? "user.disable" : "user.enable", "user", userId, u.name);
+export async function deleteOwnAccount(user: { id: string; role?: string | null }, password: string) {
+  if (user.role !== "customer") throw new AppError("This is a staff account. Ask another admin to remove your access.");
+  const ctx = await auth.$context;
+  const login = (await ctx.internalAdapter.findAccounts(user.id)).find((a) => a.providerId === "credential");
+  if (!login?.password || !(await ctx.password.verify({ password, hash: login.password }))) throw new AppError("That password isn’t right.");
+  await withTxn(async (s) => {
+    const open = await C.orders.findOne(
+      { userId: user.id, $or: [{ status: { $nin: ["delivered", "cancelled"] } }, { paymentStatus: { $in: ["refund_pending", "verification_pending"] } }] },
+      { session: s, projection: { number: 1 } },
+    );
+    if (open) throw new AppError(`Order ${open.number} isn’t finished yet. You can delete your account once it is delivered, or cancelled and refunded.`);
+    const mine = { userId: user.id };
+    await C.addresses.deleteMany(mine, { session: s });
+    await C.pushDevices.deleteMany(mine, { session: s });
+    await C.restockRequests.deleteMany(mine, { session: s });
+    await C.support.deleteMany({ ...mine, orderNumber: { $not: { $type: "string" } } }, { session: s });
+    await C.reviews.updateMany(mine, { $set: { name: "Customer" } }, { session: s });
+    const id = new ObjectId(user.id);
+    for (const name of ["account", "session"]) await db.collection(name).deleteMany({ userId: { $in: [user.id, id] } }, { session: s });
+    await C.users.deleteOne({ _id: id }, { session: s });
+  });
+  await audit({ id: user.id, role: "customer" }, "user.delete", "user", user.id, "Deleted by the customer");
 }

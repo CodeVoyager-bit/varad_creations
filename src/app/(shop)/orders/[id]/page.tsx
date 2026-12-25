@@ -15,6 +15,8 @@ import { loadSettings } from "@/server/settings";
 import { upiLink, upiQrSvg } from "@/server/upi";
 import { RateItems } from "@/components/reviews";
 import { AutoRefresh, ReorderButton } from "@/components/shopper-extras";
+import { PushSwitch } from "@/components/push-switch";
+import { pushPublicKey } from "@/server/push";
 
 export const metadata: Metadata = { title: "Order details", robots: { index: false } };
 
@@ -38,9 +40,10 @@ async function OrderDetail({ params, searchParams }: PageProps<"/orders/[id]">) 
   if (!doc) notFound();
   const o = plain(doc);
   const s = await loadSettings();
+  const pushKey = pushPublicKey();
   const tickets = await C.support.find({ userId: user.id, orderId: doc._id }).sort({ createdAt: -1 }).toArray();
   // one entry per product; earlier ratings by this customer pre-fill the stars
-  const rateable = o.status === "delivered" ? [...new Map(doc.items.map((i) => [i.productId.toHexString(), { productId: i.productId.toHexString(), name: i.name, image: i.image }])).values()] : [];
+  const rateable = o.status === "delivered" ? [...new Map(doc.items.map((i) => [i.productId.toHexString(), { productId: i.productId.toHexString(), name: i.name, brand: i.brand, image: i.image }])).values()] : [];
   const mine = rateable.length
     ? Object.fromEntries(
         (await C.reviews.find({ userId: user.id, productId: { $in: doc.items.map((i) => i.productId) } }).toArray()).map((r) => [r.productId.toHexString(), { rating: r.rating, text: r.text, status: r.status }]),
@@ -89,6 +92,16 @@ async function OrderDetail({ params, searchParams }: PageProps<"/orders/[id]">) 
         </p>
         {o.exception && o.status !== "cancelled" && <Notice tone="warn" className="mt-3">The shop is reviewing something on this order and will contact you shortly.</Notice>}
       </Card>
+
+      {o.status === "out_for_delivery" && o.delivery.code && (
+        <Card className="flex items-center justify-between gap-4 border-2 border-leaf-600/40 p-4">
+          <div>
+            <h2 className="font-semibold">Your delivery code</h2>
+            <p className="text-sm text-ink-500">Give it to our delivery partner once you have your parcel.</p>
+          </div>
+          <b className="font-mono text-3xl tracking-[0.15em] text-leaf-700">{o.delivery.code}</b>
+        </Card>
+      )}
 
       {needsPayment && (
         <Card className="space-y-4 p-4">
@@ -163,6 +176,7 @@ async function OrderDetail({ params, searchParams }: PageProps<"/orders/[id]">) 
         <Tracker o={o} />
         {!["delivered", "cancelled"].includes(o.status) && <AutoRefresh />}
       </Card>
+      {pushKey && !["delivered", "cancelled"].includes(o.status) && <PushSwitch quiet pushKey={pushKey} />}
 
       {rateable.length > 0 && (
         <Card className="p-4">

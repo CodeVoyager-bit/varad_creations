@@ -80,7 +80,7 @@ export default async function Overview() {
     C.orders.find({}).sort({ createdAt: -1 }).limit(6).toArray(),
     loadSettings(),
   ]);
-  const [reviewsToCheck, waiting] = await Promise.all([C.reviews.countDocuments({ status: "pending" }), C.restockRequests.countDocuments({ notifiedAt: { $exists: false } })]);
+  const [handovers, reviewsToCheck, waiting] = await Promise.all([C.cashHandovers.countDocuments({ confirmedAt: { $exists: false } }), C.reviews.countDocuments({ status: "pending" }), C.restockRequests.countDocuments({ notifiedAt: { $exists: false } })]);
   const lowNames = await C.products.find({ _id: { $in: lowStock.map((v) => v.productId) } }, { projection: { name: 1 } }).toArray();
   const gaps = launchGaps(settings);
   const needs = verify + toAccept + exceptions;
@@ -112,6 +112,11 @@ export default async function Overview() {
         </div>
       </div>
 
+      {settings.paused && (
+        <Link href="/admin/settings" className="flex min-h-11 items-center gap-2 rounded-2xl bg-saffron-50 px-4 py-3 text-sm font-semibold text-saffron-700">
+          <Icon name="alert" className="size-4 shrink-0" /> New orders are paused. Tap to open the shop again.
+        </Link>
+      )}
       {gaps.length > 0 && (
         <details className="group rounded-[1.5rem] bg-white p-4 ring-1 ring-saffron-400/50">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm">
@@ -211,9 +216,10 @@ export default async function Overview() {
           <h2 className="mb-3 text-sm font-medium text-ink-700">Watch list</h2>
           <ul className="space-y-1.5 text-sm">
             {[
-              { href: "/admin/orders?tab=delayed", label: "Delayed past 48 hours", n: delayed, bad: true },
+              { href: "/admin/orders?tab=delayed", label: `Delayed past ${settings.delivery.windowHours} hours`, n: delayed, bad: true },
               { href: "/admin/support", label: "Open support requests", n: supportOpen, bad: false },
               { href: "/admin/inventory?filter=expiring", label: "Batches expiring ≤ 45 days", n: expiring, bad: false },
+              { href: "/admin/payments#handovers", label: "Cash handed over, to count", n: handovers, bad: true },
               { href: "/admin/reviews", label: "Reviews to check", n: reviewsToCheck, bad: false },
               { href: "/admin/inventory", label: "Customers waiting for restock", n: waiting, bad: false },
             ].map((x) => (

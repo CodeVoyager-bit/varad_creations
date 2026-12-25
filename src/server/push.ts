@@ -1,19 +1,21 @@
-import { ObjectId } from "mongodb";
+import { ObjectId, type Filter } from "mongodb";
 import { z } from "zod";
 import { C } from "@/lib/db";
 import { rupees } from "@/lib/money";
+import { orderUpdate, type OrderEvent } from "@/lib/order-messages";
 import { siteUrl } from "@/lib/site";
 import { AppError } from "./core";
 import { WAITING_FOR_SHOP } from "./orders";
 import { isBrowserKey, isPushEndpoint, sendWebPush, type VapidKeys } from "./web-push";
 
 /**
- * New orders on the admins' phones and computers, even when Admin is closed. Off until the VAPID keys
- * are set. A device keeps getting them after its 12-hour admin session ends (that is the point); they
- * stop when it is turned off or signed out there, the password is reset, or the person is no longer an
- * admin. So a message carries only the order number, amount and pincode.
+ * Notifications on phones and computers, even when the site is closed: customers hear about their own
+ * orders, admins about new ones. Off until the VAPID keys are set. A device keeps getting them after its
+ * session ends (for admins that is 12 hours); they stop when it is turned off or signed out there, the
+ * password is reset, or, for the shop's messages, the person is no longer an admin. So what the admins
+ * get carries only the order number, amount and pincode.
  */
-const MAX_DEVICES = 8; // per admin; the ones not used for longest go first
+const MAX_DEVICES = 8; // per person; the ones not used for longest go first
 
 function vapid(): VapidKeys | null {
   const { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey } = process.env;
@@ -28,7 +30,7 @@ const subscription = z.object({
   keys: z.object({ p256dh: z.string().max(200).refine(isBrowserKey), auth: z.string().regex(/^[A-Za-z0-9_-]{22}$/) }),
 });
 
-/** Remembers this browser for this admin; one that belonged to another admin changes hands. */
+/** Remembers this browser for this person; one that belonged to someone else changes hands. */
 export async function savePushDevice(userId: string, input: unknown) {
   const d = subscription.safeParse(input);
   if (!d.success || !vapid()) throw new AppError("This browser can’t receive notifications from the shop. Try Chrome.");
@@ -40,13 +42,19 @@ export async function savePushDevice(userId: string, input: unknown) {
 
 type Message = { title: string; body: string; href: string; tag: string };
 
-/** Sends to the devices of people who are admins right now. Returns how many push services accepted it. */
-async function send(message: Message, only: { userId?: string; endpoint?: string } = {}) {
+type Devices = Filter<{ userId: string; endpoint: string }>;
+
+/** The devices of people who are admins right now. */
+async function admins(): Promise<Devices> {
+  const list = await C.users.find({ role: "admin", disabled: { $ne: true } }, { projection: { _id: 1 } }).toArray();
+  return { userId: { $in: list.map((a) => a._id.toHexString()) } };
+}
+
+/** Returns how many push services accepted it. */
+async function send(message: Message, to: Devices) {
   const keys = vapid();
   if (!keys) return 0;
-  const admins = await C.users.find({ role: "admin", disabled: { $ne: true } }, { projection: { _id: 1 } }).toArray();
-  const ids = admins.map((a) => a._id.toHexString()).filter((id) => !only.userId || id === only.userId);
-  const devices = await C.pushDevices.find({ userId: { $in: ids }, ...(only.endpoint ? { endpoint: only.endpoint } : {}) }).toArray();
+  const devices = await C.pushDevices.find(to as Filter<{ endpoint: string }>).toArray();
   const sent = await Promise.all(
     devices.map(async (d) => {
       try {
@@ -63,25 +71,101 @@ async function send(message: Message, only: { userId?: string; endpoint?: string
   return sent.filter(Boolean).length;
 }
 
-/** Call inside after(): tells the admins about an order once they can act on it. Never throws, so it can't spoil an order. */
-export async function pushNewOrder(orderId: string) {
+/** For after(): does nothing while push is off, and never throws, so a notification can't spoil what it is about. */
+async function quietly(fn: () => Promise<number>) {
+  if (!vapid()) return 0;
   try {
-    if (!vapid()) return 0;
-    const o = await C.orders.findOne({ _id: new ObjectId(orderId), ...WAITING_FOR_SHOP }, { projection: { number: 1, paymentMethod: 1, "pricing.totalPaise": 1, "address.pincode": 1 } });
-    if (!o) return 0; // e.g. a UPI order nobody has paid for yet
-    return await send({
-      title: `New order ${o.number} · ${rupees(o.pricing.totalPaise)}`,
-      body: `${o.paymentMethod === "cod" ? "Cash on delivery" : "UPI payment to check"} · ${o.address.pincode}`,
-      href: `/admin/orders/${orderId}`,
-      tag: `order-${orderId}`, // told twice about one order, a device shows it once
-    });
+    return await fn();
   } catch (e) {
     console.error("[push]", (e as Error).message);
     return 0;
   }
 }
 
-export async function pushTest(userId: string, endpoint: string) {
-  const sent = await send({ title: "New-order notifications are on", body: "Orders will show up like this, even when Admin is closed.", href: "/admin", tag: "test" }, { userId, endpoint });
+/** Tells the admins about an order once they can act on it. */
+export const pushNewOrder = (orderId: string) =>
+  quietly(async () => {
+    const o = await C.orders.findOne({ _id: new ObjectId(orderId), ...WAITING_FOR_SHOP }, { projection: { number: 1, paymentMethod: 1, "pricing.totalPaise": 1, "address.pincode": 1 } });
+    if (!o) return 0; // e.g. a UPI order nobody has paid for yet
+    return send(
+      {
+        title: `New order ${o.number} · ${rupees(o.pricing.totalPaise)}`,
+        body: `${o.paymentMethod === "cod" ? "Cash on delivery" : "UPI payment to check"} · ${o.address.pincode}`,
+        href: `/admin/orders/${orderId}`,
+        tag: `order-${orderId}`, // told twice about one order, a device shows it once
+      },
+      await admins(),
+    );
+  });
+
+/** Tells customers what just happened to their orders. */
+export const pushOrderUpdate = (event: OrderEvent, ...orderIds: (string | ObjectId)[]) =>
+  quietly(async () => {
+    const orders = await C.orders.find({ _id: { $in: orderIds.map((id) => new ObjectId(id)) } }).toArray();
+    const sent = await Promise.all(
+      orders.map((o) => {
+        const m = orderUpdate(event, o);
+        return m ? send({ ...m, href: `/orders/${o._id}`, tag: `my-order-${o._id}` }, { userId: o.userId }) : 0;
+      }),
+    );
+    return sent.reduce((a: number, n) => a + n, 0);
+  });
+
+export const pushSupportReply = (ticketId: string) =>
+  quietly(async () => {
+    const t = await C.support.findOne({ _id: new ObjectId(ticketId), status: "resolved" });
+    return t ? send({ title: `We’ve answered your request ${t.ticket}`, body: (t.resolution ?? "").slice(0, 150), href: t.orderId ? `/orders/${t.orderId}` : "/account", tag: `ticket-${ticketId}` }, { userId: t.userId }) : 0;
+  });
+
+/**
+ * Tells waiting customers that a pack is back, and takes those it reached off the shop's list. People
+ * without notifications stay on it, to be told on WhatsApp.
+ */
+export const pushBackInStock = () =>
+  quietly(async () => {
+    const open = await C.restockRequests.find({ notifiedAt: { $exists: false } }).toArray();
+    if (!open.length) return 0;
+    const [variants, reachable] = await Promise.all([
+      C.variants.find({ _id: { $in: open.map((r) => r.variantId) }, active: true, available: { $gt: 0 } }).toArray(),
+      C.pushDevices.distinct("userId", { userId: { $in: open.map((r) => r.userId) } }),
+    ]);
+    const products = await C.products.find({ _id: { $in: variants.map((v) => v.productId) }, status: "active" }, { projection: { name: 1, slug: 1 } }).toArray();
+    let told = 0;
+    for (const r of open) {
+      const v = variants.find((x) => x._id.equals(r.variantId));
+      const p = v && products.find((x) => x._id.equals(v.productId));
+      if (!v || !p || !reachable.includes(r.userId)) continue;
+      const mine = await C.restockRequests.updateOne({ _id: r._id, notifiedAt: { $exists: false } }, { $set: { notifiedAt: new Date() } });
+      if (!mine.modifiedCount) continue; // told by another stock change a moment ago
+      const sent = await send({ title: `${p.name} is back in stock`, body: `${v.label} for ${rupees(v.pricePaise)}. You asked us to tell you.`, href: `/p/${p.slug}`, tag: `stock-${v._id}` }, { userId: r.userId });
+      if (sent) told++;
+      else await C.restockRequests.updateOne({ _id: r._id }, { $unset: { notifiedAt: "" } });
+    }
+    return told;
+  });
+
+/** Once a day, in the morning: what needs the shop today. Nothing is sent when nothing does. */
+export const pushDailySummary = (now = new Date()) =>
+  quietly(async () => {
+    const [waiting, late, low, out, expiring] = await Promise.all([
+      C.orders.countDocuments(WAITING_FOR_SHOP),
+      C.orders.countDocuments({ status: { $nin: ["delivered", "cancelled"] }, expectedBy: { $lt: now } }),
+      C.variants.countDocuments({ active: true, available: { $gt: 0 }, $expr: { $lte: ["$available", "$lowStockThreshold"] } }),
+      C.variants.countDocuments({ active: true, available: { $lte: 0 } }),
+      C.batches.countDocuments({ status: "sellable", qty: { $gt: 0 }, expiryDate: { $lt: new Date(now.getTime() + 15 * 86400_000) } }),
+    ]);
+    const lines = [
+      waiting && `${waiting} order${waiting === 1 ? "" : "s"} waiting for you`,
+      late && `${late} past the promised time`,
+      out && `${out} pack${out === 1 ? "" : "s"} sold out`,
+      low && `${low} running low`,
+      expiring && `${expiring} batch${expiring === 1 ? "" : "es"} expiring within 15 days`,
+    ].filter(Boolean);
+    return lines.length ? send({ title: "Your shop today", body: lines.join(" · "), href: "/admin", tag: "daily" }, await admins()) : 0;
+  });
+
+export async function pushTest(userId: string, endpoint: string, admin: boolean) {
+  const body = admin ? "New orders will show up like this, even when Admin is closed." : "We’ll tell you here when your order is confirmed, on its way and delivered.";
+  const sent = await send({ title: "Notifications are on", body, href: admin ? "/admin" : "/orders", tag: "test" }, { userId, endpoint });
   if (!sent) throw new AppError("The test couldn’t be delivered. Turn notifications off and on again on this device.");
 }

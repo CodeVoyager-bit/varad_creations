@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { Badge, Card, Icon } from "./ui";
 
 /** "+ Add …" that opens its form in place. */
@@ -54,3 +55,31 @@ export function MoreOptions({ label = "More options", children }: { label?: stri
     </details>
   );
 }
+
+type Query = Record<string, string | string[] | undefined>;
+/** How many rows a list shows: one page, or as many as its "Show more" links have asked for (?n=). */
+export const listSize = (query: Query, page: number) => Math.min(5000, Math.max(page, Math.trunc(Number(query.n)) || 0));
+
+/** Under a list that isn't shown whole: how much of it this is, and the rest one tap away. */
+export function More({ shown, total, query, page }: { shown: number; total: number; query: Query; page: number }) {
+  if (shown >= total) return total > page ? <p className="py-2 text-center text-sm text-ink-500">All {total.toLocaleString("en-IN")} shown</p> : null;
+  const next = new URLSearchParams(Object.entries(query).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : [])));
+  next.set("n", String(shown + page));
+  return (
+    <p className="flex flex-wrap items-center justify-center gap-3 py-2 text-sm text-ink-500">
+      Showing {shown.toLocaleString("en-IN")} of {total.toLocaleString("en-IN")}
+      <Link href={`?${next}`} replace scroll={false} className="inline-flex h-11 items-center rounded-xl border border-burgundy-600/30 bg-white px-4 font-semibold text-burgundy-700 hover:bg-burgundy-50">
+        Show {Math.min(page, total - shown).toLocaleString("en-IN")} more
+      </Link>
+    </p>
+  );
+}
+
+/** The same for lists kept short without counting them all. */
+export const Older = ({ href }: { href: string }) => (
+  <p className="py-2 text-center">
+    <Link href={href} replace scroll={false} className="inline-flex h-11 items-center rounded-xl border border-burgundy-600/30 bg-white px-4 text-sm font-semibold text-burgundy-700 hover:bg-burgundy-50">
+      Show older ones
+    </Link>
+  </p>
+);

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { BuyBox, Gallery } from "@/components/buy-box";
+import { BuyBox } from "@/components/buy-box";
 import { Breadcrumbs, JsonLd, PageMotion, ProductRow } from "@/components/catalog";
+import { Gallery } from "@/components/product-gallery";
 import { ReviewSection, Stars } from "@/components/reviews";
 import { SaveButton } from "@/components/save-button";
 import { ShareButton, TrackView } from "@/components/shopper-extras";
@@ -189,7 +190,7 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
         />
         <Breadcrumbs items={[{ name: "Home", href: "/" }, { name: p.category.name, href: `/c/${p.category.slug}` }, { name: p.name }]} />
         <div className="grid gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-10">
-          <Gallery id={p.id} images={p.images} labels={p.labelImages} name={p.name} brand={p.brand.name} />
+          <Gallery id={p.id} images={p.images} labels={p.labelImages} videos={p.videos} name={p.name} brand={p.brand.name} />
           <div className="space-y-5">
             <div>
               <Link href={`/b/${p.brand.slug}`} className="text-sm font-bold uppercase tracking-wide text-burgundy-600 hover:underline">
@@ -227,7 +228,7 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
               </li>
               <li className="flex gap-2">
                 <Icon name="wallet" className="size-5 shrink-0 text-burgundy-600" />
-                Pay by UPI or cash on delivery.
+                {s.upiReady ? "Pay by UPI or cash on delivery." : "Pay cash on delivery."}
               </li>
             </ul>
             <Details p={p} />

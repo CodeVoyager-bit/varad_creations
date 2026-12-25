@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { Filter } from "mongodb";
+import { listSize, More } from "@/components/admin-list";
+import { LiveSearch } from "@/components/live-search";
 import { StatusBadges } from "@/components/order-bits";
 import { cx, EmptyState, fmtDate } from "@/components/ui";
 import { C, plain } from "@/lib/db";
@@ -10,6 +12,7 @@ import { escapeRegex } from "@/server/core";
 
 export const metadata = { title: "Orders" };
 
+const PAGE = 50;
 const TABS: [string, string, (now: Date) => Filter<OrderDoc>][] = [
   ["all", "All", () => ({})],
   ["new", "New", () => ({ status: "placed" })],
@@ -35,26 +38,24 @@ export default async function AdminOrders({ searchParams }: PageProps<"/admin/or
     filter.$or = [{ number: rx }, { "address.phone": rx }, { "address.name": rx }, { "upi.reference": rx }];
   }
   // the table needs one summary row per order, not timelines, notes or payment evidence
-  const orders = plain(
-    await C.orders
+  const [found, total] = await Promise.all([
+    C.orders
       .find(filter, { projection: { number: 1, createdAt: 1, exception: 1, status: 1, paymentStatus: 1, paymentMethod: 1, expectedBy: 1, "pricing.totalPaise": 1, "address.name": 1, "address.phone": 1, "address.pincode": 1, "items.qty": 1 } })
       .sort({ createdAt: -1 })
-      .limit(200)
+      .limit(listSize(sp, PAGE))
       .toArray(),
-  );
+    C.orders.countDocuments(filter),
+  ]);
+  const orders = plain(found);
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-[1.75rem] font-semibold tracking-tight text-ink-900">Orders</h1>
-        <form className="flex gap-2">
-          <input type="hidden" name="tab" value={tab[0]} />
-          <input name="q" defaultValue={q} placeholder="Order #, phone, name, UTR" className="h-10 w-64 rounded-xl border border-cream-300 bg-white px-3 text-sm" aria-label="Search orders" />
-          <button className="h-10 rounded-xl bg-burgundy-600 px-4 text-sm font-semibold text-white">Search</button>
-        </form>
-      </div>
+      <h1 className="text-[1.75rem] font-semibold tracking-tight text-ink-900">
+        Orders <span className="text-base font-normal text-ink-500">{total.toLocaleString("en-IN")}</span>
+      </h1>
+      <LiveSearch placeholder="Order number, phone, name or UTR" label="Search orders" keep={{ tab: tab[0] }} />
       <nav className="scrollbar-none flex gap-1 overflow-x-auto" aria-label="Order filters">
         {TABS.map(([k, l]) => (
-          <Link key={k} href={`/admin/orders?tab=${k}`} aria-current={k === tab[0] ? "page" : undefined} className={cx("shrink-0 rounded-full px-3.5 py-2.5 text-sm font-semibold md:py-1.5", k === tab[0] ? "bg-burgundy-600 text-white" : "bg-white text-ink-700")}>
+          <Link key={k} href={`/admin/orders?tab=${k}${q ? `&q=${encodeURIComponent(q)}` : ""}`} aria-current={k === tab[0] ? "page" : undefined} className={cx("shrink-0 rounded-full px-3.5 py-2.5 text-sm font-semibold md:py-1.5", k === tab[0] ? "bg-burgundy-600 text-white" : "bg-white text-ink-700")}>
             {l}
           </Link>
         ))}
@@ -103,8 +104,9 @@ export default async function AdminOrders({ searchParams }: PageProps<"/admin/or
           </table>
         </div>
       ) : (
-        <EmptyState title="No orders here" />
+        <EmptyState title="No orders here" body={q ? "Try another tab, or fewer letters or digits." : undefined} />
       )}
+      <More shown={orders.length} total={total} query={sp} page={PAGE} />
     </div>
   );
 }

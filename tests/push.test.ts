@@ -198,8 +198,8 @@ describe("new-order notifications", () => {
     expect((await C.pushDevices.find({ userId: a }).sort({ updatedAt: 1 }).toArray()).map((d) => d.endpoint.split("/").at(-1))).toEqual(["d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9"]);
     await savePushDevice(b, device("d9"));
     expect(await C.pushDevices.countDocuments({ endpoint: url("d9") })).toBe(1);
-    await expect(pushTest(a, url("d9"))).rejects.toThrow(/couldn’t be delivered/); // not theirs any more
-    await pushTest(b, url("d9"));
+    await expect(pushTest(a, url("d9"), true)).rejects.toThrow(/couldn’t be delivered/); // not theirs any more
+    await pushTest(b, url("d9"), true);
     expect(names()).toEqual(["d9"]);
     await endUserSessions(a); // password reset, disabled or no longer an admin
     expect(await C.pushDevices.countDocuments({})).toBe(1);

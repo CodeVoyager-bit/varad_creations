@@ -1,6 +1,6 @@
 "use server";
 import { ObjectId } from "mongodb";
-import { revalidateTag } from "next/cache";
+import { revalidateTag, updateTag } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { C, nextSeq } from "@/lib/db";
@@ -9,12 +9,13 @@ import { actorOf, getSession, requireUser } from "@/lib/session";
 import { AppError, normalizePhone, rateLimit } from "@/server/core";
 import { cancelOrder, decideSubstitution, placeOrder, reorderItems } from "@/server/orders";
 import { submitUpiReference } from "@/server/payments";
-import { pushNewOrder } from "@/server/push";
+import { pushNewOrder, pushPublicKey, pushTest, savePushDevice } from "@/server/push";
 import { requestRestock } from "@/server/restock";
 import { submitReview } from "@/server/reviews";
 import { loadSettings, serviceability } from "@/server/settings";
 import { savePrivateFile } from "@/server/storage";
 import { TAGS } from "@/server/storefront";
+import { deleteOwnAccount } from "@/server/users";
 
 export type ActionResult<T = object> = ({ ok: true } & T) | { ok: false; error: string; code?: string };
 
@@ -109,6 +110,23 @@ export async function placeOrderAction(input: z.input<typeof orderSchema>) {
   });
 }
 
+/** This browser gets the signed-in person's notifications: their orders and, for admins, the shop's new ones. */
+export async function savePushDeviceA(subscription: unknown) {
+  const user = await requireUser();
+  return run(async () => {
+    await savePushDevice(user.id, subscription);
+    return {};
+  });
+}
+export async function testPushA(endpoint: string) {
+  const user = await requireUser();
+  return run(async () => {
+    if (!(await rateLimit(`push-test:${user.id}`, 10, 600))) throw new AppError("Too many tests. Please wait a few minutes.");
+    await pushTest(user.id, String(endpoint), user.role === "admin");
+    return {};
+  });
+}
+
 export async function reorderLines(orderId: string) {
   return run(async () => reorderItems((await requireUser("/orders")).id, orderId));
 }
@@ -118,7 +136,7 @@ export async function notifyWhenBack(variantId: string, slug: string) {
   return run(async () => {
     const user = await requireUser(`/p/${slug}`);
     await requestRestock(user.id, variantId);
-    return {};
+    return { pushKey: pushPublicKey() };
   });
 }
 
@@ -207,6 +225,16 @@ export async function updateProfile(name: string) {
   return run(async () => {
     if (!name.trim() || name.length > 80) throw new AppError("Enter your name.");
     await C.users.updateOne({ _id: new ObjectId(user.id) }, { $set: { name: name.trim(), updatedAt: new Date() } });
+    return {};
+  });
+}
+
+export async function deleteMyAccount(password: string) {
+  const user = await requireUser();
+  return run(async () => {
+    if (!(await rateLimit(`delete-account:${user.id}`, 5, 900))) throw new AppError("Too many attempts. Please wait 15 minutes.");
+    await deleteOwnAccount(user, String(password));
+    updateTag(TAGS.catalog); // their reviews no longer carry a name
     return {};
   });
 }

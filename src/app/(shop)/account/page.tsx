@@ -5,6 +5,7 @@ import { AccountView } from "@/components/account-view";
 import { Badge, fmtDate, PageLoading } from "@/components/ui";
 import { C, plain } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { pushPublicKey } from "@/server/push";
 
 export const metadata: Metadata = { title: "My account", robots: { index: false } };
 
@@ -23,7 +24,7 @@ async function Account() {
   const user = await requireUser("/account");
   const [addresses, tickets] = await Promise.all([
     C.addresses.find({ userId: user.id }).sort({ isDefault: -1, createdAt: -1 }).toArray(),
-    C.support.find({ userId: user.id }).sort({ createdAt: -1 }).limit(20).toArray(),
+    C.support.find({ userId: user.id }).sort({ createdAt: -1 }).toArray(),
   ]);
   return (
     <div className="space-y-4">
@@ -36,7 +37,8 @@ async function Account() {
         My orders →
       </Link>
       <AccountView
-        user={{ name: user.name, phone: user.phoneNumber ?? "" }}
+        user={{ name: user.name, phone: user.phoneNumber ?? "", customer: user.role === "customer" }}
+        pushKey={pushPublicKey()}
         addresses={addresses.map(({ _id, userId: _u, createdAt: _c, ...a }) => ({ ...plain(a), id: _id.toHexString() }))}
       />
       {tickets.length > 0 && (

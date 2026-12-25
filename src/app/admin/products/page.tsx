@@ -1,6 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Badge, ButtonLink, cx, EmptyState, Icon } from "@/components/ui";
+import { ObjectId } from "mongodb";
+import { listSize, More } from "@/components/admin-list";
+import { LiveSearch } from "@/components/live-search";
+import { Badge, ButtonLink, cx, EmptyState, Icon, inputClass } from "@/components/ui";
 import { C } from "@/lib/db";
 import { rupees } from "@/lib/money";
 import { requireAdmin } from "@/lib/session";
@@ -8,6 +11,7 @@ import { escapeRegex } from "@/server/core";
 
 export const metadata = { title: "Products" };
 
+const PAGE = 50;
 const FILTERS = [
   ["all", "All"],
   ["sale", "On sale"],
@@ -20,11 +24,16 @@ export default async function Products({ searchParams }: PageProps<"/admin/produ
   const sp = await searchParams;
   const q = String(sp.q ?? "").trim().slice(0, 60);
   const show = FILTERS.find(([k]) => k === sp.show)?.[0] ?? "all";
-  const found = await C.products.find(q ? { searchText: new RegExp(escapeRegex(q.toLowerCase())) } : {}).sort({ updatedAt: -1 }).limit(300).toArray();
+  const cat = ObjectId.isValid(String(sp.cat)) ? String(sp.cat) : "";
+  // ponytail: every match is read, because the counts on the tabs need stock and photos; page it in the database past a few thousand products
+  const found = await C.products
+    .find({ ...(q ? { searchText: new RegExp(escapeRegex(q.toLowerCase())) } : {}), ...(cat ? { categoryId: new ObjectId(cat) } : {}) }, { projection: { name: 1, images: 1, status: 1, categoryId: 1, brandId: 1 } })
+    .sort({ updatedAt: -1 })
+    .toArray();
   const [variants, brands, cats] = await Promise.all([
     C.variants.find({ productId: { $in: found.map((p) => p._id) } }).toArray(),
     C.brands.find({}).toArray(),
-    C.categories.find({}).toArray(),
+    C.categories.find({}).sort({ sortOrder: 1, name: 1 }).toArray(),
   ]);
   // what stops a product selling well, in plain words
   const rows = found.map((p) => {
@@ -39,7 +48,8 @@ export default async function Products({ searchParams }: PageProps<"/admin/produ
     draft: (r) => r.p.status === "draft",
     attention: (r) => r.problems.length > 0,
   };
-  const list = rows.filter(tests[show]);
+  const matches = rows.filter(tests[show]);
+  const list = matches.slice(0, listSize(sp, PAGE));
   const n = (k: (typeof FILTERS)[number][0]) => rows.filter(tests[k]).length;
   return (
     <div className="mx-auto max-w-4xl space-y-4">
@@ -49,16 +59,20 @@ export default async function Products({ searchParams }: PageProps<"/admin/produ
           <Icon name="plus" className="size-4" /> Add product
         </ButtonLink>
       </div>
-      <search>
-        <form className="flex gap-2">
-          <input type="hidden" name="show" value={show} />
-          <input name="q" type="search" defaultValue={q} placeholder="Search by name, brand or category" aria-label="Search products" className="h-11 min-w-0 flex-1 rounded-xl border border-cream-300 bg-white px-3 text-base sm:text-sm" />
-          <button className="h-11 rounded-xl bg-ink-900 px-4 text-sm font-semibold text-white">Search</button>
-        </form>
-      </search>
+      <LiveSearch placeholder="Name, brand or category" label="Search products" keep={{ show }}>
+        <select key={cat} name="cat" defaultValue={cat} aria-label="Category" className={cx(inputClass, "!w-auto max-w-full pr-8")}>
+          <option value="">All categories</option>
+          {cats.map((c) => (
+            <option key={String(c._id)} value={String(c._id)}>
+              {c.name}
+              {c.visible ? "" : " (hidden)"}
+            </option>
+          ))}
+        </select>
+      </LiveSearch>
       <nav aria-label="Filter products" className="scrollbar-none flex gap-1.5 overflow-x-auto">
         {FILTERS.map(([k, label]) => (
-          <Link key={k} href={`/admin/products?show=${k}${q ? `&q=${encodeURIComponent(q)}` : ""}`} aria-current={k === show ? "page" : undefined} className={cx("shrink-0 rounded-full px-3.5 py-2.5 text-sm font-semibold md:py-1.5", k === show ? "bg-ink-900 text-white" : "bg-white text-ink-700 ring-1 ring-black/5")}>
+          <Link key={k} href={`/admin/products?show=${k}${cat ? `&cat=${cat}` : ""}${q ? `&q=${encodeURIComponent(q)}` : ""}`} aria-current={k === show ? "page" : undefined} className={cx("shrink-0 rounded-full px-3.5 py-2.5 text-sm font-semibold md:py-1.5", k === show ? "bg-ink-900 text-white" : "bg-white text-ink-700 ring-1 ring-black/5")}>
             {label} <span className="opacity-60">{n(k)}</span>
           </Link>
         ))}
@@ -93,6 +107,7 @@ export default async function Products({ searchParams }: PageProps<"/admin/produ
       ) : (
         <EmptyState title="No products here" body={q ? "Try a different word." : "Add your first product to see it here."} action={<ButtonLink href="/admin/products/new">Add product</ButtonLink>} />
       )}
+      <More shown={list.length} total={matches.length} query={sp} page={PAGE} />
     </div>
   );
 }

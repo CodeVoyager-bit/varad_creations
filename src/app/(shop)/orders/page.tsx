@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { listSize, More } from "@/components/admin-list";
 import { StatusBadges } from "@/components/order-bits";
 import { ReorderButton } from "@/components/shopper-extras";
 import { ButtonLink, EmptyState, fmtDate, Icon, PageLoading } from "@/components/ui";
@@ -10,29 +11,35 @@ import { requireUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "My orders", robots: { index: false } };
 
-export default function OrdersPage() {
+const PAGE = 20;
+
+export default function OrdersPage({ searchParams }: PageProps<"/orders">) {
   return (
     <div className="mx-auto max-w-3xl px-4 py-4">
       <h1 className="mb-3 font-display text-2xl font-extrabold tracking-[-0.02em] text-ink-900">My orders</h1>
       <Suspense fallback={<PageLoading />}>
-        <List />
+        <List searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function List() {
+async function List({ searchParams }: Pick<PageProps<"/orders">, "searchParams">) {
+  const sp = await searchParams;
   const user = await requireUser("/orders");
   // the list shows a summary line per order, not the timeline, address or payment evidence
-  const orders = plain(
-    await C.orders
+  const [found, total] = await Promise.all([
+    C.orders
       .find({ userId: user.id }, { projection: { number: 1, status: 1, paymentStatus: 1, createdAt: 1, "pricing.totalPaise": 1, "items.name": 1 } })
       .sort({ createdAt: -1 })
-      .limit(100)
+      .limit(listSize(sp, PAGE))
       .toArray(),
-  );
+    C.orders.countDocuments({ userId: user.id }),
+  ]);
+  const orders = plain(found);
   if (!orders.length) return <EmptyState title="No orders yet" body="Your orders will appear here." action={<ButtonLink href="/products">Start shopping</ButtonLink>} />;
   return (
+    <>
     <ul className="space-y-3">
       {orders.map((o) => (
         <li key={o._id} className="rounded-2xl bg-white shadow-[var(--shadow-card)]">
@@ -54,5 +61,7 @@ async function List() {
         </li>
       ))}
     </ul>
+    <More shown={orders.length} total={total} query={sp} page={PAGE} />
+    </>
   );
 }
