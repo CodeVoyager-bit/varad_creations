@@ -11,7 +11,7 @@ import { isBrowserKey, isPushEndpoint, sendWebPush, type VapidKeys } from "./web
 /**
  * Notifications on phones and computers, even when the site is closed: customers hear about their own
  * orders, admins about new ones. Off until the VAPID keys are set. A device keeps getting them after its
- * session ends (for admins that is 12 hours); they stop when it is turned off or signed out there, the
+ * session ends; they stop when it is turned off or signed out there, the
  * password is reset, or, for the shop's messages, the person is no longer an admin. So what the admins
  * get carries only the order number, amount and pincode.
  */
