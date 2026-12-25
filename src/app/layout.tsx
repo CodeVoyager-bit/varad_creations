@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: s.seo.title, template: `%s | ${s.businessName}` },
     description: s.seo.description,
     applicationName: s.businessName,
-    openGraph: { type: "website", siteName: s.businessName, locale: "en_IN", title: s.seo.title, description: s.seo.description },
+    openGraph: { type: "website", siteName: s.businessName, locale: "en_IN" }, // each page fills in its own title and description,
     twitter: { card: "summary_large_image" },
     appleWebApp: { capable: true, title: s.businessName, statusBarStyle: "default" },
     formatDetection: { telephone: false },

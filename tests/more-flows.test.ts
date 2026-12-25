@@ -1,3 +1,6 @@
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { ObjectId } from "mongodb";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { C, client, db, ensureIndexes } from "@/lib/db";
@@ -7,8 +10,8 @@ import type { Actor } from "@/server/core";
 import { expireBatches, moveBatch, receiveStock } from "@/server/inventory";
 import { buildQuote, cancelOrder, confirmOrder, decideSubstitution, placeOrder, proposeSubstitution, reorderItems } from "@/server/orders";
 import { verifyUpiPayment } from "@/server/payments";
-import { cloudinarySignature, readPrivateFile, savePrivateFile, signFileUrl, verifyFileSig } from "@/server/storage";
-import imageLoader from "@/lib/image-loader";
+import { processImage, readPrivateFile, readPublicImage, savePrivateFile, savePublicImage, signFileUrl, verifyFileSig } from "@/server/storage";
+import sharp from "sharp";
 import { orderUpdateMessages } from "@/lib/order-messages";
 import { markRestockNotified, requestRestock, restockWaitlist } from "@/server/restock";
 import { moderateReview, publicName, submitReview } from "@/server/reviews";
@@ -272,20 +275,28 @@ describe("private uploads", () => {
   });
 });
 
-describe("Cloudinary", () => {
-  it("signs uploads exactly like Cloudinary's documented example", () => {
-    const params = { eager: "w_400,h_300,c_pad|w_260,h_200,c_crop", public_id: "sample_image", timestamp: 1315060510 };
-    expect(cloudinarySignature(params, "abcd")).toBe("bfd09f95f331f558cbd1320e67aa8d488770583e");
-    expect(cloudinarySignature({ timestamp: 1315060510 }, "abcd")).toBe("a21ad0f63beb4de2e5575204b79ab90bffb02c10");
+describe("public photos", () => {
+  const pack = () =>
+    sharp({ create: { width: 200, height: 200, channels: 3, background: "white" } })
+      .composite([{ input: { create: { width: 60, height: 80, channels: 3, background: "red" } }, left: 70, top: 60 }])
+      .png()
+      .toBuffer();
+
+  it("saves a trimmed WebP and reads it back; banners keep their margins", async () => {
+    process.env.UPLOADS_DIR = await mkdtemp(path.join(tmpdir(), "varad-uploads-"));
+    const url = await savePublicImage(new File([new Uint8Array(await pack())], "a.png"), "products");
+    expect(url).toMatch(/^\/uploads\/products\/[\w-]+\.webp$/);
+    const f = await readPublicImage(url.replace("/uploads/", ""));
+    expect(f!.contentType).toBe("image/webp");
+    expect(await sharp(f!.buf).metadata()).toMatchObject({ width: 60, height: 80 });
+    expect(await sharp(await processImage(await pack(), "banners")).metadata()).toMatchObject({ width: 200, height: 200 });
+    delete process.env.UPLOADS_DIR;
   });
-  it("asks Cloudinary for a resized, auto-format image (pack shots trimmed); leaves other sources alone", () => {
-    expect(imageLoader({ src: "https://res.cloudinary.com/demo/image/upload/v1/varad/products/a.jpg", width: 384 })).toBe(
-      "https://res.cloudinary.com/demo/image/upload/e_trim:10/f_auto,q_auto,c_limit,w_384/v1/varad/products/a.jpg",
-    );
-    expect(imageLoader({ src: "https://res.cloudinary.com/demo/image/upload/v1/varad/banners/a.jpg", width: 384 })).toBe(
-      "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_384/v1/varad/banners/a.jpg",
-    );
-    expect(imageLoader({ src: "/uploads/products/a.jpg", width: 640 })).toBe("/uploads/products/a.jpg?w=640");
+  it("survives a flat-colour photo, refuses a corrupt one and any path outside the folder", async () => {
+    const flat = await sharp({ create: { width: 50, height: 50, channels: 3, background: "white" } }).png().toBuffer();
+    expect((await processImage(flat, "products")).length).toBeGreaterThan(0);
+    await expect(processImage(Buffer.from("nope"), "products")).rejects.toThrow(/could not be read/);
+    for (const p of ["../../.env.local", "products/../../../package.json", "products/a.svg", "other/a.webp"]) expect(await readPublicImage(p)).toBeNull();
   });
 });
 

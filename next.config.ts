@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
-  serverExternalPackages: ["mongodb"],
+  serverExternalPackages: ["mongodb", "sharp"],
   turbopack: {
     rules: {
       "*.css": {
@@ -27,8 +27,10 @@ const nextConfig: NextConfig = {
     instantInsights: { validationLevel: "manual-warning" },
   },
   images: {
-    loader: "custom",
-    loaderFile: "./src/lib/image-loader.ts",
+    localPatterns: [{ pathname: "/uploads/**", search: "" }],
+    // only for the old Atlas copy of the data, whose photos still point at Cloudinary
+    remotePatterns: [new URL("https://res.cloudinary.com/tqtz6tzq/image/upload/**")],
+    minimumCacheTTL: 2678400, // uploads get a new file name when they change
   },
   async headers() {
     return [

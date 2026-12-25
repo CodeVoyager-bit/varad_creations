@@ -1,18 +1,18 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { GridFSBucket, ObjectId } from "mongodb";
+import sharp from "sharp";
 import { db } from "@/lib/db";
 import { AppError } from "./core";
 
 /**
- * Public product/brand/banner/logo images: Cloudinary (CLOUDINARY_URL) via signed server-side
- * uploads; local public/uploads in development. Production without Cloudinary refuses uploads.
+ * Public product/brand/banner/logo images: WebP files in UPLOADS_DIR, served by app/uploads.
  * Private payment screenshots: GridFS in MongoDB, never public, served only through an
  * authenticated route with short-lived signed links.
  */
 
-const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // Vercel rejects request bodies over 4.5 MB
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const TYPES: Record<string, { ext: string; magic: (b: Buffer) => boolean }> = {
   "image/jpeg": { ext: "jpg", magic: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
   "image/png": { ext: "png", magic: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
@@ -29,47 +29,45 @@ async function readImage(file: File) {
   return { buf, contentType: type[0], ext: type[1].ext };
 }
 
-/** CLOUDINARY_URL=cloudinary://<api_key>:<api_secret>@<cloud_name> (Cloudinary dashboard → API Keys). */
-function cloudinary() {
-  const raw = process.env.CLOUDINARY_URL;
-  if (!raw) return null;
-  const u = new URL(raw);
-  return { cloud: u.hostname, key: decodeURIComponent(u.username), secret: decodeURIComponent(u.password) };
-}
+/** Where public photos live: a mounted folder on the server (UPLOADS_DIR), public/uploads in development. */
+const uploadsDir = () => process.env.UPLOADS_DIR || path.join(process.cwd(), "public", "uploads");
+const FOLDERS = ["products", "brands", "banners", "categories", "site"] as const;
 
-/** Cloudinary upload signature: params sorted by name as k=v joined by &, API secret appended, SHA-1. */
-export function cloudinarySignature(params: Record<string, string | number>, secret: string) {
-  const s = Object.keys(params)
-    .sort()
-    .map((k) => `${k}=${params[k]}`)
-    .join("&");
-  return createHash("sha1").update(s + secret).digest("hex");
-}
-
-export async function savePublicImage(file: File, folder: "products" | "brands" | "banners" | "categories" | "site") {
-  const { buf, contentType, ext } = await readImage(file);
-  const c = cloudinary();
-  if (c) {
-    const params = { folder: `varad/${folder}`, timestamp: Math.floor(Date.now() / 1000) };
-    const form = new FormData();
-    form.set("file", new Blob([new Uint8Array(buf)], { type: contentType }));
-    form.set("api_key", c.key);
-    for (const [k, v] of Object.entries(params)) form.set(k, String(v));
-    form.set("signature", cloudinarySignature(params, c.secret));
-    const res = await fetch(`https://api.cloudinary.com/v1_1/${c.cloud}/image/upload`, { method: "POST", body: form, signal: AbortSignal.timeout(30_000) });
-    const body = (await res.json().catch(() => ({}))) as { secure_url?: string; error?: { message?: string } };
-    if (!res.ok || !body.secure_url) {
-      console.error("[storage] Cloudinary upload failed", res.status, body.error?.message);
-      throw new AppError("Image upload failed. Please try again.");
-    }
-    return body.secure_url;
+/** Upright, at most 2000px, metadata (e.g. phone GPS) dropped; packs and logos lose their empty margins. */
+export async function processImage(buf: Buffer, folder: (typeof FOLDERS)[number]) {
+  const render = (trim: boolean) => {
+    const img = sharp(buf).autoOrient();
+    if (trim) img.trim({ threshold: 10 });
+    return img.resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true }).webp({ quality: 90 }).toBuffer();
+  };
+  if (folder === "products" || folder === "brands") {
+    // a photo that is one flat colour has nothing left to trim: keep it whole
+    const trimmed = await render(true).catch(() => null);
+    if (trimmed) return trimmed;
   }
-  if (process.env.NODE_ENV === "production") throw new AppError("Image storage is not configured (CLOUDINARY_URL missing).");
-  const name = `${folder}/${Date.now()}-${randomBytes(6).toString("hex")}.${ext}`;
-  const dest = path.join(process.cwd(), "public", "uploads", name);
+  return render(false).catch(() => {
+    throw new AppError("This image could not be read. Try another photo.");
+  });
+}
+
+export async function savePublicImage(file: File, folder: (typeof FOLDERS)[number]) {
+  const { buf } = await readImage(file);
+  const out = await processImage(buf, folder);
+  const name = `${folder}/${Date.now()}-${randomBytes(6).toString("hex")}.webp`;
+  const dest = path.join(uploadsDir(), name);
   await mkdir(path.dirname(dest), { recursive: true });
-  await writeFile(dest, buf);
+  await writeFile(dest, out);
   return `/uploads/${name}`;
+}
+
+const PUBLIC_NAME = new RegExp(`^(${FOLDERS.join("|")})/[a-z0-9-]+\\.(webp|png|jpg)$`);
+
+/** null unless the path is exactly a file name we generate, so it can't leave the uploads folder. */
+export async function readPublicImage(name: string) {
+  const m = PUBLIC_NAME.exec(name);
+  if (!m) return null;
+  const buf = await readFile(path.join(uploadsDir(), name)).catch(() => null);
+  return buf && { buf, contentType: m[2] === "jpg" ? "image/jpeg" : `image/${m[2]}` };
 }
 
 const bucket = () => new GridFSBucket(db, { bucketName: "private_files" });

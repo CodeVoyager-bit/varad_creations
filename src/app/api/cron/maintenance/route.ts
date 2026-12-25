@@ -16,7 +16,7 @@ function authorized(req: Request) {
   return !!secret && got.length === want.length && timingSafeEqual(Buffer.from(got), Buffer.from(want));
 }
 
-/** Vercel Cron calls this with Authorization: Bearer $CRON_SECRET. Every step is idempotent. */
+/** The server's daily cron job calls this with Authorization: Bearer $CRON_SECRET. Every step is idempotent. */
 export async function GET(req: Request) {
   await connection();
   if (!authorized(req)) return new Response("Unauthorized", { status: 401 });

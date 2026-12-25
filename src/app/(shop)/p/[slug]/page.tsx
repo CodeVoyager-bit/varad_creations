@@ -150,7 +150,7 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
               name: `${p.brand.name} ${p.name}`,
               brand: { "@type": "Brand", name: p.brand.name },
               category: p.category.name,
-              ...(p.images.length ? { image: p.images } : {}),
+              ...(p.images.length ? { image: p.images.map((i) => new URL(i, siteUrl).href) } : {}),
               ...(p.description ? { description: p.description } : {}),
               // real, approved verified-buyer reviews only
               ...(p.rating

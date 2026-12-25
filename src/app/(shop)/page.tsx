@@ -8,6 +8,8 @@ import { rupees } from "@/lib/money";
 import { siteUrl } from "@/lib/site";
 import { getCatalog, getOffers, getSettings, getStorefront, toCard } from "@/server/storefront";
 
+export const metadata = { alternates: { canonical: "/" } };
+
 export default async function HomePage() {
   const [s, { categories, brands, products }, front, offers] = await Promise.all([getSettings(), getCatalog(), getStorefront(), getOffers()]);
   const live = products.filter((p) => p.status === "active");
@@ -40,7 +42,7 @@ export default async function HomePage() {
           address: { "@type": "PostalAddress", streetAddress: a.line1, addressLocality: a.city, addressRegion: a.state, postalCode: a.pincode, addressCountry: "IN" },
           areaServed: [{ "@type": "City", name: "Pune" }, { "@type": "City", name: "Pimpri-Chinchwad" }],
           ...(s.instagram ? { sameAs: [s.instagram] } : {}),
-          ...(s.logoUrl ? { logo: s.logoUrl } : {}),
+          ...(s.logoUrl ? { logo: new URL(s.logoUrl, siteUrl).href } : {}),
         }}
       />
       {front.announcement && <p className="bg-saffron-100 px-4 py-2 text-center text-sm font-medium text-saffron-700">{front.announcement}</p>}

@@ -13,6 +13,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...brands.map((b) => ({ url: `${siteUrl}/b/${b.slug}`, changeFrequency: "weekly" as const, priority: 0.7 })),
     ...products
       .filter((p) => p.status === "active")
-      .map((p) => ({ url: `${siteUrl}/p/${p.slug}`, lastModified: p.updatedAt, changeFrequency: "daily" as const, priority: 0.8, ...(p.images.length ? { images: p.images } : {}) })),
+      .map((p) => ({ url: `${siteUrl}/p/${p.slug}`, lastModified: p.updatedAt, changeFrequency: "daily" as const, priority: 0.8, ...(p.images.length ? { images: p.images.map((i) => new URL(i, siteUrl).href) } : {}) })),
   ];
 }

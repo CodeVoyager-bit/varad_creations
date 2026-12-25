@@ -32,9 +32,8 @@ const g = globalThis as unknown as { _vcMongo?: MongoClient };
 export const client = (g._vcMongo ??= (() => {
   const c = new MongoClient(uri, {
     appName: "varad-creation",
-    // Atlas free/shared tiers allow 500 connections across every running copy of the app; a pool of 10
-    // per copy exhausted that cap in a load test on a sister project. Transactions hold one each.
-    maxPoolSize: 5,
+    // one long-running server process handles every shopper; transactions hold a connection each
+    maxPoolSize: 20,
     minPoolSize: 0,
     waitQueueTimeoutMS: 10_000,
     // ~5x less data on the wire for catalogue reads (zlib ships with the driver; Atlas supports it)
