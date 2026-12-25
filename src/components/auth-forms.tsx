@@ -12,8 +12,12 @@ const why = (e: string | { status: number }, limited: string, wrong: string) => 
 // a full load: router.replace() followed by router.refresh() sometimes stayed on this page, signed in
 const enter = (path: string) => window.location.replace(path);
 
+const DIFFERENT = "The two passwords are different.";
+const SENDER = "MiniMoth, the service that sends our codes";
+
 const e164 = (ten: string) => `+91${ten}`;
 
+/** `autoFocus` only when coming back to correct the number: on a first visit it would open the phone's keyboard. */
 function PhoneInput({ value, onChange, autoFocus }: { value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
   return (
     <Field label="Mobile number">
@@ -37,17 +41,28 @@ function PhoneInput({ value, onChange, autoFocus }: { value: string; onChange: (
   );
 }
 
-function PasswordInput(p: { label: string; value: string; onChange: (v: string) => void; autoComplete: string; hint?: string }) {
+/** `match`: the password this one must repeat. The browser then refuses to send the form and says why. */
+function PasswordInput(p: { label: string; value: string; onChange: (v: string) => void; autoComplete: string; hint?: string; match?: string }) {
   const [show, setShow] = useState(false);
+  const differs = p.match !== undefined && p.value !== p.match;
   return (
-    <Field label={p.label} hint={p.hint}>
+    // said only once as much has been typed, not from the first letter on
+    <Field label={p.label} hint={p.hint} error={differs && p.value.length >= p.match!.length && p.value ? DIFFERENT : undefined}>
       <div className="relative">
-        <Input type={show ? "text" : "password"} autoComplete={p.autoComplete} required minLength={8} maxLength={128} value={p.value} onChange={(e) => p.onChange(e.target.value)} className="pr-16" />
+        <Input ref={(el) => el?.setCustomValidity(differs ? DIFFERENT : "")} type={show ? "text" : "password"} autoComplete={p.autoComplete} required minLength={8} maxLength={128} value={p.value} onChange={(e) => p.onChange(e.target.value)} className="pr-16" />
         <button type="button" onClick={() => setShow(!show)} className="absolute inset-y-0 right-2 my-auto h-8 rounded-lg px-2 text-xs font-semibold text-burgundy-700">
           {show ? "Hide" : "Show"}
         </button>
       </div>
     </Field>
+  );
+}
+
+function ChangeNumber({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="mt-1 block min-h-8 font-semibold underline">
+      Wrong number? Change it
+    </button>
   );
 }
 
@@ -107,6 +122,7 @@ export function RegisterForm() {
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
+  const [again, setAgain] = useState("");
   const [err, setErr] = useState<{ text: string; exists?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -116,7 +132,7 @@ export function RegisterForm() {
     setBusy(true);
     const r = await startRegistration(phone).catch(offline);
     setBusy(false);
-    if (!r.ok) return setErr({ text: r.error });
+    if (!r.ok) return setErr({ text: r.error, exists: "exists" in r && r.exists });
     setStep("verify");
   }
 
@@ -130,15 +146,31 @@ export function RegisterForm() {
       return setErr({ text: r.error, exists: "exists" in r && r.exists });
     }
     setPassword(""); // the route stays mounted (hidden) after navigation
+    setAgain("");
     enter(safeNext(sp.get("next")) ?? "/");
   }
 
+  const problem = err && (
+    <Notice tone="bad">
+      {err.text}
+      {err.exists && (
+        <span className="mt-1 flex gap-3">
+          <Link href={withNext("/login", sp)} className="font-semibold underline">
+            Sign in
+          </Link>
+          <Link href={withNext("/forgot-password", sp)} className="font-semibold underline">
+            Reset password
+          </Link>
+        </span>
+      )}
+    </Notice>
+  );
   if (step === "phone")
     return (
       <form onSubmit={send} className="space-y-4">
-        <PhoneInput value={phone} onChange={setPhone} />
-        <p className="text-xs text-ink-500">We’ll send a one-time code (WhatsApp or SMS) to confirm this number is yours. You’ll sign in with your number and password afterwards.</p>
-        {err && <Notice tone="bad">{err.text}</Notice>}
+        <PhoneInput value={phone} onChange={setPhone} autoFocus={!!phone} />
+        <p className="text-xs text-ink-500">We’ll send a one-time code by WhatsApp or SMS to confirm this number is yours. It comes from {SENDER}. You’ll sign in with your number and password afterwards.</p>
+        {problem}
         <Button block size="lg" disabled={busy || phone.length !== 10}>
           {busy ? "Sending…" : "Send code"}
         </Button>
@@ -146,7 +178,16 @@ export function RegisterForm() {
     );
   return (
     <form onSubmit={finish} className="space-y-4">
-      <Notice tone="info">Code sent to +91 {phone}.</Notice>
+      <Notice tone="info">
+        Code sent to +91 {phone}. Look for a WhatsApp or SMS message from {SENDER}.
+        <ChangeNumber
+          onClick={() => {
+            setStep("phone");
+            setCode("");
+            setErr(null);
+          }}
+        />
+      </Notice>
       <Field label="One-time code">
         <Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
       </Field>
@@ -154,21 +195,8 @@ export function RegisterForm() {
         <Input autoComplete="name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       <PasswordInput label="Create a password" value={password} onChange={setPassword} autoComplete="new-password" hint="At least 8 characters." />
-      {err && (
-        <Notice tone="bad">
-          {err.text}
-          {err.exists && (
-            <span className="mt-1 flex gap-3">
-              <Link href={withNext("/login", sp)} className="font-semibold underline">
-                Sign in
-              </Link>
-              <Link href={withNext("/forgot-password", sp)} className="font-semibold underline">
-                Reset password
-              </Link>
-            </span>
-          )}
-        </Notice>
-      )}
+      <PasswordInput label="Confirm password" value={again} onChange={setAgain} autoComplete="new-password" match={password} />
+      {problem}
       <Button block size="lg" disabled={busy || code.length !== 6}>
         {busy ? "Creating account…" : "Verify & create account"}
       </Button>
@@ -186,6 +214,7 @@ export function ForgotPasswordForm() {
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
+  const [again, setAgain] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -223,7 +252,7 @@ export function ForgotPasswordForm() {
   if (step === "phone")
     return (
       <form onSubmit={request} className="space-y-4">
-        <PhoneInput value={phone} onChange={setPhone} />
+        <PhoneInput value={phone} onChange={setPhone} autoFocus={!!phone} />
         {err && <Notice tone="bad">{err}</Notice>}
         <Button block size="lg" disabled={busy || phone.length !== 10}>
           {busy ? "Please wait…" : "Send reset code"}
@@ -232,11 +261,21 @@ export function ForgotPasswordForm() {
     );
   return (
     <form onSubmit={reset} className="space-y-4">
-      <Notice tone="info">If +91 {phone} has an account, a code is on its way.</Notice>
+      <Notice tone="info">
+        If +91 {phone} has an account, a code is on its way by WhatsApp or SMS from {SENDER}.
+        <ChangeNumber
+          onClick={() => {
+            setStep("phone");
+            setOtp("");
+            setErr("");
+          }}
+        />
+      </Notice>
       <Field label="One-time code">
         <Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))} />
       </Field>
       <PasswordInput label="New password" value={password} onChange={setPassword} autoComplete="new-password" hint="At least 8 characters." />
+      <PasswordInput label="Confirm new password" value={again} onChange={setAgain} autoComplete="new-password" match={password} />
       {err && <Notice tone="bad">{err}</Notice>}
       <Button block size="lg" disabled={busy || otp.length !== 6}>
         {busy ? "Saving…" : "Set new password"}

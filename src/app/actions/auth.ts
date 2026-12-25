@@ -10,17 +10,20 @@ import { createPhoneUser } from "@/server/users";
 
 type Result = { ok: true } | { ok: false; error: string; exists?: boolean };
 
+const TOO_MANY: Result = { ok: false, error: "Too many attempts. Please wait 10 minutes and try again." };
+const EXISTS: Result = { ok: false, exists: true, error: "This number already has an account. Sign in, or reset your password if you've forgotten it." };
+
 /**
- * Step 1 of registration. The response is identical whether or not the number already has an
- * account, so it can't be used to discover registered numbers; the owner learns it only after
- * proving they hold the phone.
+ * Step 1 of registration. A number that already has an account is told so before a code is sent (the
+ * shop's choice). That lets anyone ask whether a number is registered, so the limit per address comes first.
  */
 export async function startRegistration(rawPhone: string): Promise<Result> {
   const phone = normalizePhone(rawPhone);
   if (!phone) return { ok: false, error: "Enter a valid 10-digit Indian mobile number." };
   const ip = await clientIp();
-  if (!(await rateLimit(`reg-otp:ip:${ip}`, 6, 600)) || !(await rateLimit(`reg-otp:ph:${phone}`, 3, 600)))
-    return { ok: false, error: "Too many attempts. Please wait 10 minutes and try again." };
+  if (!(await rateLimit(`reg-otp:ip:${ip}`, 6, 600))) return TOO_MANY;
+  if (await C.users.findOne({ phoneNumber: phone })) return EXISTS;
+  if (!(await rateLimit(`reg-otp:ph:${phone}`, 3, 600))) return TOO_MANY;
   try {
     await auth.api.sendPhoneNumberOTP({ body: { phoneNumber: phone } });
     return { ok: true };
@@ -43,8 +46,7 @@ export async function completeRegistration(i: { phone: string; code: string; nam
     if (e instanceof APIError) return { ok: false, error: "That code is incorrect or has expired." };
     throw e;
   }
-  if (await C.users.findOne({ phoneNumber: phone }))
-    return { ok: false, exists: true, error: "This number already has an account. Sign in, or reset your password if you've forgotten it." };
+  if (await C.users.findOne({ phoneNumber: phone })) return EXISTS;
   try {
     await createPhoneUser({ name: i.name, phone, password: i.password, role: "customer" });
   } catch (e) {
