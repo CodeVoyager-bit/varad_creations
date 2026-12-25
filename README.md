@@ -66,4 +66,4 @@ scripts             seed, admin bootstrap, indexes
 
 ## Verification status
 
-`npm test` → 28 tests passing (₹599/₹600/coupon-adjusted thresholds, coupon caps/limits/concurrency, last-unit concurrency, duplicate submissions, reservation expiry + late UPI verification, refund transitions, COD collection vs reconciliation, customer/partner isolation, invite reuse/expiry, cancellation stock & coupon release, substitution approval, batch expiry, signed file links, policy HTML escaping). `npm run build` passes. See docs/DEPLOYMENT.md for what was checked manually and what remains.
+`npm test` → 77 tests passing (₹599/₹600/coupon-adjusted thresholds, coupon caps/limits/concurrency, last-unit concurrency, duplicate submissions, reservation expiry + late UPI verification, refund transitions, COD collection vs reconciliation, customer/partner isolation, invite reuse/expiry, cancellation stock & coupon release, substitution approval, batch expiry, signed file links, policy HTML escaping). `npm run build` passes. See docs/DEPLOYMENT.md for what was checked manually and what remains.

@@ -209,7 +209,6 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
                 </a>
               )}
               <div className="mt-2 flex flex-wrap gap-2">
-                {p.isDemo && <Badge>Sample product — demonstration price</Badge>}
                 {p.bestseller && <Badge tone="warn">Bestseller</Badge>}
               </div>
             </div>

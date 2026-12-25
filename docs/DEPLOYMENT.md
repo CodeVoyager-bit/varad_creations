@@ -67,6 +67,6 @@ Coolify → `varad-shop` → Scheduled Tasks runs `node scripts/maintenance.mjs`
 
 ## 8. Verified vs not verified
 
-Verified in this repository: `npm test` (28 tests, including concurrency on a real replica set), `npm run build`, lint/type-check, and a manual browser run of register (dev OTP) → cart → checkout → admin payment verification → packing → ready → temporary-partner batch → invite link → delivery → batch completion and access revocation; HTTP status checks for 404s, redirects and cache headers on a production build.
+Verified in this repository: `npm test` (77 tests, including concurrency on a real replica set), `npm run build`, lint/type-check, and a manual browser run of register (dev OTP) → cart → checkout → admin payment verification → packing → ready → temporary-partner batch → invite link → delivery → batch completion and access revocation; HTTP status checks for 404s, redirects and cache headers on a production build.
 
 Not verified (needs live credentials or real devices): MiniMoth delivery with a live key, UPI deep links on Android/iOS UPI apps, geolocation prompts on real phones, PWA install prompts, WebView wrapper behaviour.

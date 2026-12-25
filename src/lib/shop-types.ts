@@ -22,7 +22,6 @@ export interface ShopProduct {
   brand: { name: string; slug: string };
   category: { name: string; slug: string };
   image?: string;
-  isDemo: boolean;
   bestseller: boolean;
   featured: boolean;
   tags: string[];

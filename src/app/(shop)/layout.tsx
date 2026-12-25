@@ -6,18 +6,12 @@ import { SearchBox } from "@/components/search-box";
 import { AccountMenu, BottomNav, CartBar, CartButton, DesktopNav, LocationPill } from "@/components/shop-chrome";
 import { Icon } from "@/components/ui";
 import { Skyline } from "@/components/skyline";
-import { getCatalog, getSettings, type PublicSettings } from "@/server/storefront";
+import { getSettings, type PublicSettings } from "@/server/storefront";
 
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
-  const [s, { products }] = await Promise.all([getSettings(), getCatalog()]);
-  const demo = products.some((p) => p.isDemo);
+  const s = await getSettings();
   return (
     <>
-      {demo && (
-        <p className="no-print border-b border-saffron-100 bg-saffron-50 px-4 py-1.5 text-center text-xs font-medium text-saffron-700">
-          Preview store — prices and stock are samples, not live offers.
-        </p>
-      )}
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2">
         Skip to content
       </a>
