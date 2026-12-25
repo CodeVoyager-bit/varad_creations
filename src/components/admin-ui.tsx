@@ -130,7 +130,7 @@ export function Disclosure({ label, children, variant = "secondary" }: { label: 
 
 export function InviteLink({ link, phone }: { link: string; phone?: string }) {
   const [copied, setCopied] = useState(false);
-  const text = `Varad Creation delivery access (valid 2 hours, single use): ${link}`;
+  const text = `Varad Creations delivery access (valid 2 hours, single use): ${link}`;
   return (
     <div className="space-y-2 rounded-xl bg-saffron-50 p-3 text-sm">
       <p className="font-semibold text-saffron-700">Share this link with the partner only. It works once and is shown only now.</p>

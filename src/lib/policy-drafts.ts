@@ -25,7 +25,7 @@ const contactBlock = `- Phone / WhatsApp: {{phone}}
 export const POLICY_DRAFTS: Record<string, PolicyContent> = {
   about: {
     title: "About us",
-    seoDescription: "Varad Creation is a shop in Hadapsar, Pune selling branded packaged Indori namkeen, snacks, bakery items and pickles, delivered across Pune and PCMC.",
+    seoDescription: "Varad Creations is a shop in Hadapsar, Pune selling branded packaged Indori namkeen, snacks, bakery items and pickles, delivered across Pune and PCMC.",
     body: `{{businessName}} is a shop at {{address}}. We sell branded, sealed packaged food — Indori namkeen, snacks, bakery items, pickles and more — from brands such as Agrawal 420, Mahendra, Pushp, Chheda's, Aathavlez, Gangwal and Jai Jalaram.
 
 ## What we do
@@ -43,7 +43,7 @@ ${contactBlock}`,
   },
   contact: {
     title: "Contact us",
-    seoDescription: "Contact Varad Creation, Hadapsar, Pune — phone, WhatsApp, email and shop address.",
+    seoDescription: "Contact Varad Creations, Hadapsar, Pune — phone, WhatsApp, email and shop address.",
     body: `We're happy to help with orders, delivery, payments and product questions.
 
 ${contactBlock}
@@ -53,7 +53,7 @@ For complaints about an order, use **Need help with this order?** on the order p
   },
   terms: {
     title: "Terms & conditions",
-    seoDescription: "Terms for buying from Varad Creation online.",
+    seoDescription: "Terms for buying from Varad Creations online.",
     body: `These terms apply when you buy from {{businessName}} ({{legalName}}, {{address}}) through {{siteUrl}}. By placing an order you agree to them.
 
 ## Who can buy
@@ -92,7 +92,7 @@ We may update these terms. The version published on this page when you place an 
   },
   privacy: {
     title: "Privacy policy",
-    seoDescription: "How Varad Creation collects, uses, shares and protects your personal data.",
+    seoDescription: "How Varad Creations collects, uses, shares and protects your personal data.",
     body: `This policy explains how {{businessName}} ({{legalName}}, {{address}}) handles your personal data when you use {{siteUrl}}.
 
 ## What we collect and why
@@ -148,7 +148,7 @@ We will post any change to this policy on this page with the date it takes effec
   },
   shipping: {
     title: "Shipping & delivery policy",
-    seoDescription: "Delivery areas, times and charges for Varad Creation orders in Pune and PCMC.",
+    seoDescription: "Delivery areas, times and charges for Varad Creations orders in Pune and PCMC.",
     body: `## Where we deliver
 We deliver to the serviceable pincodes in {{areas}}. Enter your pincode on the site or at checkout to check. We check the pincode, and the pinned location if you share one, against our delivery area.
 
@@ -177,7 +177,7 @@ For food, we follow FSSAI's requirement on remaining shelf life at the time of d
   },
   refunds: {
     title: "Cancellation, returns & refunds",
-    seoDescription: "How to cancel an order and how returns and refunds work at Varad Creation.",
+    seoDescription: "How to cancel an order and how returns and refunds work at Varad Creations.",
     body: `## Cancelling an order
 - You can cancel from your order page any time **before we start packing**. There is no cancellation fee.
 - After packing has started, raise a request from the order page. We will try to stop the order and tell you the outcome.
@@ -205,7 +205,7 @@ If an item is unavailable after you order, we will ask for your approval before 
   },
   payments: {
     title: "Payment information",
-    seoDescription: "How to pay for Varad Creation orders: UPI and cash on delivery.",
+    seoDescription: "How to pay for Varad Creations orders: UPI and cash on delivery.",
     body: `## Ways to pay
 - **UPI** — pay with any UPI app to our business UPI ID, shown with a QR code and payment button after you place the order.
 - **Cash on delivery** — pay the delivery partner in cash or by UPI when your order arrives.
@@ -228,7 +228,7 @@ See [Cancellation, returns & refunds](/cancellation-refund-policy).`,
   },
   grievance: {
     title: "Grievance redressal",
-    seoDescription: "How to raise a complaint with Varad Creation and how we handle it.",
+    seoDescription: "How to raise a complaint with Varad Creations and how we handle it.",
     body: `We take every complaint seriously.
 
 ## How to raise a complaint
@@ -253,7 +253,7 @@ You can contact the National Consumer Helpline (1915, consumerhelpline.gov.in) o
   },
   faq: {
     title: "Frequently asked questions",
-    seoDescription: "Answers about delivery, payment, coupons and orders at Varad Creation.",
+    seoDescription: "Answers about delivery, payment, coupons and orders at Varad Creations.",
     body: `## Where do you deliver?
 Across {{areas}}. Enter your pincode on the homepage or at checkout to check.
 

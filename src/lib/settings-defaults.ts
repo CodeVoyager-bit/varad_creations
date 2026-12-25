@@ -54,7 +54,7 @@ const PUNE_PCMC_PINCODES = [
 
 export const DEFAULT_SETTINGS: SettingsDoc = {
   _id: "business",
-  businessName: "Varad Creation",
+  businessName: "Varad Creations",
   tagline: "Indori favourites, delivered across Pune and PCMC",
   address: {
     line1: "Sadhana Society, Hadapsar",
@@ -84,7 +84,7 @@ export const DEFAULT_SETTINGS: SettingsDoc = {
   },
   policy: {},
   seo: {
-    title: "Varad Creation — Indori namkeen & snacks delivered in Pune and PCMC",
+    title: "Varad Creations — Indori namkeen & snacks delivered in Pune and PCMC",
     description:
       "Branded packaged Indori namkeen, snacks, bakery and pickles from Hadapsar, Pune. Delivered across Pune and PCMC within 48 hours of order confirmation.",
   },

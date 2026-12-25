@@ -37,7 +37,7 @@ export function InviteRedeem() {
   }, [router]);
   return (
     <div className="space-y-4 pt-10 text-center">
-      <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em] text-ink-900">Varad Creation deliveries</h1>
+      <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em] text-ink-900">Varad Creations deliveries</h1>
       {state === "working" && <Spinner label="Opening your deliveries…" />}
       {state === "missing" && <Notice tone="warn">Open the link exactly as the shop sent it.</Notice>}
       {state === "error" && (
