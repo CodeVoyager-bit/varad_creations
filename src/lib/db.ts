@@ -230,18 +230,17 @@ const SUPERSEDED: [collection: string, name: string][] = [
  * duplicate data under a new unique index) doesn't stop the others; all failures are reported at the end.
  */
 export async function ensureIndexes() {
-  const results = await Promise.allSettled(
-    INDEXES.map(async ([coll, keys, options]) => {
-      try {
-        await db.collection(coll).createIndex(keys, options);
-      } catch (e) {
-        // Better Auth makes some of these too, under its own names: whichever came first does the job
-        const same = (await db.collection(coll).indexes()).some((i) => JSON.stringify(i.key) === JSON.stringify(keys) && !!i.unique === !!options?.unique);
-        if ((e as { code?: number }).code !== 85 || !same) throw e;
-      }
-    }),
-  );
-  const failed = results.flatMap((r, i) => (r.status === "rejected" ? [`${INDEXES[i][0]} ${JSON.stringify(INDEXES[i][1])}: ${(r.reason as Error).message}`] : []));
+  const failed: string[] = [];
+  // one at a time: all together they queue for the pool's few connections, and with a slow database time out
+  for (const [coll, keys, options] of INDEXES) {
+    try {
+      await db.collection(coll).createIndex(keys, options);
+    } catch (e) {
+      // 85: Better Auth makes some of these too, under its own names. Whichever came first does the job.
+      const same = (e as { code?: number }).code === 85 && (await db.collection(coll).indexes()).some((i) => JSON.stringify(i.key) === JSON.stringify(keys) && !!i.unique === !!options?.unique);
+      if (!same) failed.push(`${coll} ${JSON.stringify(keys)}: ${(e as Error).message}`);
+    }
+  }
   if (failed.length) throw new Error(`${failed.length} index build(s) failed:\n${failed.join("\n")}`);
   for (const [coll, name] of SUPERSEDED) {
     await db
