@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useRef } from "react";
-import { authClient } from "@/lib/auth-client";
+import { signOut } from "@/lib/auth-client";
 import { cx, Icon } from "./ui";
 
 type IconName = Parameters<typeof Icon>[0]["name"];
@@ -73,7 +73,7 @@ const useActive = () => {
 function useSignOut() {
   const router = useRouter();
   return async () => {
-    await authClient.signOut();
+    await signOut();
     router.replace("/login");
   };
 }

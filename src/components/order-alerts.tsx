@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { rupees } from "@/lib/money";
 import type { WaitingOrder } from "@/server/orders";
 import { Sheet } from "./admin-nav";
+import { PushSwitch } from "./push-switch";
 import { Button, Icon } from "./ui";
 
 const KEY = "varad-order-alerts";
@@ -17,7 +18,6 @@ const subscribe = (fn: () => void) => {
   return () => window.removeEventListener("storage", fn);
 };
 const isOn = () => localStorage.getItem(KEY) !== "off";
-const permission = () => ("Notification" in window ? Notification.permission : "unsupported");
 
 let audio: AudioContext | undefined;
 /** Browsers keep a page silent until it has been tapped, so this runs on every tap. */
@@ -44,14 +44,6 @@ function chime() {
   });
 }
 
-/** The computer's or phone's own notification, for when another tab or app is in front. */
-async function notify(title: string, href: string) {
-  if (document.hasFocus() || permission() !== "granted") return;
-  const worker = await navigator.serviceWorker?.getRegistration();
-  if (worker) await worker.showNotification(title, { data: { href } }); // the only way on Android; tap handled in sw.js
-  else new Notification(title).onclick = () => window.focus();
-}
-
 const titleOf = (orders: WaitingOrder[]) => (orders.length === 1 ? `New order ${orders[0].number} · ${rupees(orders[0].totalPaise)}` : `${orders.length} new orders`);
 const hrefOf = (orders: WaitingOrder[]) => (orders.length === 1 ? `/admin/orders/${orders[0].id}` : "/admin/orders?tab=new");
 
@@ -60,10 +52,9 @@ const hrefOf = (orders: WaitingOrder[]) => (orders.length === 1 ? `/admin/orders
  * hasn't seen before rings, pops up and refreshes the page's numbers. If it can no longer ask
  * (signed out, no connection) it says so, because silence would look like "no orders".
  */
-export function OrderAlerts() {
+export function OrderAlerts({ pushKey }: { pushKey: string | null }) {
   const router = useRouter();
   const on = useSyncExternalStore(subscribe, isOn, () => true);
-  const allowed = useSyncExternalStore(subscribe, permission, () => "unsupported");
   const [fresh, setFresh] = useState<WaitingOrder[]>([]);
   const [problem, setProblem] = useState<"signed-out" | "offline" | null>(null);
   const seen = useRef<Set<string> | null>(null);
@@ -98,7 +89,6 @@ export function OrderAlerts() {
         if (!added.length) return;
         chime();
         router.refresh();
-        await notify(titleOf(added), hrefOf(added)).catch(() => {});
       } catch {
         if (!stopped && ++failed === 3) setProblem("offline");
       }
@@ -148,7 +138,7 @@ export function OrderAlerts() {
         }
       >
         <label className="flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-2xl bg-white px-4 font-semibold text-ink-900">
-          Ring when an order comes in
+          Ring while Admin is open
           <input
             type="checkbox"
             role="switch"
@@ -162,19 +152,13 @@ export function OrderAlerts() {
           />
         </label>
         {on && (
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="secondary" onClick={() => void wake().then(chime, () => {})}>
-              Play the sound
-            </Button>
-            {allowed === "default" && (
-              <Button type="button" onClick={() => void Notification.requestPermission().then(reread)}>
-                Also show when I’m in another tab
-              </Button>
-            )}
-          </div>
+          <Button type="button" variant="secondary" onClick={() => void wake().then(chime, () => {})}>
+            Play the sound
+          </Button>
         )}
-        {on && allowed === "denied" && <p className="text-sm text-saffron-700">Notifications are blocked for this site, so you’ll only see alerts on this page. You can allow them in the browser’s site settings.</p>}
-        <p className="text-sm text-ink-500">Works while Admin is open in this browser. After opening Admin, tap the page once so the browser lets it play sound. This setting is only for this device.</p>
+        <p className="text-sm text-ink-500">Rings while Admin is open in this browser. After opening Admin, tap the page once so the browser lets it play sound.</p>
+        {pushKey && <PushSwitch pushKey={pushKey} />}
+        <p className="text-sm text-ink-500">These settings are only for this device.</p>
       </Sheet>
       <p className="sr-only" aria-live="assertive">
         {text}

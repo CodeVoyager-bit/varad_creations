@@ -107,6 +107,7 @@ export const C = {
   priceHistory: db.collection<PriceHistoryDoc>("price_history"),
   counters: db.collection<{ _id: string; seq: number }>("counters"),
   rateLimits: db.collection<{ _id: string; count: number; expiresAt: Date }>("rate_limits"),
+  pushDevices: db.collection<{ _id?: import("mongodb").ObjectId; endpoint: string; userId: string; p256dh: string; auth: string; updatedAt: Date }>("push_devices"),
   geoCache: db.collection<{ _id: string; result: unknown; expiresAt: Date }>("geo_cache"),
   alerts: db.collection<{ _id?: import("mongodb").ObjectId; kind: string; message: string; ref?: string; resolved: boolean; at: Date }>("alerts"),
 };
@@ -205,6 +206,8 @@ const INDEXES: IndexSpec[] = [
   ["redirects", { from: 1 }, { unique: true }],
   ["price_history", { variantId: 1, at: -1 }],
   ["rate_limits", { expiresAt: 1 }, { expireAfterSeconds: 0 }],
+  ["push_devices", { endpoint: 1 }, { unique: true }],
+  ["push_devices", { userId: 1, updatedAt: -1 }],
   ["geo_cache", { expiresAt: 1 }, { expireAfterSeconds: 0 }],
   ["alerts", { resolved: 1, at: -1 }],
 ];

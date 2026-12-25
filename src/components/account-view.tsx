@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deleteAddress, updateProfile } from "@/app/actions/customer";
-import { authClient } from "@/lib/auth-client";
+import { authClient, signOut } from "@/lib/auth-client";
 import { AddressForm, type SavedAddress } from "./address-form";
 import { SupportForm } from "./order-customer";
 import { Button, Card, Field, Input, Notice } from "./ui";
@@ -139,7 +139,7 @@ export function AccountView({ user, addresses }: { user: { name: string; phone: 
         variant="ghost"
         onClick={() =>
           start(async () => {
-            await authClient.signOut();
+            await signOut();
             // full load on purpose: Next keeps recent pages mounted, which would leave this person's details for the next one
             // eslint-disable-next-line @next/next/no-location-assign-relative-destination
             window.location.assign("/");

@@ -26,7 +26,9 @@ function isTempAccessValid(u: Pick<AuthUserDoc, "role" | "partnerType" | "disabl
   return u.role === "delivery" && u.partnerType === "temporary" && !u.disabled && !!u.accessExpiresAt && new Date(u.accessExpiresAt) > now;
 }
 
+/** Signs someone out everywhere, and stops new-order notifications to their devices. */
 export async function endUserSessions(userId: string) {
+  await C.pushDevices.deleteMany({ userId });
   await C.sessions.deleteMany({ userId: { $in: [userId, ...(ObjectId.isValid(userId) ? [new ObjectId(userId)] : [])] } });
 }
 

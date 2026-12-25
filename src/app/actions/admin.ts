@@ -8,9 +8,10 @@ import { toPaise } from "@/lib/money";
 import { actorOf, requireAdmin } from "@/lib/session";
 import type { BatchStatus, CouponDoc, PolicyContent, StorefrontContent } from "@/lib/types";
 import { autoSku, quickAddProduct, saveBrand, saveCategory, saveProduct, saveRedirect, saveVariant, setProductImages } from "@/server/catalog-admin";
-import { AppError, audit } from "@/server/core";
+import { AppError, audit, rateLimit } from "@/server/core";
 import { createBatch, markDelivered, markFailed, reissueInvite, revokeBatch } from "@/server/delivery";
 import { adjustStock, moveBatch, receiveStock } from "@/server/inventory";
+import { pushTest, savePushDevice } from "@/server/push";
 import { markRestockNotified } from "@/server/restock";
 import { moderateReview } from "@/server/reviews";
 import { addAdminNote, cancelOrder, confirmOrder, markReady, proposeSubstitution, rescheduleOrder, startPacking } from "@/server/orders";
@@ -61,6 +62,15 @@ export const addAdminA = async (fd: FormData) =>
       : `${r.name} is now an admin. Ask them to open ${siteUrl}/forgot-password, enter their mobile number and set a password.`;
   });
 export const removeAdminA = async (userId: string) => admin(async (a) => (await removeAdmin(a, userId), "Admin access removed."));
+
+// ---------- new-order notifications ----------
+export const savePushDeviceA = async (subscription: unknown) => admin((a) => savePushDevice(a.id, subscription));
+export const testPushA = async (endpoint: string) =>
+  admin(async (a) => {
+    if (!(await rateLimit(`push-test:${a.id}`, 10, 600))) throw new AppError("Too many tests. Please wait a few minutes.");
+    await pushTest(a.id, String(endpoint));
+    return "Sent. It should appear in a few seconds.";
+  });
 
 // ---------- reviews ----------
 export const reviewDecision = async (id: string, approve: boolean, seenAt: string) =>

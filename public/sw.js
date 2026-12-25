@@ -13,7 +13,12 @@ self.addEventListener("fetch", (e) => {
   if (e.request.mode !== "navigate") return;
   e.respondWith(fetch(e.request).catch(() => caches.match(OFFLINE)));
 });
-// a new-order alert was tapped: bring Admin forward (its pop-up links to the order), or open the order
+// a new order, sent by the shop's server (src/server/push.ts)
+self.addEventListener("push", (e) => {
+  const m = e.data ? e.data.json() : { title: "New order" };
+  e.waitUntil(self.registration.showNotification(m.title, { body: m.body, tag: m.tag, data: { href: m.href }, icon: "/icons/192", vibrate: [200, 100, 200], requireInteraction: true }));
+});
+// tapped: bring Admin forward if it is open (its pop-up links to the order), or open the order
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   e.waitUntil(

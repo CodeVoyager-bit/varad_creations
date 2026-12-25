@@ -7,6 +7,7 @@ import { OrderAlerts } from "@/components/order-alerts";
 import { Icon, PageLoading } from "@/components/ui";
 import { C } from "@/lib/db";
 import { getSession } from "@/lib/session";
+import { pushPublicKey } from "@/server/push";
 
 export const metadata: Metadata = { title: { default: "Admin", template: "%s · Admin" }, robots: { index: false, follow: false } };
 
@@ -27,7 +28,7 @@ async function HeaderChips() {
   return (
     <div className="flex items-center gap-2">
       <StaffBrowser />
-      <OrderAlerts />
+      <OrderAlerts pushKey={pushPublicKey()} />
       <Link href="/admin" aria-label={todo ? `${todo} items need attention` : "Nothing needs attention"} className="relative grid size-11 place-items-center rounded-full bg-white text-ink-700 ring-1 ring-black/5 hover:text-ink-900">
         <Icon name="bell" className="size-5" />
         {todo > 0 && <span className="absolute right-1.5 top-1.5 grid min-w-5 place-items-center rounded-full bg-burgundy-600 px-1 text-[11px] font-bold text-white">{todo}</span>}
