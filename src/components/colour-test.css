@@ -1,0 +1,18 @@
+/* TEST ONLY, see colour-test.tsx */
+[data-colour="blue"] {
+  --color-burgundy-50: #eef3fb;
+  --color-burgundy-100: #d6e1f4;
+  --color-burgundy-500: #3a62b8;
+  --color-burgundy-600: #2f52a0;
+  --color-burgundy-700: #264384;
+  --color-burgundy-800: #1c3366;
+  --color-chart: #4c74c9;
+  & .via-\[\#a63a2c\] { background-image: linear-gradient(to bottom right, #264384, #4c74c9); }
+}
+[data-colour="red"] {
+  & [fill="#2f52a0"] { fill: #861c30; }
+  & [stroke="#2f52a0"] { stroke: #861c30; }
+  & img[src*="varad-logo"] { content: url("/brand/test-red-logo.svg"); }
+  & img[src*="varad-round"] { content: url("/brand/test-red-round.svg"); }
+  & .bg-\[\#eef3fb\] { background: #fbeef0; }
+}
