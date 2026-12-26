@@ -30,6 +30,8 @@
   --color-leaf-700: #176b34;
   --color-danger-50: #fdeeec;
   --color-danger-600: #c0392b;
+  --color-info-50: #ecf2fc; /* information that isn't an error: the logo's blue, well away from danger's red */
+  --color-info-700: #2a4a91;
 
   --color-chart: #b5475d; /* single-series data mark; validated: L in band, >=3:1 on white */
   --color-canvas: #f1f1ee; /* admin canvas behind white panels */

@@ -37,22 +37,70 @@ const installEnv = () => {
   return /iphone|ipad|ipod/i.test(navigator.userAgent) && !/crios|fxios|edgios/i.test(navigator.userAgent) ? "ios-safari" : "other";
 };
 
+/** The browser hands out its install prompt once per page load and it works once, so the card and the footer share it. */
+let installEvt: InstallEvent | null = null;
+const installSubs = new Set<() => void>();
+const setInstallEvt = (e: InstallEvent | null) => {
+  installEvt = e;
+  installSubs.forEach((f) => f());
+};
+if (typeof window !== "undefined")
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    setInstallEvt(e as InstallEvent);
+  });
+const subInstall = (f: () => void) => {
+  installSubs.add(f);
+  return () => void installSubs.delete(f);
+};
+const useInstall = () => ({
+  env: useSyncExternalStore(subInstall, installEnv, () => null),
+  evt: useSyncExternalStore(subInstall, () => installEvt, () => null),
+});
+const runInstall = async (evt: InstallEvent) => {
+  setInstallEvt(null);
+  await evt.prompt();
+};
+
+const IosSteps = () => (
+  <>
+    Tap <Icon name="share" className="inline size-4 align-[-3px]" /> Share, then “Add to Home Screen”. On newer iPhones: Safari’s menu, Share, View More.
+  </>
+);
+
+/** Footer link to install the store as an app: always there (unless already in the app), with the steps where the browser has no prompt. */
+export function InstallLink() {
+  const { env, evt } = useInstall();
+  if (env === "standalone") return null;
+  const row = "flex min-h-11 w-full cursor-pointer items-center gap-2 text-left hover:text-burgundy-700 hover:underline";
+  const label = (
+    <>
+      <Icon name="download" className="size-4 text-burgundy-600" /> Get the app
+    </>
+  );
+  if (evt)
+    return (
+      <button type="button" onClick={() => runInstall(evt)} className={row}>
+        {label}
+      </button>
+    );
+  return (
+    <details>
+      <summary className={cx(row, "list-none [&::-webkit-details-marker]:hidden")}>{label}</summary>
+      <p className="pb-2 pl-6 text-ink-500">
+        {/iphone|ipad|ipod/i.test(env === null ? "" : navigator.userAgent) ? <IosSteps /> : "Open your browser’s menu and choose “Install app” or “Add to Home screen”. Not there? Open this site in Chrome."}
+      </p>
+    </details>
+  );
+}
+
 /**
  * Home-page card to install the store as an app (it's a PWA). Chrome/Edge/Android offer a real
  * install prompt; iPhone Safari gets the two-tap instructions. Hidden once installed or dismissed.
  */
 export function InstallApp({ name }: { name: string }) {
-  const env = useSyncExternalStore(() => () => {}, installEnv, () => null);
-  const [evt, setEvt] = useState<InstallEvent | null>(null);
+  const { env, evt } = useInstall();
   const [closed, setClosed] = useState(false);
-  useEffect(() => {
-    const on = (e: Event) => {
-      e.preventDefault();
-      setEvt(e as InstallEvent);
-    };
-    window.addEventListener("beforeinstallprompt", on);
-    return () => window.removeEventListener("beforeinstallprompt", on);
-  }, []);
   if (closed || !env || env === "standalone" || env === "dismissed" || (!evt && env !== "ios-safari")) return null;
   const dismiss = () => {
     try {
@@ -70,20 +118,14 @@ export function InstallApp({ name }: { name: string }) {
             {evt ? (
               "Opens straight from your home screen — no app store needed."
             ) : (
-              <>
-                Tap <Icon name="share" className="inline size-4 align-[-3px]" /> Share, then “Add to Home Screen”. On newer iPhones: Safari’s menu, Share, View More.
-              </>
+              <IosSteps />
             )}
           </span>
         </p>
         {evt && (
           <button
             type="button"
-            onClick={async () => {
-              await evt.prompt();
-              await evt.userChoice;
-              setEvt(null);
-            }}
+            onClick={() => runInstall(evt)}
             className="h-9 shrink-0 cursor-pointer rounded-xl bg-burgundy-600 px-3.5 text-sm font-semibold text-white hover:bg-burgundy-700"
           >
             Install

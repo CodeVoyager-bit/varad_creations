@@ -5,6 +5,7 @@ import { Analytics } from "@/components/analytics";
 import { Logo, RoundLogo } from "@/components/logo";
 import { SearchBox } from "@/components/search-box";
 import { AccountMenu, BottomNav, CartBar, CartButton, DesktopNav, LocationPill } from "@/components/shop-chrome";
+import { InstallLink } from "@/components/shopper-extras";
 import { Icon } from "@/components/ui";
 import { Skyline } from "@/components/skyline";
 import { pauseNotice } from "@/lib/settings-defaults";
@@ -118,6 +119,7 @@ async function Footer({ s }: { s: PublicSettings }) {
               <Icon name="pin" className="size-4 text-burgundy-600" /> Find the shop on Google Maps
             </a>
           )}
+          <InstallLink />
           <p className="pt-1 text-xs text-ink-500">Delivering across {s.service.areasLabel}. Delivery within {s.delivery.windowHours} hours of order confirmation.</p>
         </div>
       </div>

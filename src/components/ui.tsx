@@ -50,7 +50,7 @@ const toneClass: Record<Tone, string> = {
   warn: "bg-saffron-100 text-saffron-700",
   good: "bg-leaf-100 text-leaf-700",
   bad: "bg-danger-50 text-danger-600",
-  info: "bg-burgundy-50 text-burgundy-700",
+  info: "bg-info-50 text-info-700",
 };
 
 export function Badge({ tone = "neutral", children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
@@ -211,6 +211,7 @@ const paths = {
   alert: <path d="M12 3 2 20h20zM12 10v4M12 17h.01" />,
   logout: <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />,
   upload: <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />,
+  download: <path d="M12 4v12M7 11l5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />,
   refresh: <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />,
   locate: <path d="M12 19a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM12 3v2M12 19v2M3 12h2M19 12h2M12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />,
   gift: <path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.5-5-1.2C7 7 9 7 12 7zM12 7c1.5-3 5-3.5 5-1.2C17 7 15 7 12 7z" />,
