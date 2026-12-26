@@ -59,6 +59,9 @@ const nextConfig: NextConfig = {
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
         ],
       },
+      // Next's own header lets a browser show its old copy of a page for 23 hours, which is meant for a CDN: phones
+      // kept opening the version from before an update. Now they ask first (a page that is still the same isn't sent again).
+      { source: "/((?!_next/|uploads/|api/|search-index|.*\\.).*)", headers: [{ key: "Cache-Control", value: "public, max-age=0, must-revalidate" }] },
       ...["/admin/:path*", "/delivery/:path*", "/account/:path*", "/orders/:path*", "/checkout", "/cart", "/api/:path*"].map(
         (source) => ({ source, headers: privateNoStore }),
       ),
