@@ -225,6 +225,8 @@ export interface Pricing {
   discountPaise: number;
   discountedSubtotalPaise: number;
   deliveryFeePaise: number;
+  /** UPI orders: the few paise taken off the total so that no two open orders ask for the same amount. */
+  roundOffPaise?: number;
   totalPaise: number;
   couponCode?: string;
   couponId?: ObjectId;

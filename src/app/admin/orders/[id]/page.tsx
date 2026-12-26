@@ -7,23 +7,21 @@ import {
   adminDelivered,
   adminFailed,
   beginPacking,
-  clarifyPayment,
-  noPayment,
   orderNote,
   orderReady,
   proposeSub,
   refundDone,
   refundStart,
   reschedule,
-  verifyPayment,
 } from "@/app/actions/admin";
 import { ActionButton, ActionForm, Disclosure, QuickPick } from "@/components/admin-ui";
 import { addressLines, Bill, ItemList, StatusBadges } from "@/components/order-bits";
-import { Button, Card, Field, fmtDate, Icon, Input, Notice, Select, Textarea, Choice } from "@/components/ui";
+import { UpiDecision } from "@/components/upi-check";
+import { Button, Card, Field, fmtDate, Icon, Input, Notice, Select, Choice } from "@/components/ui";
 import { C, plain } from "@/lib/db";
 import { rupees } from "@/lib/money";
 import { orderUpdateMessages } from "@/lib/order-messages";
-import { canMoveOrder, ORDER_LABEL } from "@/lib/order-rules";
+import { canMoveOrder, isLapsedUpi, ORDER_LABEL } from "@/lib/order-rules";
 import { requireAdmin } from "@/lib/session";
 import { siteUrl } from "@/lib/site";
 import { FAILURE_REASONS } from "@/server/delivery";
@@ -94,65 +92,27 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
               <div className="space-y-3 rounded-xl border border-saffron-400 bg-saffron-50 p-3">
                 <p className="text-sm">
                   {o.paymentStatus === "verification_pending" ? (
-                    <>
-                      Customer submitted UTR <b className="font-mono">{o.upi?.reference}</b> at {fmtDate(o.upi?.submittedAt)}.
-                    </>
+                    <>The customer says they paid, {fmtDate(o.upi?.submittedAt)}{o.upi?.reference && <>, UTR <b className="font-mono">{o.upi.reference}</b></>}.</>
                   ) : (
-                    <>No payment reference submitted yet{o.paymentDeadline ? ` (window ends ${fmtDate(o.paymentDeadline)})` : ""}.</>
+                    <>The customer hasn’t said they paid{o.paymentDeadline ? ` (time to pay ends ${fmtDate(o.paymentDeadline)})` : ""}.</>
                   )}{" "}
-                  Check your bank / UPI app for {rupees(o.pricing.totalPaise)} before confirming.
+                  Look for exactly <b>{rupees(o.pricing.totalPaise)}</b> in your bank or UPI app.
                 </p>
                 {proof && (
                   <a href={proof} target="_blank" rel="noopener" className="text-sm font-semibold text-burgundy-700 underline">
                     View customer’s screenshot (link expires in 10 min)
                   </a>
                 )}
-                <ActionForm action={verifyPayment.bind(null, o._id)} confirm="Confirm you have seen this money in the business account." className="grid gap-2 sm:grid-cols-3">
-                  <Field label="Amount received (₹)">
-                    <Input name="amount" defaultValue={(o.pricing.totalPaise / 100).toFixed(2)} inputMode="decimal" required />
-                  </Field>
-                  <Field label="Note (optional)" className="sm:col-span-2">
-                    <Input name="note" placeholder="e.g. seen in HDFC statement" />
-                  </Field>
-                  <div className="sm:col-span-3">
-                    <QuickPick name="note" options={["Seen in bank statement", "Seen in UPI app"]} />
-                  </div>
-                  <label className="flex items-center gap-2 text-sm sm:col-span-2">
-                    <input type="checkbox" name="accept" defaultChecked className="accent-burgundy-600" /> Also accept the order (starts the {settings.delivery.windowHours}-hour window)
-                  </label>
-                  <Button variant="success" className="sm:col-span-3 sm:justify-self-start">
-                    Mark payment received
-                  </Button>
-                </ActionForm>
-                {o.paymentStatus === "verification_pending" && (
-                  <Disclosure label="Payment not found? Ask the customer">
-                    <ActionForm action={clarifyPayment.bind(null, o._id)} className="space-y-2">
-                      <Textarea name="message" required defaultValue="We couldn't find this payment. Please check the UTR and amount, or share a screenshot." />
-                      <Button size="sm">Send to customer</Button>
-                    </ActionForm>
-                  </Disclosure>
-                )}
+                <UpiDecision o={o} />
+                <p className="text-xs text-ink-500">Confirming starts the {settings.delivery.windowHours}-hour delivery window.</p>
               </div>
             )}
             {o.status === "cancelled" && o.paymentMethod === "upi" && ["verification_pending", "void", "awaiting_payment"].includes(o.paymentStatus) && (
               <div className="space-y-2 rounded-xl bg-cream-100 p-3 text-sm">
-                <p>If money for this cancelled order reached your account, record it — a refund will be opened.</p>
-                <ActionForm action={verifyPayment.bind(null, o._id)} confirm="Record money received for a cancelled order and open a refund?" className="flex flex-wrap items-end gap-2">
-                  <Field label="Amount (₹)">
-                    <Input name="amount" defaultValue={(o.pricing.totalPaise / 100).toFixed(2)} className="w-32" />
-                  </Field>
-                  <Button size="sm" variant="secondary">
-                    Record late payment
-                  </Button>
-                </ActionForm>
-                {o.paymentStatus === "verification_pending" && (
-                  <ActionForm action={noPayment.bind(null, o._id)} className="flex flex-wrap gap-2">
-                    <Input name="note" placeholder="Checked: no payment received" />
-                    <Button size="sm" variant="ghost">
-                      No payment
-                    </Button>
-                  </ActionForm>
-                )}
+                <p>
+                  {isLapsedUpi(o) ? "Cancelled because the time to pay ended." : "This order was cancelled."} If exactly {rupees(o.pricing.totalPaise)} reached your account, record it here.
+                </p>
+                <UpiDecision o={o} />
               </div>
             )}
             <div className="flex flex-wrap gap-2">

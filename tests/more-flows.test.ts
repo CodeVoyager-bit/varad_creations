@@ -63,7 +63,7 @@ describe("substitution", () => {
     await decideSubstitution(s.actor, id, true);
     const after = await C.orders.findOne({ _id: o._id });
     expect(after!.items[0].variantId.toHexString()).toBe(small);
-    expect(after!.pricing.totalPaise).toBe(50000 + 5000); // ₹500 + ₹50 delivery (below ₹600)
+    expect(after!.pricing.totalPaise).toBe(50000 + 5000 - 1); // ₹500 + ₹50 delivery (below ₹600), and the paisa this UPI order had off stays off
     expect(after!.paymentStatus).toBe("refund_pending");
     expect(after!.refundPendingPaise).toBe(80000 - 55000);
     expect(await C.variants.findOne({ _id: new ObjectId(big) })).toMatchObject({ available: 5, reserved: 0 });

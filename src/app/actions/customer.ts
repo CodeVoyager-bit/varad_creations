@@ -170,7 +170,7 @@ export async function submitPayment(form: FormData) {
   const user = await requireUser();
   return run(async () => {
     const id = String(form.get("orderId"));
-    const reference = String(form.get("reference") ?? "");
+    const reference = String(form.get("reference") ?? "") || undefined;
     if (!(await rateLimit(`upi-ref:${user.id}`, 10, 600))) throw new AppError("Too many attempts. Please wait a few minutes.");
     const own = ObjectId.isValid(id) && (await C.orders.findOne({ _id: new ObjectId(id), userId: user.id }, { projection: { _id: 1 } }));
     if (!own) throw new AppError("Order not found.");

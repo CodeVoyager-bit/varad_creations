@@ -1,8 +1,10 @@
 import { ObjectId } from "mongodb";
 import { C, withTxn } from "@/lib/db";
-import { canMovePayment, PAYMENT_LABEL } from "@/lib/order-rules";
+import { rupees } from "@/lib/money";
+import { canMovePayment, isLapsedUpi, PAYMENT_LABEL } from "@/lib/order-rules";
 import type { OrderDoc, PaymentStatus } from "@/lib/types";
 import { addHours, AppError, audit, type Actor } from "./core";
+import { reserveLines, StockError } from "./inventory";
 import { confirmOrder, lapseIfDue, ledger } from "./orders";
 import { loadSettings } from "./settings";
 
@@ -24,65 +26,118 @@ const find = async (id: string, filter: Record<string, unknown> = {}) => {
   return o;
 };
 
-/** Customer says they paid. This never marks the order paid. */
-export async function submitUpiReference(actor: Actor, id: string, i: { reference: string; proofFileId?: string }) {
-  const ref = i.reference.trim().toUpperCase();
-  if (!/^[A-Z0-9]{6,35}$/.test(ref)) throw new AppError("Enter the UPI transaction ID / UTR exactly as shown in your UPI app.");
+const utr = (raw?: string) => {
+  const ref = (raw ?? "").replace(/\s/g, "").toUpperCase();
+  if (ref && !/^[A-Z0-9]{6,35}$/.test(ref)) throw new AppError("Enter the UPI transaction ID / UTR exactly as shown in the UPI app.");
+  return ref || undefined;
+};
+
+/** Customer says they paid. This never marks the order paid. The transaction ID helps but isn't needed: the amount is the order's own. */
+export async function submitUpiReference(actor: Actor, id: string, i: { reference?: string; proofFileId?: string }) {
+  const ref = utr(i.reference);
   await lapseIfDue(id);
   const o = await find(id, { userId: actor.id });
   if (o.paymentMethod !== "upi") throw new AppError("This order is not a UPI order.");
-  if (o.status === "cancelled") throw new AppError("This order was cancelled. If you already paid, please raise a payment support request with your UTR.");
-  if (o.paymentStatus === "verification_pending" && o.upi?.reference === ref) return;
-  if (!["awaiting_payment", "verification_pending"].includes(o.paymentStatus)) throw new AppError("Payment details can't be changed now.");
+  const late = isLapsedUpi(o);
+  if (o.status === "cancelled" && !late) throw new AppError("This order was cancelled. If you already paid, please raise a payment support request with your UTR.");
+  if (o.paymentStatus === "verification_pending" && !i.proofFileId && (!ref || o.upi?.reference === ref)) return;
+  if (!late && !["awaiting_payment", "verification_pending"].includes(o.paymentStatus)) throw new AppError("Payment details can't be changed now.");
   const settings = await loadSettings();
   const now = new Date();
   const hold = addHours(now, settings.delivery.verificationHoldHours);
   const set: Record<string, unknown> = {
-    "upi.reference": ref,
+    ...(ref ? { "upi.reference": ref } : {}),
     "upi.submittedAt": now,
     "upi.clarification": null,
     ...(i.proofFileId ? { "upi.proofFileId": new ObjectId(i.proofFileId) } : {}),
+    ...(late ? { exception: `The payment window ended and the order was cancelled, but the customer says they paid ${rupees(o.pricing.totalPaise)}. Check the account.` } : {}),
   };
   // keep stock held while the shop verifies
   if (o.stock === "reserved" && (!o.reservationExpiresAt || o.reservationExpiresAt < hold)) set.reservationExpiresAt = hold;
   const to = "verification_pending";
   if (o.paymentStatus === to) {
     await C.orders.updateOne({ _id: o._id, paymentStatus: to }, { $set: { ...set, updatedAt: now } });
-  } else await setPayment(o, to, set, "UPI reference submitted — verification pending", actor);
+  } else await setPayment(o, to, set, "Customer says they have paid — checking payment", actor);
   await ledger(o, { type: "upi_reference_submitted", amountPaise: o.pricing.totalPaise, method: "upi", reference: ref, by: actor.id, byRole: "customer" });
 }
 
-/** Admin confirms the money is actually in the bank/UPI account. */
-export async function verifyUpiPayment(actor: Actor, id: string, i: { amountPaise: number; note?: string; accept?: boolean }) {
+/** The money for a lapsed order turned up: put it back as placed and paid, holding its stock and coupon again. */
+async function reopenPaid(actor: Actor, o: OrderDoc, set: Record<string, unknown>, verified: Parameters<typeof ledger>[1]) {
+  const now = new Date();
+  const hold = addHours(now, (await loadSettings()).delivery.verificationHoldHours);
+  try {
+    await withTxn(async (s) => {
+      // the one way out of "cancelled", so it isn't in ORDER_FLOW where any caller could take it
+      const r = await C.orders.updateOne(
+        { _id: o._id, status: "cancelled", paymentStatus: o.paymentStatus },
+        {
+          $set: { ...set, status: "placed", paymentStatus: "paid", stock: "reserved", reservationExpiresAt: hold, exception: null, updatedAt: now },
+          $unset: { cancelReason: "", cancelledBy: "" },
+          $push: { timeline: { at: now, event: "Payment verified — order brought back", by: actor.name ?? actor.role } },
+        },
+        { session: s },
+      );
+      if (!r.modifiedCount) throw new AppError("This order was just updated elsewhere. Refresh and try again.", "conflict");
+      await reserveLines(o.items, o._id, s);
+      if (o.pricing.couponId) {
+        const c = await C.couponRedemptions.updateOne({ orderId: o._id, status: "released" }, { $set: { status: "active" } }, { session: s });
+        if (c.modifiedCount) await C.coupons.updateOne({ _id: o.pricing.couponId }, { $inc: { usedCount: 1 } }, { session: s });
+      }
+      await ledger(o, verified, s);
+    });
+  } catch (e) {
+    if (e instanceof StockError) throw new AppError("Not enough stock is left to bring this order back. Record the payment and refund it instead, or add stock first.");
+    throw e;
+  }
+}
+
+/**
+ * Admin confirms the money is actually in the bank/UPI account. For an order cancelled when its window ended,
+ * `reopen` brings it back (stock permitting); without it the money is recorded and a refund opened.
+ */
+export async function verifyUpiPayment(actor: Actor, id: string, i: { amountPaise: number; note?: string; accept?: boolean; reference?: string; reopen?: boolean }) {
   await lapseIfDue(id);
   const o = await find(id);
   if (o.paymentMethod !== "upi") throw new AppError("Not a UPI order.");
-  if (i.amountPaise !== o.pricing.totalPaise)
-    throw new AppError("The received amount must match the order total. If it differs, request clarification from the customer instead.");
+  // someone who types the amount themselves may send the round total: that is still this order's money
+  const full = o.pricing.totalPaise + (o.pricing.roundOffPaise ?? 0);
+  if (i.amountPaise < o.pricing.totalPaise || i.amountPaise > full)
+    throw new AppError(`The received amount must match the order: ${rupees(o.pricing.totalPaise)}. If it differs, ask the customer instead.`);
+  if (o.status === "cancelled" && i.reopen && !isLapsedUpi(o)) throw new AppError("Only an order cancelled because its payment window ended can be brought back.");
+  const reference = utr(i.reference) ?? o.upi?.reference;
   // one bank credit must not confirm two orders
-  const reused = o.upi?.reference && (await C.paymentEvents.findOne({ type: "upi_verified", reference: o.upi.reference, orderId: { $ne: o._id } }));
-  if (reused) throw new AppError(`UPI transaction ${o.upi!.reference} already confirmed order ${reused.orderNumber}. Ask the customer for the right transaction ID.`);
+  const reused = reference && (await C.paymentEvents.findOne({ type: "upi_verified", reference, orderId: { $ne: o._id } }));
+  if (reused) throw new AppError(`UPI transaction ${reference} already confirmed order ${reused.orderNumber}. Ask the customer for the right transaction ID.`);
   const now = new Date();
-  const set = { amountReceivedPaise: i.amountPaise, "upi.verifiedBy": actor.id, "upi.verifiedAt": now };
-  await withTxn(async (s) => {
-    if (o.status === "cancelled") {
-      // money arrived for an order that no longer exists: record it and open a refund
-      if (!["void", "verification_pending", "awaiting_payment"].includes(o.paymentStatus)) throw new AppError("Payment already recorded.");
-      const r = await C.orders.updateOne(
-        { _id: o._id, paymentStatus: o.paymentStatus },
-        { $set: { ...set, paymentStatus: "refund_pending", refundPendingPaise: i.amountPaise, exception: null }, $push: { timeline: { at: now, event: "Late payment received — refund opened", by: actor.name } } },
-        { session: s },
-      );
-      if (!r.modifiedCount) throw new AppError("Payment already recorded.");
-      await ledger(o, { type: "upi_verified", amountPaise: i.amountPaise, method: "upi", reference: o.upi?.reference, note: i.note, by: actor.id, byRole: "admin" }, s);
-      await ledger(o, { type: "refund_initiated", amountPaise: i.amountPaise, by: actor.id, byRole: "admin", note: "Payment received after cancellation" }, s);
-      return;
-    }
-    await setPayment(o, "paid", set, "Payment verified", actor, s);
-    await ledger(o, { type: "upi_verified", amountPaise: i.amountPaise, method: "upi", reference: o.upi?.reference, note: i.note, by: actor.id, byRole: "admin" }, s);
-  });
-  await audit(actor, "payment.verify", "order", id, `UPI ${o.upi?.reference ?? "(no ref)"} ₹${i.amountPaise / 100}`);
-  if (i.accept && o.status === "placed") await confirmOrder(actor, id);
+  const set = {
+    amountReceivedPaise: i.amountPaise,
+    "upi.verifiedBy": actor.id,
+    "upi.verifiedAt": now,
+    ...(reference ? { "upi.reference": reference } : {}),
+    ...(i.amountPaise > o.pricing.totalPaise ? { "pricing.totalPaise": i.amountPaise, "pricing.roundOffPaise": full - i.amountPaise } : {}), // the bill says what was paid
+  };
+  const verified = { type: "upi_verified", amountPaise: i.amountPaise, method: "upi", reference, note: i.note, by: actor.id, byRole: "admin" } as const;
+  if (o.status === "cancelled" && i.reopen) await reopenPaid(actor, o, set, verified);
+  else
+    await withTxn(async (s) => {
+      if (o.status === "cancelled") {
+        // money arrived for an order that no longer exists: record it and open a refund
+        if (!["void", "verification_pending", "awaiting_payment"].includes(o.paymentStatus)) throw new AppError("Payment already recorded.");
+        const r = await C.orders.updateOne(
+          { _id: o._id, paymentStatus: o.paymentStatus },
+          { $set: { ...set, paymentStatus: "refund_pending", refundPendingPaise: i.amountPaise, exception: null }, $push: { timeline: { at: now, event: "Late payment received — refund opened", by: actor.name } } },
+          { session: s },
+        );
+        if (!r.modifiedCount) throw new AppError("Payment already recorded.");
+        await ledger(o, verified, s);
+        await ledger(o, { type: "refund_initiated", amountPaise: i.amountPaise, by: actor.id, byRole: "admin", note: "Payment received after cancellation" }, s);
+        return;
+      }
+      await setPayment(o, "paid", set, "Payment verified", actor, s);
+      await ledger(o, verified, s);
+    });
+  await audit(actor, "payment.verify", "order", id, `UPI ${reference ?? "(no ref)"} ₹${i.amountPaise / 100}`);
+  if (i.accept && (o.status === "placed" || i.reopen)) await confirmOrder(actor, id);
 }
 
 export async function requestClarification(actor: Actor, id: string, message: string) {

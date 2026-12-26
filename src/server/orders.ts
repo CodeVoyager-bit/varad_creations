@@ -133,6 +133,26 @@ export interface PlaceOrderInput {
   customerNote?: string;
 }
 
+const AMOUNT_HELD_DAYS = 7;
+/**
+ * A bank credit shows an amount but not reliably an order number, and two orders can both come to ₹450. So each
+ * UPI order asks for its own amount, 1 to 99 paise under the total: ₹449.99, ₹449.98… Never over it: nobody pays
+ * more than the checkout showed. Two checkouts at once can't pick the same one, because both also write the order
+ * counter, so MongoDB makes the second start again and see the first.
+ * ponytail: past 99 same-total orders in a week the amount repeats; the UTR and order number still tell them apart.
+ */
+async function ownUpiAmount(totalPaise: number, now: Date, s: ClientSession) {
+  const taken = await C.orders
+    .find(
+      { paymentMethod: "upi", "pricing.totalPaise": { $gt: totalPaise - 100, $lt: totalPaise }, createdAt: { $gte: addHours(now, -24 * AMOUNT_HELD_DAYS) } },
+      { projection: { "pricing.totalPaise": 1 }, session: s },
+    )
+    .toArray();
+  const used = new Set(taken.map((o) => o.pricing.totalPaise));
+  for (let p = totalPaise - 1; p > totalPaise - 100 && p >= 100; p--) if (!used.has(p)) return p;
+  return totalPaise;
+}
+
 export async function placeOrder(user: { id: string; name: string }, input: PlaceOrderInput): Promise<OrderDoc> {
   const existing = await C.orders.findOne({ userId: user.id, idempotencyKey: input.idempotencyKey });
   if (existing) return existing;
@@ -171,6 +191,7 @@ export async function placeOrder(user: { id: string; name: string }, input: Plac
 
       const upi = input.paymentMethod === "upi";
       const deadline = upi ? addMinutes(now, settings.delivery.upiPaymentMinutes) : null;
+      const totalPaise = upi ? await ownUpiAmount(quote.totalPaise, now, s) : quote.totalPaise;
       const items: OrderItem[] = priced.map(({ view }, i) => ({
         productId: new ObjectId(view.productId),
         variantId: new ObjectId(view.variantId),
@@ -195,7 +216,8 @@ export async function placeOrder(user: { id: string; name: string }, input: Plac
           discountPaise: quote.discountPaise,
           discountedSubtotalPaise: quote.discountedSubtotalPaise,
           deliveryFeePaise: quote.deliveryFeePaise,
-          totalPaise: quote.totalPaise,
+          ...(totalPaise < quote.totalPaise ? { roundOffPaise: quote.totalPaise - totalPaise } : {}),
+          totalPaise,
           ...(couponDoc && quote.coupon?.ok ? { couponCode: couponDoc.code, couponId: couponDoc._id } : {}),
         },
         address: {
@@ -223,7 +245,7 @@ export async function placeOrder(user: { id: string; name: string }, input: Plac
         delivery: { attempts: [] },
         customerNote: input.customerNote?.slice(0, 300) || undefined,
         adminNotes: [],
-        timeline: [{ at: now, event: "Order placed", by: user.name }],
+        timeline: [{ at: now, event: upi ? "Order received — waiting for payment" : "Order placed", by: user.name }],
         createdAt: now,
         updatedAt: now,
       };
@@ -475,14 +497,17 @@ export async function proposeSubstitution(actor: Actor, id: string, changes: { i
     : undefined;
   const q = priceCart(lines, { feePaise: settings.delivery.feePaise, freeAbovePaise: settings.delivery.freeAbovePaise }, cr);
   const paidNet = o.amountReceivedPaise - o.refundedPaise - o.refundPendingPaise;
-  if (o.paymentMethod === "upi" && q.totalPaise > paidNet) throw new AppError("This substitution costs more than the customer paid. Call the customer, or cancel and refund instead.");
+  const roundOff = o.pricing.roundOffPaise ?? 0; // the paise stay off, or an even swap would look unpaid
+  const newTotal = q.totalPaise - roundOff;
+  if (o.paymentMethod === "upi" && newTotal > paidNet) throw new AppError("This substitution costs more than the customer paid. Call the customer, or cancel and refund instead.");
 
   const pricing: Pricing = {
     subtotalPaise: q.subtotalPaise,
     discountPaise: q.discountPaise,
     discountedSubtotalPaise: q.discountedSubtotalPaise,
     deliveryFeePaise: q.deliveryFeePaise,
-    totalPaise: q.totalPaise,
+    ...(roundOff ? { roundOffPaise: roundOff } : {}),
+    totalPaise: newTotal,
     ...(cr?.ok ? { couponCode: o.pricing.couponCode, couponId: o.pricing.couponId } : {}),
   };
   const newItems = kept.map((i, k) => ({ ...i, lineTotalPaise: i.unitPricePaise * i.qty, discountPaise: q.lineDiscounts[k] }));

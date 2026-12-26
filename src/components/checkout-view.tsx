@@ -39,7 +39,7 @@ export function CheckoutView({ addresses, user, windowHours, upiMinutes, upiRead
         customerNote: note || undefined,
       }).catch((e) => {
         if (!(e instanceof TypeError) && navigator.onLine) throw e;
-        return { ok: false as const, error: "No connection. Tap Place order again when you're back online — it won't create a second order.", code: "offline" };
+        return { ok: false as const, error: "No connection. Tap the button again when you're back online — it won't create a second order.", code: "offline" };
       });
       if (!r.ok) {
         setErr(r.error);
@@ -97,9 +97,9 @@ export function CheckoutView({ addresses, user, windowHours, upiMinutes, upiRead
             <label className={cx("flex cursor-pointer gap-3 rounded-xl border-2 p-3", method === "upi" ? "border-burgundy-600 bg-burgundy-50/50" : "border-cream-200")}>
               <input type="radio" name="pay" className="mt-1 accent-burgundy-600" checked={method === "upi"} onChange={() => setMethod("upi")} />
               <span className="text-sm">
-                <b>UPI</b> (any UPI app)
+                <b>UPI</b> (Google Pay, PhonePe, Paytm or any other)
                 <span className="block text-ink-500">
-                  After placing the order you’ll see our UPI QR and payment link. Pay within {upiMinutes} minutes and enter your UPI transaction ID. We confirm your order once we see the payment in our account.
+                  Next, choose your app and pay within {upiMinutes} minutes. We check the payment ourselves, then confirm your order. We take a few paise off your total so we can tell which payment is yours.
                 </span>
               </span>
             </label>
@@ -148,7 +148,7 @@ export function CheckoutView({ addresses, user, windowHours, upiMinutes, upiRead
           )}
         </section>
         <p className="text-xs text-ink-500">
-          Delivery within {windowHours} hours of order confirmation. {method === "upi" ? "For UPI, confirmation follows payment verification." : "COD orders are confirmed by the shop after you place them."}
+          Delivery within {windowHours} hours of order confirmation. {method === "upi" ? "For UPI, we confirm once we see your payment." : "COD orders are confirmed by the shop after you place them."}
         </p>
         {/* stays reachable above the bottom nav on phones */}
         <div className="fixed inset-x-0 bottom-[calc(3.5rem+var(--safe-bottom))] z-20 border-t border-cream-300 bg-cream-50/95 px-4 py-2 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
@@ -162,7 +162,7 @@ export function CheckoutView({ addresses, user, windowHours, upiMinutes, upiRead
           )}
           {err && <Notice tone="bad">{err}</Notice>}
           <Button size="lg" block onClick={place} disabled={paused || placing || quoting || !q || !addressId || adding || !!issues}>
-            {paused ? "Not taking orders right now" : placing ? "Placing order…" : q ? `Place order · ${rupees(q.quote.totalPaise)}` : "Place order"}
+            {paused ? "Not taking orders right now" : placing ? (method === "upi" ? "Opening payment…" : "Placing order…") : `${method === "upi" ? "Continue to pay" : "Place order"}${q ? ` · ${rupees(q.quote.totalPaise)}` : ""}`}
           </Button>
         </div>
       </aside>

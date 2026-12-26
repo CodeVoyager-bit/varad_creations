@@ -134,7 +134,7 @@ export default async function Settings() {
         </Card>
         <Card className="grid gap-3 p-4 sm:grid-cols-2">
           <h2 className="font-semibold sm:col-span-2">UPI payee (shown to customers on the payment screen)</h2>
-          <Field label="UPI ID (VPA)" hint="Must be the business account you check for payments.">
+          <Field label="UPI ID (VPA)" hint="Use a business UPI ID (Google Pay for Business, PhonePe Business, Paytm for Business). UPI apps often refuse website payments to a personal one.">
             <Input name="upiVpa" defaultValue={s.upi.vpa} placeholder="name@bank" />
           </Field>
           <Field label="Payee name (as shown in UPI apps)">

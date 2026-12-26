@@ -4,15 +4,16 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ObjectId } from "mongodb";
 import { addressLines, Bill, ItemList, StatusBadges, Tracker } from "@/components/order-bits";
-import { CancelOrder, CopyText, Countdown, PaymentForm, SubstitutionDecision, SupportForm } from "@/components/order-customer";
+import { CancelOrder, Countdown, PaymentForm, SubstitutionDecision, SupportForm } from "@/components/order-customer";
+import { UpiPay } from "@/components/upi-pay";
 import { Badge, ButtonLink, Card, fmtDate, Notice, PageLoading } from "@/components/ui";
 import { C, plain } from "@/lib/db";
 import { rupees } from "@/lib/money";
-import { CUSTOMER_CANCELLABLE } from "@/lib/order-rules";
+import { CUSTOMER_CANCELLABLE, isLapsedUpi, isUnconfirmedUpi } from "@/lib/order-rules";
 import { requireUser } from "@/lib/session";
 import { lapseIfDue } from "@/server/orders";
 import { loadSettings } from "@/server/settings";
-import { upiLink, upiQrSvg } from "@/server/upi";
+import { upiLink, upiQrPng } from "@/server/upi";
 import { RateItems } from "@/components/reviews";
 import { AutoRefresh, ReorderButton } from "@/components/shopper-extras";
 import { PushSwitch } from "@/components/push-switch";
@@ -32,7 +33,8 @@ export default function OrderPage(props: PageProps<"/orders/[id]">) {
 
 async function OrderDetail({ params, searchParams }: PageProps<"/orders/[id]">) {
   const { id } = await params;
-  const placed = (await searchParams).placed === "1";
+  const { placed: justPlaced, noapp } = await searchParams;
+  const placed = justPlaced === "1";
   const user = await requireUser(`/orders/${id}`);
   if (!ObjectId.isValid(id)) notFound();
   await lapseIfDue(id); // request-time expiry check, independent of the cron
@@ -50,10 +52,28 @@ async function OrderDetail({ params, searchParams }: PageProps<"/orders/[id]">) 
       )
     : {};
 
-  const upiReady = !!(s.upi.vpa && s.upi.payeeName);
-  const needsPayment = o.paymentMethod === "upi" && o.paymentStatus === "awaiting_payment" && o.status !== "cancelled";
-  const link = needsPayment && upiReady ? upiLink({ vpa: s.upi.vpa!, payee: s.upi.payeeName!, amountPaise: o.pricing.totalPaise, orderNumber: o.number }) : null;
-  const qr = link ? await upiQrSvg(link) : null;
+  // the badges say the same: placed only once the money has been seen
+  const needsPayment = isUnconfirmedUpi(o) && o.paymentStatus === "awaiting_payment";
+  const checking = isUnconfirmedUpi(o) && !needsPayment;
+  let pay: React.ReactNode = null;
+  if ((needsPayment || checking) && s.upi.vpa && s.upi.payeeName) {
+    const link = upiLink({ vpa: s.upi.vpa, payee: s.upi.payeeName, amountPaise: o.pricing.totalPaise, orderNumber: o.number });
+    pay = (
+      <UpiPay
+        orderId={o._id}
+        amountPaise={o.pricing.totalPaise}
+        payee={s.upi.payeeName}
+        vpa={s.upi.vpa}
+        note={`Order ${o.number}`}
+        link={link}
+        qr={await upiQrPng(link)}
+        missingApp={typeof noapp === "string" ? noapp : undefined}
+        claimed={checking}
+        clarified={!!o.upi?.clarification}
+        existingRef={o.upi?.reference}
+      />
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -62,9 +82,9 @@ async function OrderDetail({ params, searchParams }: PageProps<"/orders/[id]">) 
       </Link>
       {/* only while still true: not after paying, confirming or cancelling */}
       {placed && o.status === "placed" && (o.paymentMethod === "cod" || o.paymentStatus === "awaiting_payment") && (
-        <Notice tone={o.paymentMethod === "upi" ? "warn" : "good"} title={o.paymentMethod === "upi" ? "Order placed — payment pending" : "Order placed"}>
+        <Notice tone={o.paymentMethod === "upi" ? "warn" : "good"} title={o.paymentMethod === "upi" ? "One step left: pay for your order" : "Order placed"}>
           {o.paymentMethod === "upi"
-            ? "Complete the UPI payment below and submit your transaction ID. Your order is confirmed after we verify the payment."
+            ? "We’ve kept your items aside. Pay below, then tap “I’ve paid”. We check the payment and confirm your order."
             : "The shop will confirm your order shortly. Pay on delivery."}
         </Notice>
       )}
@@ -72,7 +92,7 @@ async function OrderDetail({ params, searchParams }: PageProps<"/orders/[id]">) 
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h1 className="font-display text-2xl font-semibold">Order #{o.number}</h1>
-            <p className="text-sm text-ink-500">Placed {fmtDate(o.createdAt)}</p>
+            <p className="text-sm text-ink-500">{isUnconfirmedUpi(o) ? "Ordered" : "Placed"} {fmtDate(o.createdAt)}</p>
           </div>
           <StatusBadges o={o} />
         </div>
@@ -103,47 +123,41 @@ async function OrderDetail({ params, searchParams }: PageProps<"/orders/[id]">) 
         </Card>
       )}
 
-      {needsPayment && (
+      {(needsPayment || checking) && (
         <Card className="space-y-4 p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-semibold">Pay {rupees(o.pricing.totalPaise)} by UPI</h2>
-            {o.paymentDeadline && <Countdown until={o.paymentDeadline} />}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">{checking ? "We’re checking your payment" : "Pay by UPI"}</h2>
+            {needsPayment && o.paymentDeadline && <Countdown until={o.paymentDeadline} />}
           </div>
           {o.upi?.clarification && <Notice tone="warn" title="Message from the shop">{o.upi.clarification}</Notice>}
-          {upiReady ? (
+          {checking && (
             <>
-              <div className="grid items-center gap-4 sm:grid-cols-[180px_1fr]">
-                <div className="mx-auto w-44 rounded-xl border border-cream-300 bg-white p-2" aria-label="UPI QR code" role="img" dangerouslySetInnerHTML={{ __html: qr! }} />
-                <div className="space-y-2 text-sm">
-                  <p>
-                    Payee: <b>{s.upi.payeeName}</b>
-                  </p>
-                  <p className="flex items-center gap-2">
-                    UPI ID: <b className="break-all">{s.upi.vpa}</b> <CopyText text={s.upi.vpa!} label="UPI ID" />
-                  </p>
-                  <p>
-                    Amount: <b>{rupees(o.pricing.totalPaise)}</b> · Note: Order {o.number}
-                  </p>
-                  <a href={link!} className="inline-flex h-11 items-center rounded-xl bg-burgundy-600 px-4 font-semibold text-white sm:hidden">
-                    Pay with a UPI app
-                  </a>
-                  <p className="text-xs text-ink-500">On a computer, scan the QR with any UPI app. Check the payee name before paying.</p>
-                </div>
-              </div>
-              <PaymentForm orderId={o._id} existingRef={o.upi?.reference} />
+              <p className="text-sm text-ink-700">
+                Your order isn’t confirmed yet. We look for {rupees(o.pricing.totalPaise)} in our account ourselves and confirm the order as soon as we see it{s.openingHours ? `, during shop hours (${s.openingHours})` : ""}. You don’t need to pay again.
+              </p>
+              {o.upi?.proofFileId && <p className="text-sm text-leaf-700">We have your screenshot.</p>}
+              {o.upi?.reference ? (
+                <p className="text-sm">
+                  Your transaction ID: <b className="break-all">{o.upi.reference}</b>
+                </p>
+              ) : (
+                <PaymentForm orderId={o._id} label="Send to the shop" quiet addOnly />
+              )}
             </>
-          ) : (
+          )}
+          {!pay ? (
             <Notice tone="bad" title="UPI payment isn't available right now">
               Please call {s.phone} — the shop will help you complete this order.
             </Notice>
+          ) : checking ? (
+            <details>
+              <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-burgundy-700">Didn’t finish paying? Pay now</summary>
+              <div className="pt-2">{pay}</div>
+            </details>
+          ) : (
+            pay
           )}
         </Card>
-      )}
-
-      {o.paymentMethod === "upi" && o.paymentStatus === "verification_pending" && (
-        <Notice tone="info" title="Payment verification pending">
-          You submitted UPI reference <b>{o.upi?.reference}</b>. We’ll confirm your order as soon as we see the payment in our account.
-        </Notice>
       )}
       {o.paymentMethod === "cod" && o.paymentStatus === "cod_due" && o.status !== "cancelled" && (
         <Notice tone="info">Pay {rupees(o.pricing.totalPaise)} on delivery, in cash or by UPI to our delivery partner.</Notice>
@@ -154,9 +168,18 @@ async function OrderDetail({ params, searchParams }: PageProps<"/orders/[id]">) 
           {o.refundedPaise > 0 && <>{rupees(o.refundedPaise)} has been refunded.</>}
         </Notice>
       )}
-      {o.status === "cancelled" && o.cancelledBy === "system" && o.paymentMethod === "upi" && (
-        <Notice tone="warn">If you paid for this order after the payment window ended, raise a payment request below with your UPI transaction ID — we’ll verify it and refund you.</Notice>
-      )}
+      {isLapsedUpi(o) &&
+        (o.paymentStatus === "verification_pending" ? (
+          <Notice tone="info" title="We’re checking your payment">
+            If {rupees(o.pricing.totalPaise)} reached us, we’ll bring your order back, or refund you if the items are gone.
+          </Notice>
+        ) : (
+          <Card className="space-y-3 p-4">
+            <h2 className="font-semibold">Did you already pay?</h2>
+            <p className="text-sm text-ink-700">The time to pay ran out, so this order was cancelled. If you had paid {rupees(o.pricing.totalPaise)}, tell us. We’ll check, then bring your order back or refund you. Please don’t pay now.</p>
+            <PaymentForm orderId={o._id} label={`Yes, I paid ${rupees(o.pricing.totalPaise)}`} quiet />
+          </Card>
+        ))}
 
       {o.substitution?.status === "pending" && (
         <Card className="space-y-3 border-2 border-saffron-400 p-4">

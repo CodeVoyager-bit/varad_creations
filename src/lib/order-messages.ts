@@ -48,7 +48,7 @@ export function orderUpdateMessages(
   const due = o.pricing.totalPaise - o.amountReceivedPaise;
   const m: Msg[] = [];
   if (o.paymentMethod === "upi" && o.paymentStatus === "awaiting_payment" && o.status !== "cancelled")
-    m.push({ label: "Payment reminder", text: `${hi}, your ${ref} (${rupees(o.pricing.totalPaise)}) is waiting for UPI payment. You can pay and add the UPI reference here: ${orderLink}` });
+    m.push({ label: "Payment reminder", text: `${hi}, your ${ref} (${rupees(o.pricing.totalPaise)}) is waiting for UPI payment. Please pay exactly this amount here: ${orderLink}` });
   if (["confirmed", "packing", "ready_for_dispatch"].includes(o.status))
     m.push({ label: "Order confirmed", text: `${hi}, your ${ref} is confirmed${o.expectedBy ? ` and will reach you by ${day(o.expectedBy)}` : ""}. Track it here: ${orderLink}` });
   if (o.status === "out_for_delivery")

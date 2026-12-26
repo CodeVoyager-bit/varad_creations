@@ -134,7 +134,7 @@ export const adminFailed = async (id: string, fd: FormData) => admin(async (a) =
 // ---------- payments ----------
 export const verifyPayment = async (id: string, fd: FormData) =>
   admin(async (a) => {
-    await verifyUpiPayment(a, id, { amountPaise: money(fd, "amount"), note: opt(fd, "note"), accept: bool(fd, "accept") });
+    await verifyUpiPayment(a, id, { amountPaise: money(fd, "amount"), note: opt(fd, "note"), accept: bool(fd, "accept"), reference: opt(fd, "reference"), reopen: bool(fd, "reopen") });
     stockChanged();
     tell("confirmed", id);
     return "Payment recorded as received.";

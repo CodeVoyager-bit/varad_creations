@@ -184,6 +184,7 @@ const INDEXES: IndexSpec[] = [
   ["orders", { "delivery.deliveredBy": 1, "delivery.deliveredAt": -1 }, { sparse: true }], // a partner's deliveries
   ["orders", { "delivery.attempts.by": 1 }, { sparse: true }], // and the ones that didn't go through
   ["orders", { "upi.reference": 1 }, { sparse: true }], // duplicate-UTR check, admin search by UTR
+  ["orders", { "pricing.totalPaise": 1, createdAt: -1 }], // which UPI order an amount belongs to, amounts already taken
   ["payment_events", { orderId: 1, at: 1 }],
   ["payment_events", { at: -1 }],
   ["payment_events", { reference: 1 }, { sparse: true }], // one UTR can only pay one order

@@ -10,4 +10,5 @@ export function upiLink(i: { vpa: string; payee: string; amountPaise: number; or
   return `upi://pay?pa=${vpa}&pn=${encodeURIComponent(i.payee)}&am=${(i.amountPaise / 100).toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Order ${i.orderNumber}`)}`;
 }
 
-export const upiQrSvg = (link: string) => QRCode.toString(link, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#24170f", light: "#ffffff" } });
+/** A PNG, so a customer on their phone can save it and open it from their UPI app's gallery. */
+export const upiQrPng = (link: string) => QRCode.toDataURL(link, { width: 560, margin: 2, errorCorrectionLevel: "M", color: { dark: "#24170f", light: "#ffffff" } });

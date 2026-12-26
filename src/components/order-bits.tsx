@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { rupees } from "@/lib/money";
-import { ORDER_LABEL, orderTone, PAYMENT_LABEL, paymentTone, TRACK_STEPS } from "@/lib/order-rules";
+import { isUnconfirmedUpi, ORDER_LABEL, orderTone, PAYMENT_LABEL, paymentTone, TRACK_STEPS } from "@/lib/order-rules";
 import type { Jsonify } from "@/lib/db";
 import type { OrderDoc, OrderItem, OrderStatus, Pricing } from "@/lib/types";
 import { PackArt } from "./product-card";
@@ -11,7 +11,7 @@ export type PlainOrder = Jsonify<OrderDoc>;
 export function StatusBadges({ o }: { o: Pick<PlainOrder, "status" | "paymentStatus"> }) {
   return (
     <span className="inline-flex flex-wrap gap-1.5">
-      <Badge tone={orderTone(o.status)}>{ORDER_LABEL[o.status]}</Badge>
+      <Badge tone={orderTone(o.status)}>{isUnconfirmedUpi(o) ? "Not confirmed yet" : ORDER_LABEL[o.status]}</Badge>
       <Badge tone={paymentTone(o.paymentStatus)}>{PAYMENT_LABEL[o.paymentStatus]}</Badge>
     </span>
   );
@@ -62,6 +62,12 @@ export function Bill({ p }: { p: Pricing | Jsonify<Pricing> }) {
         <dt className="text-ink-700">Delivery fee</dt>
         <dd className="tabular-nums">{p.deliveryFeePaise ? rupees(p.deliveryFeePaise) : "FREE"}</dd>
       </div>
+      {!!p.roundOffPaise && (
+        <div className="flex justify-between">
+          <dt className="text-ink-700">Round off</dt>
+          <dd className="tabular-nums">−{rupees(p.roundOffPaise)}</dd>
+        </div>
+      )}
       <div className="flex justify-between border-t border-cream-200 pt-1.5 font-bold">
         <dt>Total</dt>
         <dd className="tabular-nums">{rupees(p.totalPaise)}</dd>
@@ -72,8 +78,9 @@ export function Bill({ p }: { p: Pricing | Jsonify<Pricing> }) {
 
 export function Tracker({ o }: { o: PlainOrder }) {
   const when = (s: OrderStatus) => {
-    const label = s === "placed" ? "Order placed" : ORDER_LABEL[s];
-    return [...o.timeline].reverse().find((t) => t.event === label)?.at;
+    // a UPI order is placed from the moment its payment was seen
+    const labels = s === "placed" ? ["Payment verified", "Order placed"] : [ORDER_LABEL[s]];
+    return [...o.timeline].reverse().find((t) => labels.some((l) => t.event.startsWith(l)))?.at;
   };
   if (o.status === "cancelled")
     return (
@@ -81,9 +88,13 @@ export function Tracker({ o }: { o: PlainOrder }) {
         <Icon name="close" className="size-4" /> Cancelled{o.cancelReason ? ` — ${o.cancelReason}` : ""}
       </p>
     );
-  const reached = TRACK_STEPS.indexOf(o.status === "delivery_failed" || o.status === "rescheduled" ? "out_for_delivery" : o.status);
+  const waiting = isUnconfirmedUpi(o);
+  const reached = waiting ? -1 : TRACK_STEPS.indexOf(o.status === "delivery_failed" || o.status === "rescheduled" ? "out_for_delivery" : o.status);
   return (
     <ol className="space-y-0">
+      {waiting && (
+        <li className="mb-3 rounded-xl bg-saffron-50 px-3 py-2 text-sm text-saffron-700">{o.paymentStatus === "awaiting_payment" ? "Waiting for your payment. The order is placed once we have received it." : "We are checking your payment. The order is placed once we see it in our account."}</li>
+      )}
       {TRACK_STEPS.map((s, i) => {
         const done = i <= reached;
         return (

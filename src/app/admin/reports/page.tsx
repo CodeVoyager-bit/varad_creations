@@ -39,6 +39,7 @@ export default async function Reports({ searchParams }: PageProps<"/admin/report
                 ["Item value", r.totals?.items ?? 0, true],
                 ["Coupon discounts", r.totals?.discounts ?? 0, true],
                 ["Delivery charges", r.totals?.delivery ?? 0, true],
+                ["Paise taken off UPI orders", r.totals?.roundOff ?? 0, true],
                 ["Order value (billed)", r.totals?.total ?? 0, true],
               ] as const
             ).map(([l, v, m]) => (

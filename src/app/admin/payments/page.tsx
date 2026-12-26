@@ -3,25 +3,48 @@ import { ObjectId } from "mongodb";
 import { reconcile } from "@/app/actions/admin";
 import { ActionForm, SelectAll } from "@/components/admin-ui";
 import { CountHandover } from "@/components/partner-record";
-import { Button, Card, EmptyState, fmtDate } from "@/components/ui";
+import { LiveSearch } from "@/components/live-search";
+import { UpiRow } from "@/components/upi-check";
+import { Button, Card, EmptyState, fmtDate, Notice } from "@/components/ui";
 import { C, plain } from "@/lib/db";
-import { rupees } from "@/lib/money";
+import { rupees, toPaise } from "@/lib/money";
 import { requireAdmin } from "@/lib/session";
+import { nowMs } from "@/server/core";
 
 export const metadata = { title: "Payments" };
 
-export default async function Payments() {
+const FIND_DAYS = 30;
+/** UPI orders an amount in the account could be for: exactly that amount, or (typed by hand) rounded up by some paise. */
+async function ordersForAmount(q: string) {
+  let paise: number;
+  try {
+    paise = toPaise(q.replace(/[₹,\s]/g, ""));
+  } catch {
+    return null;
+  }
+  const since = new Date(nowMs() - FIND_DAYS * 86400_000);
+  const found = plain(await C.orders.find({ paymentMethod: "upi", "pricing.totalPaise": { $gt: paise - 100, $lte: paise }, createdAt: { $gte: since } }).sort({ createdAt: -1 }).limit(50).toArray());
+  const exact = found.filter((o) => o.pricing.totalPaise === paise);
+  return { paise, exact: exact.length > 0, orders: exact.length ? exact : found.filter((o) => o.pricing.totalPaise + (o.pricing.roundOffPaise ?? 0) >= paise) };
+}
+
+export default async function Payments({ searchParams }: PageProps<"/admin/payments">) {
   await requireAdmin();
+  const q = String((await searchParams).q ?? "").trim().slice(0, 20);
+  const match = q ? await ordersForAmount(q) : null;
   const [verify, awaiting, exceptions, cod, refunds, handovers] = await Promise.all([
     C.orders.find({ paymentStatus: "verification_pending" }).sort({ "upi.submittedAt": 1 }).toArray(),
     C.orders.find({ paymentStatus: "awaiting_payment", status: { $ne: "cancelled" } }).sort({ createdAt: -1 }).toArray(),
-    C.orders.find({ exception: { $type: "string" }, status: { $ne: "delivered" } }).toArray(),
+    // payments still being checked are in the first list already
+    C.orders.find({ exception: { $type: "string" }, status: { $ne: "delivered" }, paymentStatus: { $ne: "verification_pending" } }).toArray(),
     C.orders.find({ "cod.recordedAt": { $exists: true }, "cod.reconciledAt": { $exists: false }, "cod.handoverId": { $exists: false } }).sort({ "cod.recordedAt": 1 }).toArray(),
     C.orders.find({ paymentStatus: "refund_pending" }).toArray(),
     C.cashHandovers.find({ confirmedAt: { $exists: false } }).sort({ createdAt: 1 }).toArray(),
   ]);
   const partners = await C.users.find({ _id: { $in: [...new Set(cod.map((o) => o.cod!.recordedBy))].filter(ObjectId.isValid).map((x) => new ObjectId(x)) } }, { projection: { name: 1 } }).toArray();
   const partnerName = (id: string) => partners.find((p) => p._id.toHexString() === id)?.name ?? "partner";
+  const open = [...verify, ...awaiting];
+  const sameAmount = (o: { pricing: { totalPaise: number } }) => open.filter((x) => x.pricing.totalPaise === o.pricing.totalPaise).length > 1;
   const row = (o: (typeof verify)[number], extra: React.ReactNode) => (
     <li key={String(o._id)} className="flex flex-wrap items-center justify-between gap-2 border-b border-cream-100 py-2 last:border-0">
       <span className="text-sm">
@@ -42,10 +65,34 @@ export default async function Payments() {
   return (
     <div className="space-y-4">
       <h1 className="text-[1.75rem] font-semibold tracking-tight text-ink-900">Payments</h1>
-      <p className="text-sm text-ink-500">Customer “I have paid” submissions and screenshots are never proof. Mark a UPI payment received only after you see it in the bank or UPI business account.</p>
+      <p className="text-sm text-ink-500">Every UPI order asks for its own amount, a few paise under the total, so an amount in your account belongs to one order. “I’ve paid” and screenshots are never proof: confirm only what you see in the bank or UPI app.</p>
+      <Card className="space-y-3 p-4">
+        <h2 className="font-semibold">Money arrived? Find its order</h2>
+        <LiveSearch placeholder="Exact amount, e.g. 449.99" label="Amount received" />
+        {q && !match && <Notice tone="warn">Type the amount as your bank shows it, like 449.99.</Notice>}
+        {match && !match.orders.length && <Notice tone="warn">No UPI order in the last {FIND_DAYS} days asked for {rupees(match.paise)}. It may be a cash-on-delivery order paid at the door, or not a shop payment.</Notice>}
+        {match && match.orders.length > 0 && (
+          <>
+            {!match.exact && <Notice tone="warn">No order asked for exactly {rupees(match.paise)}. The customer may have rounded one of these, so match the name, time or UTR first. Use “Different amount or UTR” to record it.</Notice>}
+            <ul>
+              {match.orders.map((o) => (
+                <UpiRow key={o._id} o={o} sameAmount={sameAmount(o)} />
+              ))}
+            </ul>
+          </>
+        )}
+      </Card>
       <Card className="p-4">
-        <h2 className="mb-2 font-semibold">UPI to verify ({verify.length})</h2>
-        {verify.length ? <ul>{verify.map((o) => row(o, `UTR ${o.upi?.reference} · submitted ${fmtDate(o.upi?.submittedAt)}${o.upi?.proofFileId ? " · screenshot attached" : ""}`))}</ul> : <EmptyState title="Nothing to verify" />}
+        <h2 className="mb-2 font-semibold">UPI payments to check ({verify.length})</h2>
+        {verify.length ? (
+          <ul>
+            {plain(verify).map((o) => (
+              <UpiRow key={o._id} o={o} sameAmount={sameAmount(o)} />
+            ))}
+          </ul>
+        ) : (
+          <EmptyState title="Nothing to check" />
+        )}
       </Card>
       {exceptions.length > 0 && (
         <Card className="p-4">
@@ -95,8 +142,17 @@ export default async function Payments() {
         {refunds.length ? <ul>{refunds.map((o) => row(o, `${rupees(o.refundPendingPaise)} pending`))}</ul> : <EmptyState title="No pending refunds" />}
       </Card>
       <Card className="p-4">
-        <h2 className="mb-2 font-semibold">Awaiting UPI payment ({awaiting.length})</h2>
-        <ul>{plain(awaiting).length ? awaiting.map((o) => row(o, `window ends ${fmtDate(o.paymentDeadline)}`)) : <EmptyState title="None" />}</ul>
+        <h2 className="font-semibold">Waiting for the customer to pay ({awaiting.length})</h2>
+        <p className="mb-2 text-xs text-ink-500">Cancelled by themselves when the time to pay ends. If the money is already here, confirm it.</p>
+        {awaiting.length ? (
+          <ul>
+            {plain(awaiting).map((o) => (
+              <UpiRow key={o._id} o={o} sameAmount={sameAmount(o)} />
+            ))}
+          </ul>
+        ) : (
+          <EmptyState title="None" />
+        )}
       </Card>
     </div>
   );

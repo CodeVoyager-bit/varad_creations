@@ -24,25 +24,55 @@ export function Countdown({ until }: { until: string }) {
 }
 
 export function CopyText({ text, label }: { text: string; label: string }) {
-  const [done, setDone] = useState(false);
+  const [said, setSaid] = useState("");
+  const say = (what: string) => {
+    setSaid(what);
+    setTimeout(() => setSaid(""), 2000);
+  };
   return (
-    <button
-      type="button"
-      className="rounded-lg bg-cream-200 px-2 py-1 text-xs font-semibold text-ink-700"
-      onClick={() => navigator.clipboard?.writeText(text).then(() => (setDone(true), setTimeout(() => setDone(false), 1500)))}
-      aria-label={`Copy ${label}`}
-    >
-      {done ? "Copied" : "Copy"}
-    </button>
+    <span className="inline-flex items-center gap-2">
+      <button
+        type="button"
+        className="min-h-9 rounded-lg bg-cream-200 px-3 text-xs font-semibold text-ink-700"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(text);
+            say("Copied");
+          } catch {
+            say("Couldn’t copy. Press and hold the text instead.");
+          }
+        }}
+        aria-label={`Copy ${label}`}
+      >
+        Copy
+      </button>
+      {/* outside the button, so screen readers announce it too */}
+      <span role="status" className="text-xs font-medium text-leaf-700">
+        {said}
+      </span>
+    </span>
   );
 }
 
-export function PaymentForm({ orderId, existingRef }: { orderId: string; existingRef?: string }) {
+/**
+ * "I've paid": one tap is enough. The transaction ID and screenshot only help the shop find the payment sooner.
+ * `addOnly`: they already said they paid, so there is only something to send once the details are open.
+ */
+export function PaymentForm({ orderId, label, existingRef, quiet, detailsOpen, addOnly }: { orderId: string; label: string; existingRef?: string; quiet?: boolean; detailsOpen?: boolean; addOnly?: boolean }) {
   const router = useRouter();
   const [err, setErr] = useState("");
   const [pending, start] = useTransition();
+  const send = (
+    <>
+      {err && <Notice tone="bad">{err}</Notice>}
+      <Button block size="lg" variant={quiet ? "secondary" : "primary"} disabled={pending}>
+        {pending ? "Sending…" : label}
+      </Button>
+    </>
+  );
   return (
     <form
+      method="post"
       onSubmit={onFormSubmit((fd) =>
         start(async () => {
           setErr("");
@@ -54,18 +84,20 @@ export function PaymentForm({ orderId, existingRef }: { orderId: string; existin
       )}
       className="space-y-3"
     >
-      <Field label="UPI transaction ID / UTR" hint="12-digit number shown in your UPI app after paying.">
-        <Input name="reference" required minLength={6} maxLength={35} defaultValue={existingRef} autoComplete="off" inputMode="text" />
-      </Field>
-      <div>
-        <span className="mb-1 block text-sm font-medium text-ink-700">Payment screenshot (optional)</span>
-        <ImagePicker name="proof" label="Add screenshot" hint="Visible only to the shop · up to 4 MB" />
-      </div>
-      {err && <Notice tone="bad">{err}</Notice>}
-      <Button block disabled={pending}>
-        {pending ? "Submitting…" : "I've paid — submit for verification"}
-      </Button>
-      <p className="text-xs text-ink-500">Submitting doesn’t confirm payment. We check our account and confirm your order once the money is received.</p>
+      <details open={detailsOpen} className="rounded-xl bg-cream-50 px-3">
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-burgundy-700">Add transaction ID or screenshot (optional)</summary>
+        <div className="space-y-3 pb-3">
+          <Field label="UPI transaction ID / UTR" hint="The 12-digit number your UPI app shows after paying.">
+            <Input name="reference" minLength={6} maxLength={35} defaultValue={existingRef} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+          </Field>
+          <div>
+            <span className="mb-1 block text-sm font-medium text-ink-700">Payment screenshot</span>
+            <ImagePicker name="proof" label="Add screenshot" hint="Visible only to the shop · up to 4 MB" />
+          </div>
+          {addOnly && send}
+        </div>
+      </details>
+      {!addOnly && send}
     </form>
   );
 }

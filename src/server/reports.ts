@@ -11,9 +11,9 @@ export async function salesReport(from: Date, to: Date) {
   const [byStatus, totals, events, moves, top, unsettled] = await Promise.all([
     C.orders.aggregate<{ _id: string; n: number; value: number }>([{ $match: created }, { $group: { _id: "$status", n: { $sum: 1 }, value: { $sum: "$pricing.totalPaise" } } }]).toArray(),
     C.orders
-      .aggregate<{ items: number; discounts: number; delivery: number; total: number; n: number }>([
+      .aggregate<{ items: number; discounts: number; delivery: number; roundOff: number; total: number; n: number }>([
         { $match: { ...created, status: { $ne: "cancelled" } } },
-        { $group: { _id: null, n: { $sum: 1 }, items: { $sum: "$pricing.subtotalPaise" }, discounts: { $sum: "$pricing.discountPaise" }, delivery: { $sum: "$pricing.deliveryFeePaise" }, total: { $sum: "$pricing.totalPaise" } } },
+        { $group: { _id: null, n: { $sum: 1 }, items: { $sum: "$pricing.subtotalPaise" }, discounts: { $sum: "$pricing.discountPaise" }, delivery: { $sum: "$pricing.deliveryFeePaise" }, roundOff: { $sum: "$pricing.roundOffPaise" }, total: { $sum: "$pricing.totalPaise" } } },
       ])
       .toArray(),
     C.paymentEvents.aggregate<{ _id: string; n: number; amount: number }>([{ $match: { at: { $gte: from, $lte: to } } }, { $group: { _id: "$type", n: { $sum: 1 }, amount: { $sum: "$amountPaise" } } }]).toArray(),
@@ -57,7 +57,7 @@ export async function exportCsv(type: string, from: Date, to: Date) {
     .sort({ createdAt: 1 })
     .toArray();
   return toCsv([
-    ["created", "order", "status", "payment_method", "payment_status", "items_inr", "discount_inr", "coupon", "delivery_fee_inr", "total_inr", "received_inr", "refunded_inr", "cod_settled", "pincode"],
-    ...orders.map((o) => [o.createdAt, o.number, o.status, o.paymentMethod, o.paymentStatus, rs(o.pricing.subtotalPaise), rs(o.pricing.discountPaise), o.pricing.couponCode, rs(o.pricing.deliveryFeePaise), rs(o.pricing.totalPaise), rs(o.amountReceivedPaise), rs(o.refundedPaise), o.cod ? (o.cod.reconciledAt ? "yes" : "no") : "", o.address.pincode]),
+    ["created", "order", "status", "payment_method", "payment_status", "items_inr", "discount_inr", "coupon", "delivery_fee_inr", "total_inr", "received_inr", "refunded_inr", "cod_settled", "pincode", "round_off_inr"],
+    ...orders.map((o) => [o.createdAt, o.number, o.status, o.paymentMethod, o.paymentStatus, rs(o.pricing.subtotalPaise), rs(o.pricing.discountPaise), o.pricing.couponCode, rs(o.pricing.deliveryFeePaise), rs(o.pricing.totalPaise), rs(o.amountReceivedPaise), rs(o.refundedPaise), o.cod ? (o.cod.reconciledAt ? "yes" : "no") : "", o.address.pincode, rs(o.pricing.roundOffPaise)]),
   ]);
 }

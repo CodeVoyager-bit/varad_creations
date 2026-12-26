@@ -181,7 +181,7 @@ For food, we follow FSSAI's requirement on remaining shelf life at the time of d
     body: `## Cancelling an order
 - You can cancel from your order page any time **before we start packing**. There is no cancellation fee.
 - After packing has started, raise a request from the order page. We will try to stop the order and tell you the outcome.
-- If you paid by UPI, the full amount is refunded for a cancelled order.
+- If you paid by UPI, the full amount you paid is refunded for a cancelled order.
 
 ## Wrong, damaged, defective, expired or missing items
 You are entitled to a replacement or refund if an item is:
@@ -213,12 +213,12 @@ If an item is unavailable after you order, we will ask for your approval before 
 There are no payment, convenience or cash-on-delivery fees.
 
 ## How UPI payment works here
-1. Place your order and choose UPI.
-2. Pay the exact amount within {{upiMinutes}} minutes. **Check that the payee name matches before you pay.**
-3. Enter the UPI transaction ID (UTR) from your UPI app. A screenshot is optional.
-4. We check our bank / UPI account and confirm your order once the money is received.
+1. Choose UPI at checkout. We take a few paise off your total, so your order has its own amount and we can tell your payment from others.
+2. Pick your UPI app (Google Pay, PhonePe, Paytm or any other) or scan the QR code, and pay that exact amount within {{upiMinutes}} minutes. **Check that the payee name matches before you pay.**
+3. Come back and tap “I’ve paid”. You can add the UPI transaction ID (UTR) or a screenshot, which helps us find it faster.
+4. We check our bank / UPI account ourselves and confirm your order once we see the money. Until then the order shows “Not confirmed yet”.
 
-Submitting a UTR or screenshot does not by itself confirm payment. If we can't find your payment, we'll ask you to check the details. If the payment window ends before you submit a reference, the order is cancelled automatically — if you had already paid, contact us with your UTR and we will refund you.
+Tapping “I’ve paid”, a UTR or a screenshot does not by itself confirm payment. If we can't find your payment, we'll ask you to check the details. If the time to pay ends first, the order is cancelled automatically. If you had already paid, tell us on the order page: we will bring the order back, or refund you if the items are gone.
 
 ## Security
 We never ask for your UPI PIN, OTP, card or bank details. Our staff will never ask you to “receive money” by entering your PIN.
@@ -270,7 +270,7 @@ You can browse and fill your cart without an account. You'll sign in (or registe
 UPI or cash on delivery. See [Payment information](/payment-information).
 
 ## I paid by UPI but my order isn't confirmed yet.
-We confirm after checking our account, during shop hours ({{hours}}). Make sure you entered your UTR on the order page.
+We confirm after checking our account, during shop hours ({{hours}}). On the order page, tap “I’ve paid” if you haven't yet; adding your UTR helps us find it.
 
 ## Can I use more than one coupon?
 One coupon per order.
