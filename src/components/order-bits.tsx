@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { rupees } from "@/lib/money";
 import { isUnconfirmedUpi, ORDER_LABEL, orderTone, PAYMENT_LABEL, paymentTone, TRACK_STEPS } from "@/lib/order-rules";
 import type { Jsonify } from "@/lib/db";
@@ -17,14 +18,44 @@ export function StatusBadges({ o }: { o: Pick<PlainOrder, "status" | "paymentSta
   );
 }
 
+const Pack = ({ i }: { i: Pick<OrderItem, "name" | "brand" | "image"> }) => (
+  <span className="relative block size-12 shrink-0 overflow-hidden rounded-lg bg-cream-50">
+    {i.image ? <Image src={i.image} alt="" fill sizes="48px" className="object-contain" /> : <PackArt name={i.name} brand={i.brand} className="size-full" />}
+  </span>
+);
+
+/** What a line in a list of orders needs: not the timeline, address or payment evidence. */
+export const ORDER_ROW = { number: 1, status: 1, paymentStatus: 1, createdAt: 1, "pricing.totalPaise": 1, "items.name": 1, "items.brand": 1, "items.image": 1 } as const;
+
+export function OrderRow({ o }: { o: Pick<PlainOrder, "_id" | "number" | "status" | "paymentStatus" | "createdAt" | "pricing" | "items"> }) {
+  return (
+    <Link href={`/orders/${o._id}`} className="flex items-center gap-3 p-4">
+      <span className="relative shrink-0">
+        <Pack i={o.items[0]} />
+        {o.items.length > 1 && <span className="absolute -bottom-1.5 -right-1.5 rounded-full bg-ink-900 px-1.5 text-[11px] font-bold leading-5 text-white">+{o.items.length - 1}</span>}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">
+          #{o.number} · {rupees(o.pricing.totalPaise)}
+        </span>
+        <span className="block truncate text-sm text-ink-500">
+          {fmtDate(o.createdAt)} · {o.items.map((i) => i.name).join(", ")}
+        </span>
+        <span className="mt-2 block">
+          <StatusBadges o={o} />
+        </span>
+      </span>
+      <Icon name="chevron" className="size-5 shrink-0 text-ink-300" />
+    </Link>
+  );
+}
+
 export function ItemList({ items }: { items: Jsonify<OrderItem>[] }) {
   return (
     <ul className="divide-y divide-cream-200">
       {items.map((i, k) => (
         <li key={k} className="flex items-center gap-3 py-2.5">
-          <span className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-cream-50">
-            {i.image ? <Image src={i.image} alt="" fill sizes="48px" className="object-contain" /> : <PackArt name={i.name} brand={i.brand} className="size-full" />}
-          </span>
+          <Pack i={i} />
           <span className="min-w-0 flex-1 text-sm">
             <span className="block truncate font-semibold">{i.name}</span>
             <span className="text-ink-500">

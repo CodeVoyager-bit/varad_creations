@@ -2,172 +2,168 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deleteAddress, deleteMyAccount, updateProfile } from "@/app/actions/customer";
-import { authClient, signOut } from "@/lib/auth-client";
+import { authClient } from "@/lib/auth-client";
 import { useDraft, useJustTyped } from "@/lib/draft";
+import { leave } from "./account-nav";
 import { AddressForm, type SavedAddress } from "./address-form";
 import { ask } from "./confirm-box";
-import { SupportForm } from "./order-customer";
-import { PushSwitch } from "./push-switch";
-import { Button, Card, Field, Input, Notice, offline } from "./ui";
+import { Button, Card, Field, Icon, Input, Notice, offline } from "./ui";
 
-/** Next keeps recent pages mounted, so leaving an account needs a full load or its details stay for the next person. */
-async function leave() {
-  await signOut();
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  window.location.assign("/");
+type Msg = { tone: "good" | "bad"; text: string } | null;
+
+export function NameForm({ user }: { user: { name: string; phone: string } }) {
+  const router = useRouter();
+  const [name, setName] = useState(user.name);
+  const nameDraft = useDraft("name", name, setName, user.name);
+  const [msg, setMsg] = useState<Msg>(null);
+  const [pending, start] = useTransition();
+  return (
+    <Card className="space-y-3 p-4">
+      <h2 className="font-semibold">Your details</h2>
+      <form
+        className="flex items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          start(async () => {
+            const r = await updateProfile(name).catch(offline);
+            setMsg(r.ok ? { tone: "good", text: "Name updated." } : { tone: "bad", text: r.error });
+            if (!r.ok) return;
+            nameDraft.done();
+            authClient.$store.notify("$sessionSignal");
+            router.refresh();
+          });
+        }}
+      >
+        <Field label="Name" className="flex-1">
+          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="name" required />
+        </Field>
+        <Button variant="secondary" disabled={pending || name === user.name}>
+          Save
+        </Button>
+      </form>
+      <p className="text-sm text-ink-500">Mobile: {user.phone}</p>
+      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+    </Card>
+  );
 }
 
-export function AccountView({ user, addresses, pushKey }: { user: { name: string; phone: string; customer: boolean }; addresses: SavedAddress[]; pushKey: string | null }) {
+export function PasswordForm() {
+  const [pw, setPw] = useState({ current: "", next: "" });
+  const [msg, setMsg] = useState<Msg>(null);
+  const [pending, start] = useTransition();
+  return (
+    <Card className="space-y-3 p-4">
+      <h2 className="font-semibold">Change password</h2>
+      <form
+        className="grid gap-3 sm:grid-cols-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const form = e.currentTarget;
+          start(async () => {
+            const r = await authClient.changePassword({ currentPassword: pw.current, newPassword: pw.next, revokeOtherSessions: true }).catch(offline);
+            setMsg(r.error ? { tone: "bad", text: typeof r.error === "string" ? r.error : "Current password is incorrect, or the new one is too short." } : { tone: "good", text: "Password changed. Other devices were signed out." });
+            if (r.error) return;
+            form.reset(); // or the emptied boxes turn red
+            setPw({ current: "", next: "" });
+          });
+        }}
+      >
+        <Field label="Current password">
+          <Input type="password" autoComplete="current-password" required value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
+        </Field>
+        <Field label="New password" hint="At least 8 characters.">
+          <Input type="password" autoComplete="new-password" minLength={8} required value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
+        </Field>
+        {msg && <Notice tone={msg.tone} className="sm:col-span-2">{msg.text}</Notice>}
+        <Button variant="secondary" disabled={pending} className="sm:col-span-2 sm:justify-self-start">
+          Update password
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+const PLACE = { Home: "home", Work: "store" } as const;
+
+export function AddressBook({ user, addresses }: { user: { name: string; phone: string }; addresses: SavedAddress[] }) {
   const router = useRouter();
   const [opened, setEditing] = useState<SavedAddress | "new" | null>();
   const typed = useJustTyped(["address:new", ...addresses.map((a) => `address:${a.id}`)]);
   if (typed && opened === undefined) setEditing(addresses.find((a) => typed === `address:${a.id}`) ?? "new");
   const editing = opened ?? null;
-  const [addressError, setAddressError] = useState("");
-  const [name, setName] = useState(user.name);
-  const nameDraft = useDraft("name", name, setName, user.name);
-  const [msg, setMsg] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
+  const [error, setError] = useState("");
   const [pending, start] = useTransition();
-  const [pw, setPw] = useState({ current: "", next: "" });
-  const [pwMsg, setPwMsg] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
 
-  return (
-    <div className="space-y-4">
+  if (editing)
+    return (
       <Card className="space-y-3 p-4">
-        <h2 className="font-semibold">Profile</h2>
-        <form
-          className="flex items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            start(async () => {
-              const r = await updateProfile(name).catch(offline);
-              setMsg(r.ok ? { tone: "good", text: "Name updated." } : { tone: "bad", text: r.error });
-              if (!r.ok) return;
-              nameDraft.done();
-              authClient.$store.notify("$sessionSignal");
-              router.refresh();
-            });
+        <h2 className="font-semibold">{editing === "new" ? "New address" : `Edit “${editing.label}”`}</h2>
+        <AddressForm
+          initial={editing === "new" ? undefined : editing}
+          defaultName={user.name}
+          defaultPhone={user.phone}
+          onCancel={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            router.refresh();
           }}
-        >
-          <Field label="Name" className="flex-1">
-            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required />
-          </Field>
-          <Button variant="secondary" disabled={pending || name === user.name}>
-            Save
-          </Button>
-        </form>
-        <p className="text-sm text-ink-500">Mobile: {user.phone}</p>
-        {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+        />
       </Card>
-
-      <Card className="space-y-3 p-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-semibold">Saved addresses</h2>
-          {!editing && (
-            <Button size="sm" variant="ghost" onClick={() => setEditing("new")}>
-              + Add
-            </Button>
-          )}
-        </div>
-        {editing ? (
-          <AddressForm
-            initial={editing === "new" ? undefined : editing}
-            defaultName={user.name}
-            defaultPhone={user.phone}
-            onCancel={() => setEditing(null)}
-            onSaved={() => {
-              setEditing(null);
-              router.refresh();
-            }}
-          />
-        ) : addresses.length ? (
-          <ul className="space-y-2">
-            {addresses.map((a) => (
-              <li key={a.id} className="flex items-start justify-between gap-3 rounded-xl border border-cream-200 p-3 text-sm">
-                <span>
-                  <b>{a.label}</b> · {a.name}, {a.phone}
-                  <span className="block text-ink-700">
-                    {a.flat}, {a.building}, {a.street}, {a.city} {a.pincode}
-                  </span>
-                </span>
-                <span className="flex shrink-0 gap-2">
-                  <button className="font-semibold text-burgundy-700" onClick={() => setEditing(a)}>
+    );
+  return (
+    <div className="space-y-3">
+      {error && <Notice tone="bad">{error}</Notice>}
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {addresses.map((a) => {
+          const where = `${a.flat}, ${a.building}, ${a.street}, ${a.city} ${a.pincode}`;
+          return (
+            <li key={a.id} className="flex gap-3 rounded-2xl bg-white p-4 text-sm shadow-[var(--shadow-card)]">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-leaf-50 text-leaf-600">
+                <Icon name={PLACE[a.label as keyof typeof PLACE] ?? "pin"} />
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col">
+                <p className="text-base font-semibold">{a.label}</p>
+                <p className="break-words text-ink-700">{where}</p>
+                <p className="mb-1 text-ink-500">
+                  {a.name}, {a.phone}
+                </p>
+                <div className="-mb-2 -ml-3.5 mt-auto flex md:-ml-3">
+                  <Button size="sm" variant="ghost" aria-label={`Edit ${a.label}: ${where}`} onClick={() => setEditing(a)}>
                     Edit
-                  </button>
-                  <button
-                    className="font-semibold text-danger-600"
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-danger-600"
+                    aria-label={`Delete ${a.label}: ${where}`}
+                    disabled={pending}
                     onClick={async () => {
-                      if (!(await ask({ title: `Delete the address “${a.label}”?`, body: `${a.flat}, ${a.building}, ${a.street}, ${a.city} ${a.pincode}`, yes: "Delete", danger: true }))) return;
+                      if (!(await ask({ title: `Delete the address “${a.label}”?`, body: where, yes: "Delete", danger: true }))) return;
                       start(async () => {
                         const r = await deleteAddress(a.id).catch(offline);
-                        setAddressError(r.ok ? "" : r.error);
+                        setError(r.ok ? "" : r.error);
                         if (r.ok) router.refresh();
                       });
                     }}
                   >
                     Delete
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-ink-500">No saved addresses yet.</p>
-        )}
-        {addressError && <Notice tone="bad">{addressError}</Notice>}
-      </Card>
-
-      {pushKey && <PushSwitch pushKey={pushKey} />}
-
-      <Card className="space-y-3 p-4">
-        <h2 className="font-semibold">Change password</h2>
-        <form
-          className="grid gap-3 sm:grid-cols-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            start(async () => {
-              const r = await authClient.changePassword({ currentPassword: pw.current, newPassword: pw.next, revokeOtherSessions: true }).catch(offline);
-              setPwMsg(r.error ? { tone: "bad", text: typeof r.error === "string" ? r.error : "Current password is incorrect, or the new one is too short." } : { tone: "good", text: "Password changed. Other devices were signed out." });
-              if (!r.error) setPw({ current: "", next: "" });
-            });
-          }}
-        >
-          <Field label="Current password">
-            <Input type="password" autoComplete="current-password" required value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
-          </Field>
-          <Field label="New password" hint="At least 8 characters.">
-            <Input type="password" autoComplete="new-password" minLength={8} required value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
-          </Field>
-          {pwMsg && <Notice tone={pwMsg.tone} className="sm:col-span-2">{pwMsg.text}</Notice>}
-          <Button variant="secondary" disabled={pending} className="sm:col-span-2 sm:justify-self-start">
-            Update password
-          </Button>
-        </form>
-      </Card>
-
-      <Card className="space-y-3 p-4">
-        <h2 className="font-semibold">Help & privacy requests</h2>
-        <SupportForm
-          topics={[
-            ["other", "General question or complaint"],
-            ["payment", "Payment or refund question"],
-            ["account_deletion", "My personal data: see it, correct it or delete it"],
-          ]}
-        />
-      </Card>
-
-      <Button
-        variant="ghost"
-        onClick={() => start(leave)}
-      >
-        Sign out
-      </Button>
-      {user.customer && <DeleteAccount />}
+                  </Button>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+        <li>
+          <button type="button" onClick={() => setEditing("new")} className="flex h-full min-h-20 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-cream-300 p-4 font-semibold text-burgundy-700 hover:border-burgundy-600/40 hover:bg-white">
+            <Icon name="plus" /> {addresses.length ? "Add another address" : "Add your address"}
+          </button>
+        </li>
+      </ul>
     </div>
   );
 }
 
-function DeleteAccount() {
+export function DeleteAccount() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [pending, start] = useTransition();

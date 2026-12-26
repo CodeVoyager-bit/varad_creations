@@ -114,7 +114,7 @@ export const pushOrderUpdate = (event: OrderEvent, ...orderIds: (string | Object
 export const pushSupportReply = (ticketId: string) =>
   quietly(async () => {
     const t = await C.support.findOne({ _id: new ObjectId(ticketId), status: "resolved" });
-    return t ? send({ title: `We’ve answered your request ${t.ticket}`, body: (t.resolution ?? "").slice(0, 150), href: t.orderId ? `/orders/${t.orderId}` : "/account", tag: `ticket-${ticketId}` }, { userId: t.userId }) : 0;
+    return t ? send({ title: `We’ve answered your request ${t.ticket}`, body: (t.resolution ?? "").slice(0, 150), href: t.orderId ? `/orders/${t.orderId}` : "/account/help", tag: `ticket-${ticketId}` }, { userId: t.userId }) : 0;
   });
 
 /**

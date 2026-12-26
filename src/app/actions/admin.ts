@@ -69,7 +69,7 @@ export const addTeamMemberA = async (fd: FormData) =>
     const now = `${r.name} is now ${ROLE_NAME[role]}.`;
     if (r.existing) return `${now} They already had an account, so they sign in with their usual password.`;
     return password
-      ? `${now} Give them the temporary password; they can change it under My account.`
+      ? `${now} Give them the temporary password; they can change it under My account, Settings.`
       : `${now} Ask them to open ${siteUrl}/forgot-password, enter their mobile number and set a password.`;
   });
 export async function setTeamRoleA(userId: string, fd: FormData) {

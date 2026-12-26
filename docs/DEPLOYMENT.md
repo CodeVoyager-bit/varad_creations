@@ -67,7 +67,7 @@ Coolify → `varad-shop` → Scheduled Tasks runs `node scripts/maintenance.mjs`
 - Uploads: JPEG/PNG/WebP only, detected from file bytes, ≤4 MB (bigger phone photos are made smaller in the browser first), re-encoded on the server; SVG rejected. Product videos: admins only, MP4/MOV/WebM by file bytes, ≤60 MB; HEVC refused (many devices cannot play it), and the place and phone details in the file are blanked.
 - Private responses send `Cache-Control: private, no-store`; the service worker caches only the offline page.
 - Content-Security-Policy (`next.config.ts`) allows only the shop itself and Google Analytics. Another third-party script needs its address added there. Inline scripts are allowed, because nonces would force every page dynamic.
-- Customers can delete their own account (Account → Delete my account, password needed). Orders and bills are kept; it is refused while an order, payment check or refund is open.
+- Customers can delete their own account (My account → Settings → Delete my account, password needed). Orders and bills are kept; it is refused while an order, payment check or refund is open.
 - Parcels are handed over against a 4-digit code only the customer and admins see. A partner can deliver without it only by writing who took the parcel; admins see that on the order.
 
 ## 7. Backups & recovery

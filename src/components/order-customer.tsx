@@ -201,10 +201,12 @@ export function SupportForm({ orderId, topics = TOPICS }: { orderId?: string; to
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
+        const form = e.currentTarget;
         start(async () => {
           const r = await createSupportRequest({ orderId, topic: topic as "other", message }).catch(offline);
           if (!r.ok) return setRes({ ok: false, text: r.error });
           setRes({ ok: true, text: `Request ${r.ticket} received. We acknowledge requests within 48 hours.` });
+          form.reset(); // or the emptied box turns red
           setTopic(topics[0][0]);
           setMessage("");
           router.refresh();
