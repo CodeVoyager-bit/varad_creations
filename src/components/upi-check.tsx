@@ -38,15 +38,15 @@ export function UpiDecision({ o }: { o: PlainOrder }) {
       <div className="flex flex-wrap items-start gap-2">
         <MoneyReceived o={o}>{amount} received, confirm order</MoneyReceived>
         {checking && (
-          <Disclosure label="Not received">
-            <ActionForm action={clarifyPayment.bind(null, o._id)} className="space-y-2">
+          <Disclosure label="Not received" draft={`ask:${o._id}`}>
+            <ActionForm draft={`ask:${o._id}`} action={clarifyPayment.bind(null, o._id)} className="space-y-2">
               <Textarea name="message" aria-label="Message to the customer" required defaultValue={`We couldn't find ${amount} in our account. Please check in your UPI app that it was sent, and add the transaction ID (UTR) or a screenshot. If it didn't go through, please pay again here.`} />
               <Button size="sm">Ask the customer</Button>
             </ActionForm>
           </Disclosure>
         )}
-        <Disclosure label="Different amount or UTR" variant="ghost">
-          <ActionForm action={verifyPayment.bind(null, o._id)} className="space-y-2">
+        <Disclosure label="Different amount or UTR" draft={`paid:${o._id}`} variant="ghost">
+          <ActionForm draft={`paid:${o._id}`} action={verifyPayment.bind(null, o._id)} className="space-y-2">
             <input type="hidden" name="accept" value="on" />
             <Field label="Amount received (₹)" hint={o.pricing.roundOffPaise ? `Up to ${rupees(o.pricing.totalPaise + o.pricing.roundOffPaise)} is accepted, for a customer who rounded it.` : undefined}>
               <Input name="amount" defaultValue={(o.pricing.totalPaise / 100).toFixed(2)} inputMode="decimal" required />

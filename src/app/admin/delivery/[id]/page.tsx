@@ -50,8 +50,8 @@ export default async function Batch({ params }: PageProps<"/admin/delivery/[id]"
           </div>
         )}
         {active && (
-          <Disclosure label="Revoke batch access" variant="ghost">
-            <ActionForm action={revokeBatchA.bind(null, String(b._id))} confirm={{ title: "Revoke access?", body: "Undelivered ready orders return to the dispatch queue.", yes: "Revoke", danger: true }} className="flex flex-wrap gap-2">
+          <Disclosure label="Revoke batch access" draft={`revoke:${b._id}`} variant="ghost">
+            <ActionForm draft={`revoke:${b._id}`} action={revokeBatchA.bind(null, String(b._id))} confirm={{ title: "Revoke access?", body: "Undelivered ready orders return to the dispatch queue.", yes: "Revoke", danger: true }} className="flex flex-wrap gap-2">
               <QuickPick name="reason" options={["Partner unavailable", "Wrong batch", "Link shared by mistake"]} />
               <Input name="reason" placeholder="Reason" />
               <Button size="sm" variant="danger">

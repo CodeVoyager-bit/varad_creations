@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { cancelMyOrder, createSupportRequest, respondToSubstitution, submitPayment } from "@/app/actions/customer";
+import { useDraft, useFormDraft } from "@/lib/draft";
 import { ImagePicker } from "./image-picker";
 import { Button, Field, Input, Notice, Select, Textarea, offline, onFormSubmit } from "./ui";
 
@@ -62,6 +63,7 @@ export function PaymentForm({ orderId, label, existingRef, quiet, detailsOpen, a
   const router = useRouter();
   const [err, setErr] = useState("");
   const [pending, start] = useTransition();
+  const { ref, done } = useFormDraft(`pay:${orderId}`);
   const send = (
     <>
       {err && <Notice tone="bad">{err}</Notice>}
@@ -72,6 +74,7 @@ export function PaymentForm({ orderId, label, existingRef, quiet, detailsOpen, a
   );
   return (
     <form
+      ref={ref}
       method="post"
       onSubmit={onFormSubmit((fd) =>
         start(async () => {
@@ -79,6 +82,7 @@ export function PaymentForm({ orderId, label, existingRef, quiet, detailsOpen, a
           fd.set("orderId", orderId);
           const r = await submitPayment(fd).catch(offline);
           if (!r.ok) return setErr(r.error);
+          done();
           router.refresh();
         }),
       )}
@@ -189,6 +193,7 @@ export function SupportForm({ orderId, topics = TOPICS }: { orderId?: string; to
   const router = useRouter();
   const [topic, setTopic] = useState(topics[0][0]);
   const [message, setMessage] = useState("");
+  useDraft(`support:${orderId ?? "account"}`, { topic, message }, (d) => (setTopic(d.topic), setMessage(d.message)), { topic: topics[0][0], message: "" });
   const [res, setRes] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   return (
@@ -200,6 +205,7 @@ export function SupportForm({ orderId, topics = TOPICS }: { orderId?: string; to
           const r = await createSupportRequest({ orderId, topic: topic as "other", message }).catch(offline);
           if (!r.ok) return setRes({ ok: false, text: r.error });
           setRes({ ok: true, text: `Request ${r.ticket} received. We acknowledge requests within 48 hours.` });
+          setTopic(topics[0][0]);
           setMessage("");
           router.refresh();
         });

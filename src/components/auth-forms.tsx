@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { completeRegistration, startRegistration } from "@/app/actions/auth";
 import { authClient } from "@/lib/auth-client";
+import { clearDrafts, draftsBelongTo, useDraft } from "@/lib/draft";
 import { safeNext } from "@/lib/safe-next";
 import { Button, Field, Input, Notice, offline } from "./ui";
 
@@ -14,6 +15,12 @@ const enter = (path: string) => window.location.replace(path);
 
 const DIFFERENT = "The two passwords are different.";
 const SENDER = "MiniMoth, the service that sends our codes";
+
+/**
+ * On these pages the number, the name and the step survive a refresh for as long as a code works: phones
+ * often reload the page while someone is in WhatsApp reading the code. The code and passwords are never kept.
+ */
+const MINUTES = 15;
 
 const e164 = (ten: string) => `+91${ten}`;
 
@@ -79,10 +86,13 @@ export function LoginForm() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const next = safeNext(sp.get("next"));
+  const draft = useDraft("login", phone, setPhone, "", MINUTES);
 
-  const done = (role?: string) => {
+  const done = (user?: { id?: string; role?: string }) => {
+    draft.done();
+    draftsBelongTo(user?.id ?? "");
     setPassword("");
-    enter(next ?? (role === "admin" ? "/admin" : role === "delivery" ? "/delivery" : "/"));
+    enter(next ?? (user?.role === "admin" ? "/admin" : user?.role === "delivery" ? "/delivery" : "/"));
   };
 
   async function submit(e: React.FormEvent) {
@@ -90,7 +100,7 @@ export function LoginForm() {
     setErr("");
     setBusy(true);
     const r = await authClient.signIn.phoneNumber({ phoneNumber: e164(phone), password, rememberMe: true }).catch(offline);
-    if (r.error === null) return done((r.data as { user?: { role?: string } }).user?.role); // stays busy until the next page is there
+    if (r.error === null) return done((r.data as { user?: { id?: string; role?: string } }).user); // stays busy until the next page is there
     setBusy(false);
     setErr(why(r.error, "Too many attempts. Please wait a few minutes.", "Incorrect mobile number or password."));
   }
@@ -125,6 +135,7 @@ export function RegisterForm() {
   const [again, setAgain] = useState("");
   const [err, setErr] = useState<{ text: string; exists?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  useDraft<{ phone: string; name: string; step: "phone" | "verify" }>("register", { phone, name, step }, (d) => (setPhone(d.phone), setName(d.name), setStep(d.step)), { phone: "", name: "", step: "phone" }, MINUTES);
 
   async function send(e?: React.FormEvent) {
     e?.preventDefault();
@@ -145,6 +156,7 @@ export function RegisterForm() {
       setBusy(false);
       return setErr({ text: r.error, exists: "exists" in r && r.exists });
     }
+    clearDrafts(); // a new account: whatever is here was typed by somebody else, or just now
     setPassword(""); // the route stays mounted (hidden) after navigation
     setAgain("");
     enter(safeNext(sp.get("next")) ?? "/");
@@ -217,6 +229,8 @@ export function ForgotPasswordForm() {
   const [again, setAgain] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const started = { phone: "", step: "phone" as "phone" | "reset" };
+  useDraft("forgot-password", step === "done" ? started : { phone, step }, (d) => (setPhone(d.phone), setStep(d.step)), started, MINUTES);
 
   async function request(e?: React.FormEvent) {
     e?.preventDefault();

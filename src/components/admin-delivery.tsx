@@ -10,7 +10,7 @@ export function BatchCreator({ action, orders, partners }: { action: (fd: FormDa
   const [invite, setInvite] = useState<{ link: string; phone?: string } | null>(null);
   return (
     <div className="space-y-3">
-      <ActionForm action={action} onDone={(r) => setInvite(r.ok && r.data?.link ? { link: r.data.link, phone: r.data.phone } : null)} className="grid gap-3">
+      <ActionForm draft="batch" action={action} onDone={(r) => setInvite(r.ok && r.data?.link ? { link: r.data.link, phone: r.data.phone } : null)} className="grid gap-3">
         <fieldset className="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-cream-200 p-2">
           <legend className="px-1 text-sm font-semibold">Orders ready for dispatch</legend>
           {orders.length ? (

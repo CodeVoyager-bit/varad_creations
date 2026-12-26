@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { quoteCart, type CartQuote } from "@/app/actions/public";
+import { useDraft } from "@/lib/draft";
 import { rupees } from "@/lib/money";
 import { fromPrice, type ShopProduct } from "@/lib/shop-types";
 import { cart, MAX_QTY, useCart, useHydrated, type CartLine, type CartState } from "./cart-store";
@@ -158,6 +159,7 @@ function Suggestions({ products, s, left }: { products: ShopProduct[]; s: CartSt
 export function CartView({ suggestions = [] }: { suggestions?: ShopProduct[] }) {
   const { s, q, pending, error, retry } = useQuote();
   const [code, setCode] = useState("");
+  useDraft("cart-coupon", code, setCode, "");
   // keep display snapshots in sync with server prices
   useEffect(() => {
     q?.lines.forEach((sv) => {

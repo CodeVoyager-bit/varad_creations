@@ -2,6 +2,7 @@
 import Image from "next/image";
 import { useState, useTransition } from "react";
 import { rateProduct } from "@/app/actions/customer";
+import { useDraft } from "@/lib/draft";
 import type { ShopProduct, ShopReview } from "@/lib/shop-types";
 import { PackArt } from "./product-card";
 import { Button, cx, fmtDate, Icon, offline } from "./ui";
@@ -83,6 +84,16 @@ function RateOne({ orderId, item, mine }: { orderId: string; item: Item; mine?: 
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState(!mine);
+  useDraft(
+    `review:${orderId}:${item.productId}`,
+    { rating, text },
+    (d) => {
+      setRating(d.rating);
+      setText(d.text);
+      setEditing(true);
+    },
+    { rating: saved?.rating ?? 0, text: saved?.text ?? "" },
+  );
   return (
     <li className="py-3">
       <div className="flex items-center gap-3">

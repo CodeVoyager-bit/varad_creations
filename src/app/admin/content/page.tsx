@@ -53,7 +53,7 @@ export default async function Content({ searchParams }: PageProps<"/admin/conten
         <div className="grid gap-4 lg:grid-cols-2">
           <Card className="p-4">
             <h2 className="mb-2 font-semibold">Edit draft: {page.label}</h2>
-            <ActionForm action={savePolicyDraft.bind(null, page.slug)} className="space-y-2">
+            <ActionForm draft={`page:${page.slug}`} action={savePolicyDraft.bind(null, page.slug)} className="space-y-2">
               <Field label="Title">
                 <Input name="title" defaultValue={draft.title} required />
               </Field>
@@ -83,7 +83,7 @@ export default async function Content({ searchParams }: PageProps<"/admin/conten
       <Card className="space-y-3 p-4">
         <h2 className="font-semibold">Redirects</h2>
         <p className="text-xs text-ink-500">Renaming a product, brand or category slug adds a permanent redirect automatically. Add others for changed product/brand/category URLs here.</p>
-        <ActionForm action={saveRedirectA} resetOnSuccess className="flex flex-wrap gap-2">
+        <ActionForm draft="redirect" action={saveRedirectA} resetOnSuccess className="flex flex-wrap gap-2">
           <Input name="from" placeholder="/p/old-slug" required className="max-w-xs" />
           <Input name="to" placeholder="/p/new-slug" required className="max-w-xs" />
           <Button size="sm">Add redirect</Button>

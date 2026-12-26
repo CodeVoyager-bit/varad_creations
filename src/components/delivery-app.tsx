@@ -3,6 +3,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { deliver, failDelivery, handOverCash, startBatch } from "@/app/actions/delivery";
+import { useFormDraft } from "@/lib/draft";
 import { rupees } from "@/lib/money";
 import type { partnerView } from "@/server/delivery";
 import type { Jsonify } from "@/lib/db";
@@ -59,12 +60,15 @@ function StopCard({ s, n }: { s: Stop; n: number }) {
   const cod = s.amountToCollectPaise > 0;
   const units = s.items.reduce((a, i) => a + i.qty, 0);
   const done = DONE.includes(s.status);
-  const submit = (fn: (fd: FormData) => Promise<{ ok: boolean; error?: string }>) =>
+  const { ref: deliverForm, done: delivered } = useFormDraft(`delivered-by-me:${s.id}`);
+  const { ref: missedForm, done: missed } = useFormDraft(`missed-by-me:${s.id}`);
+  const submit = (sent: () => void, fn: (fd: FormData) => Promise<{ ok: boolean; error?: string }>) =>
     onFormSubmit((fd) =>
       start(async () => {
         setErr("");
         const r = await fn(fd).catch(offline);
         if (!r.ok) return setErr(r.error ?? "Error");
+        sent();
         setSheet(null);
         router.refresh();
       }),
@@ -139,7 +143,7 @@ function StopCard({ s, n }: { s: Stop; n: number }) {
       {s.status === "delivery_failed" && <p className="mt-3 text-sm font-semibold text-danger-600">Not delivered — {s.attempts.at(-1)?.reason}. The shop will follow up.</p>}
 
       <Sheet open={sheet === "deliver"} onClose={() => setSheet(null)} title={`Deliver #${s.number}`}>
-        <form onSubmit={submit((fd) => deliver(s.id, fd))} className="space-y-4">
+        <form ref={deliverForm} onSubmit={submit(delivered, (fd) => deliver(s.id, fd))} className="space-y-4">
           {cod ? (
             <>
               <p className="rounded-xl bg-saffron-50 p-3 text-center">
@@ -173,7 +177,7 @@ function StopCard({ s, n }: { s: Stop; n: number }) {
                   <span id={`code-hint-${s.id}`} className="mb-1.5 block text-xs text-ink-500">
                     It’s on their order page. Ask for it when you hand over the parcel.
                   </span>
-                  <Input aria-describedby={`code-hint-${s.id}`} name="code" required inputMode="numeric" autoComplete="off" pattern="[0-9]{4}" maxLength={4} className="text-center text-2xl font-bold tracking-[0.4em]" />
+                  <Input aria-describedby={`code-hint-${s.id}`} name="code" data-private required inputMode="numeric" autoComplete="off" pattern="[0-9]{4}" maxLength={4} className="text-center text-2xl font-bold tracking-[0.4em]" />
                 </Field>
               )}
               <label className="flex items-start gap-3 text-sm">
@@ -190,7 +194,7 @@ function StopCard({ s, n }: { s: Stop; n: number }) {
       </Sheet>
 
       <Sheet open={sheet === "fail"} onClose={() => setSheet(null)} title="Unable to deliver">
-        <form onSubmit={submit((fd) => failDelivery(s.id, fd))} className="space-y-3">
+        <form ref={missedForm} onSubmit={submit(missed, (fd) => failDelivery(s.id, fd))} className="space-y-3">
           <fieldset className="space-y-2">
             {["Customer not reachable", "Customer not at address", "Address incomplete / not found", "Customer refused delivery", "Customer asked to reschedule", "Payment not available (COD)", "Other"].map((r, i) => (
               <label key={r} className="flex h-11 items-center gap-3 rounded-xl border border-cream-300 px-3 text-sm">

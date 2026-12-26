@@ -140,7 +140,7 @@ export default async function Team({ searchParams }: PageProps<"/admin/team">) {
 
       <details className="rounded-[var(--radius-card)] bg-white p-4 shadow-[var(--shadow-card)]">
         <summary className="cursor-pointer font-semibold">Not in the list? Create a new account</summary>
-        <ActionForm action={addTeamMemberA} resetOnSuccess confirm={{ title: "Give this mobile number the role you picked?", yes: "Add to team" }} className="mt-3 grid gap-3 sm:grid-cols-2">
+        <ActionForm draft="team" action={addTeamMemberA} resetOnSuccess confirm={{ title: "Give this mobile number the role you picked?", yes: "Add to team" }} className="mt-3 grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <RolePicker roles={["delivery", "admin"]} />
           </div>

@@ -11,7 +11,7 @@ export const metadata = { title: "Brands" };
 
 function BrandForm({ b, position }: { b?: BrandDoc; position: number }) {
   return (
-    <ActionForm action={saveBrandA} resetOnSuccess={!b} className="space-y-4">
+    <ActionForm draft={`brand:${b?._id ?? "new"}`} action={saveBrandA} resetOnSuccess={!b} className="space-y-4">
       {b && <input type="hidden" name="id" value={String(b._id)} />}
       <Field label="Brand name *">
         <Input name="name" defaultValue={b?.name} required placeholder="e.g. Agrawal 420" autoComplete="off" />

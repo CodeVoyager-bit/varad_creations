@@ -11,7 +11,7 @@ export const metadata = { title: "Categories" };
 
 function CategoryForm({ c, position }: { c?: CategoryDoc; position: number }) {
   return (
-    <ActionForm action={saveCategoryA} resetOnSuccess={!c} className="space-y-4">
+    <ActionForm draft={`category:${c?._id ?? "new"}`} action={saveCategoryA} resetOnSuccess={!c} className="space-y-4">
       {c && <input type="hidden" name="id" value={String(c._id)} />}
       <Field label="Category name *">
         <Input name="name" defaultValue={c?.name} required placeholder="e.g. Namkeen" autoComplete="off" />

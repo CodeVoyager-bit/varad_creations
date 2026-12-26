@@ -39,7 +39,7 @@ export default async function Settings() {
           ))}
         </ul>
       </Card>
-      <ActionForm action={pauseShopA} className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-black/5">
+      <ActionForm draft="pause" action={pauseShopA} className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-black/5">
         <h2 className="font-semibold">Take a break</h2>
         <p className="text-sm text-ink-500">For holidays or stock-taking. Customers can still browse, track orders and pay, but can’t place new orders.</p>
         <label className="flex min-h-11 items-center gap-3 font-semibold">
@@ -50,7 +50,7 @@ export default async function Settings() {
         </Field>
         <Button variant="secondary">Save</Button>
       </ActionForm>
-      <ActionForm action={saveSettingsA} className="space-y-4" confirm={{ title: "Save business settings?", body: "Changes apply to the live shop straight away.", yes: "Save settings" }}>
+      <ActionForm draft="settings" action={saveSettingsA} className="space-y-4" confirm={{ title: "Save business settings?", body: "Changes apply to the live shop straight away.", yes: "Save settings" }}>
         <Card className="grid gap-3 p-4 sm:grid-cols-2">
           <h2 className="font-semibold sm:col-span-2">Identity</h2>
           <Field label="Business name">

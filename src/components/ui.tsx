@@ -116,6 +116,18 @@ export function Notice({ tone = "info", title, children, className }: { tone?: T
   );
 }
 
+/** Above a form whose unsent text was brought back after a refresh. */
+export function KeptNote({ startOver }: { startOver: () => void }) {
+  return (
+    <p role="status" className="col-span-full flex w-full flex-wrap items-center gap-x-3 rounded-xl bg-info-50 px-4 py-1 text-sm text-info-700">
+      What you typed before is back. It isn’t saved yet.
+      <button type="button" onClick={startOver} className="min-h-11 cursor-pointer font-semibold underline md:min-h-9">
+        Start over
+      </button>
+    </p>
+  );
+}
+
 export function EmptyState({ title, body, action }: { title: string; body?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">

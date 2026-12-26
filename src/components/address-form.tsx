@@ -2,7 +2,8 @@
 import { useState, useTransition } from "react";
 import { locate } from "@/app/actions/public";
 import { saveAddress, type AddressInput } from "@/app/actions/customer";
-import { Button, Field, Icon, Input, Notice, offline, Textarea } from "./ui";
+import { useDraft } from "@/lib/draft";
+import { Button, Field, Icon, Input, KeptNote, Notice, offline, Textarea } from "./ui";
 
 export interface SavedAddress extends AddressInput {
   id: string;
@@ -13,9 +14,9 @@ export interface SavedAddress extends AddressInput {
  * field. Location permission is requested only when "Use my location" is tapped.
  */
 export function AddressForm({ initial, defaultName, defaultPhone, onSaved, onCancel }: { initial?: SavedAddress; defaultName?: string; defaultPhone?: string; onSaved: (id: string) => void; onCancel?: () => void }) {
-  const [a, setA] = useState<AddressInput>(
-    initial ?? { label: "Home", name: defaultName ?? "", phone: defaultPhone?.replace(/^\+91/, "") ?? "", flat: "", building: "", street: "", landmark: "", pincode: "", city: "Pune", instructions: "" },
-  );
+  const saved: AddressInput = initial ?? { label: "Home", name: defaultName ?? "", phone: defaultPhone?.replace(/^\+91/, "") ?? "", flat: "", building: "", street: "", landmark: "", pincode: "", city: "Pune", instructions: "" };
+  const [a, setA] = useState(saved);
+  const draft = useDraft(`address:${initial?.id ?? "new"}`, a, setA, saved);
   const [msg, setMsg] = useState<{ tone: "info" | "bad" | "good"; text: string; attribution?: string } | null>(null);
   const [pending, start] = useTransition();
   const set = (k: keyof AddressInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setA({ ...a, [k]: e.target.value });
@@ -50,12 +51,14 @@ export function AddressForm({ initial, defaultName, defaultPhone, onSaved, onCan
     start(async () => {
       const r = await saveAddress({ ...a, id: initial?.id }).catch(offline);
       if (!r.ok) return setMsg({ tone: "bad", text: r.error });
+      draft.done();
       onSaved(r.id);
     });
   }
 
   return (
     <form onSubmit={submit} className="space-y-3">
+      {draft.kept && <KeptNote startOver={draft.startOver} />}
       <button type="button" onClick={useLocation} disabled={pending} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-burgundy-600/30 bg-white text-sm font-semibold text-burgundy-700">
         <Icon name="locate" className="size-5" /> Use my location
       </button>
@@ -113,7 +116,7 @@ export function AddressForm({ initial, defaultName, defaultPhone, onSaved, onCan
       </div>
       <div className="flex gap-2 pt-1">
         {onCancel && (
-          <Button type="button" variant="secondary" onClick={onCancel} className="flex-1">
+          <Button type="button" variant="secondary" onClick={() => (draft.done(), onCancel())} className="flex-1">
             Cancel
           </Button>
         )}

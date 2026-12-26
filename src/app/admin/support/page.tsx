@@ -56,7 +56,7 @@ export default async function Support({ searchParams }: PageProps<"/admin/suppor
                     Acknowledge
                   </ActionButton>
                 )}
-                <ActionForm action={supportResolve.bind(null, String(t._id))} className="flex flex-1 flex-wrap gap-2">
+                <ActionForm draft={`resolve:${t._id}`} action={supportResolve.bind(null, String(t._id))} className="flex flex-1 flex-wrap gap-2">
                   <QuickPick name="resolution" options={["Refunded", "Replacement will be sent", "Explained on phone"]} />
                   <Input name="resolution" placeholder="Resolution shown to the customer" required />
                   <Button size="sm">Resolve</Button>

@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deleteAddress, deleteMyAccount, updateProfile } from "@/app/actions/customer";
 import { authClient, signOut } from "@/lib/auth-client";
+import { useDraft, useJustTyped } from "@/lib/draft";
 import { AddressForm, type SavedAddress } from "./address-form";
 import { ask } from "./confirm-box";
 import { SupportForm } from "./order-customer";
@@ -18,9 +19,13 @@ async function leave() {
 
 export function AccountView({ user, addresses, pushKey }: { user: { name: string; phone: string; customer: boolean }; addresses: SavedAddress[]; pushKey: string | null }) {
   const router = useRouter();
-  const [editing, setEditing] = useState<SavedAddress | "new" | null>(null);
+  const [opened, setEditing] = useState<SavedAddress | "new" | null>();
+  const typed = useJustTyped(["address:new", ...addresses.map((a) => `address:${a.id}`)]);
+  if (typed && opened === undefined) setEditing(addresses.find((a) => typed === `address:${a.id}`) ?? "new");
+  const editing = opened ?? null;
   const [addressError, setAddressError] = useState("");
   const [name, setName] = useState(user.name);
+  const nameDraft = useDraft("name", name, setName, user.name);
   const [msg, setMsg] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
   const [pending, start] = useTransition();
   const [pw, setPw] = useState({ current: "", next: "" });
@@ -38,6 +43,7 @@ export function AccountView({ user, addresses, pushKey }: { user: { name: string
               const r = await updateProfile(name).catch(offline);
               setMsg(r.ok ? { tone: "good", text: "Name updated." } : { tone: "bad", text: r.error });
               if (!r.ok) return;
+              nameDraft.done();
               authClient.$store.notify("$sessionSignal");
               router.refresh();
             });

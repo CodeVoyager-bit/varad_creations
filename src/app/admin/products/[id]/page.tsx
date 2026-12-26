@@ -34,7 +34,7 @@ const Part = ({ id, title, hint, children }: { id: string; title: string; hint?:
 
 function VariantForm({ productId, v, count }: { productId: string; v?: VariantDoc; count: number }) {
   return (
-    <ActionForm action={saveVariantA} resetOnSuccess={!v} className="space-y-4">
+    <ActionForm draft={`pack:${v?._id ?? `new-${productId}`}`} action={saveVariantA} resetOnSuccess={!v} className="space-y-4">
       <input type="hidden" name="productId" value={productId} />
       {v && <input type="hidden" name="id" value={String(v._id)} />}
       <Field label="Pack size *" hint="The number printed on the pack, e.g. 250">
@@ -237,7 +237,7 @@ export default async function EditProduct({ params, searchParams }: PageProps<"/
       </Part>
 
       <Part id="details" title="Details" hint="Name, shelf and whether it is on sale.">
-        <ActionForm action={saveProductA} className="space-y-4">
+        <ActionForm draft={`product:${id}`} action={saveProductA} className="space-y-4">
           <input type="hidden" name="id" value={id} />
           <Card className="space-y-4 p-4">
             <Field label="Product name *">

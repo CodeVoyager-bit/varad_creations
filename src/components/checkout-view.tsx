@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { placeOrderAction } from "@/app/actions/customer";
+import { justTyped, useDraft } from "@/lib/draft";
 import { rupees } from "@/lib/money";
 import { AddressForm, type SavedAddress } from "./address-form";
 import { BillSummary, FreeDeliveryBar, useQuote } from "./cart-view";
@@ -12,10 +13,23 @@ import { Button, ButtonLink, cx, EmptyState, Notice, Textarea } from "./ui";
 export function CheckoutView({ addresses, user, windowHours, upiMinutes, upiReady, paused }: { addresses: SavedAddress[]; user: { name: string; phone?: string }; windowHours: number; upiMinutes: number; upiReady: boolean; paused: boolean }) {
   const router = useRouter();
   const { s, q, error, retry, pending: quoting } = useQuote();
-  const [addressId, setAddressId] = useState(addresses.find((a) => a.isDefault)?.id ?? addresses[0]?.id);
-  const [adding, setAdding] = useState(addresses.length === 0);
-  const [method, setMethod] = useState<"upi" | "cod">(upiReady ? "upi" : "cod");
+  const usual = { addressId: addresses.find((a) => a.isDefault)?.id ?? addresses[0]?.id, method: upiReady ? ("upi" as const) : ("cod" as const), note: "" };
+  const [addressId, setAddressId] = useState(usual.addressId);
+  // the server draws nothing here before the cart is known, so the device's own memory can be asked straight away
+  const [adding, setAdding] = useState(() => !addresses.length || justTyped("address:new"));
+  const [method, setMethod] = useState<"upi" | "cod">(usual.method);
   const [note, setNote] = useState("");
+  const draft = useDraft<{ addressId?: string; method: "upi" | "cod"; note: string }>(
+    "checkout",
+    { addressId, method, note },
+    (d) => {
+      if (d.addressId && addresses.some((a) => a.id === d.addressId)) setAddressId(d.addressId);
+      setMethod(d.method);
+      setNote(d.note);
+    },
+    usual,
+    24 * 60, // a note about today's order must not turn up on next week's
+  );
   const [err, setErr] = useState("");
   const [placing, start] = useTransition();
 
@@ -47,7 +61,7 @@ export function CheckoutView({ addresses, user, windowHours, upiMinutes, upiRead
         return;
       }
       cart.clear();
-      setNote("");
+      draft.startOver();
       router.replace(`/orders/${r.orderId}?placed=1`);
     });
   }

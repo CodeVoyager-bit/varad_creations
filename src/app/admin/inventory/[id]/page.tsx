@@ -66,7 +66,7 @@ export default async function VariantStock({ params, searchParams }: PageProps<"
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="p-4">
           <h2 className="mb-2 font-semibold">Receive stock</h2>
-          <ActionForm action={receiveStockA} resetOnSuccess className="grid gap-2 sm:grid-cols-2">
+          <ActionForm draft={`receive:${id}`} action={receiveStockA} resetOnSuccess className="grid gap-2 sm:grid-cols-2">
             <input type="hidden" name="variantId" value={id} />
             <Field label="Quantity (packs)">
               <Input name="qty" type="number" min={1} required />
@@ -85,7 +85,7 @@ export default async function VariantStock({ params, searchParams }: PageProps<"
         </Card>
         <Card className="p-4">
           <h2 className="mb-2 font-semibold">Correct a count</h2>
-          <ActionForm action={adjustStockA} resetOnSuccess className="grid gap-2">
+          <ActionForm draft={`adjust:${id}`} action={adjustStockA} resetOnSuccess className="grid gap-2">
             <input type="hidden" name="variantId" value={id} />
             <Field label="Change (+ found, − missing)">
               <Input name="delta" type="number" required />
@@ -111,8 +111,8 @@ export default async function VariantStock({ params, searchParams }: PageProps<"
                 {b.note && <span className="text-ink-500">· {b.note}</span>}
               </p>
               {MOVES[b.status].length > 0 && (
-                <Disclosure label="Move units">
-                  <ActionForm key={`${b._id}-${b.qty}`} action={moveBatchA} className="flex flex-wrap items-end gap-2">
+                <Disclosure label="Move units" draft={`move:${b._id}`}>
+                  <ActionForm key={`${b._id}-${b.qty}`} draft={`move:${b._id}`} action={moveBatchA} className="flex flex-wrap items-end gap-2">
                     <input type="hidden" name="batchId" value={String(b._id)} />
                     <Input name="qty" type="number" min={1} max={b.qty} defaultValue={b.qty} className="w-24" aria-label="Quantity" />
                     <Choice label="Move to" name="to" options={MOVES[b.status]} className="w-full" />

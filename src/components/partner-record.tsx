@@ -32,7 +32,7 @@ export function PartnerStats({ r }: { r: PartnerRecord }) {
 /** Cash a partner says they handed over: the admin counts it and types what is really there. */
 export function CountHandover({ h }: { h: CashHandoverDoc }) {
   return (
-    <ActionForm action={countHandoverA.bind(null, String(h._id))} className="grid gap-3 rounded-xl border border-saffron-400/50 bg-saffron-50 p-3">
+    <ActionForm draft={`count:${h._id}`} action={countHandoverA.bind(null, String(h._id))} className="grid gap-3 rounded-xl border border-saffron-400/50 bg-saffron-50 p-3">
       <p className="text-sm">
         <b>{h.partnerName}</b> says they handed over <b className="tabular-nums">{rupees(h.amountPaise)}</b> from {h.orderIds.length} {h.orderIds.length === 1 ? "order" : "orders"}
         <span className="block text-xs text-ink-500">{fmtDate(h.createdAt)}</span>
@@ -78,7 +78,7 @@ export function Handovers({ list, admin }: { list: CashHandoverDoc[]; admin?: bo
             )}
           </div>
           {admin && !!h.differencePaise && !h.resolvedAt && (
-            <ActionForm action={resolveDifferenceA.bind(null, String(h._id))} className="flex flex-wrap gap-2">
+            <ActionForm draft={`difference:${h._id}`} action={resolveDifferenceA.bind(null, String(h._id))} className="flex flex-wrap gap-2">
               <Input name="resolution" required minLength={5} maxLength={300} aria-label="How the difference was settled" placeholder="How was it settled? e.g. paid the rest in cash" className="min-w-0 flex-1 basis-56" />
               <Button size="sm" variant="secondary">
                 Mark settled

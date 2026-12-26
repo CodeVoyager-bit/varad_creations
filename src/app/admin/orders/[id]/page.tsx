@@ -151,8 +151,8 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
             {o.delivery.withoutCode && <p className="text-sm text-saffron-700">Handed over without the delivery code. The partner wrote: “{o.delivery.note}”</p>}
             {o.status === "out_for_delivery" && (
               <div className="grid gap-2 sm:grid-cols-2">
-                <Disclosure label="Mark delivered (on partner's behalf)">
-                  <ActionForm action={adminDelivered.bind(null, o._id)} className="space-y-2">
+                <Disclosure label="Mark delivered (on partner's behalf)" draft={`delivered:${o._id}`}>
+                  <ActionForm draft={`delivered:${o._id}`} action={adminDelivered.bind(null, o._id)} className="space-y-2">
                     {o.paymentMethod === "cod" && o.paymentStatus === "cod_due" && (
                       <>
                         <Choice label="Collected by" name="method" defaultValue="cash" options={[["cash", "Cash"], ["upi", "UPI"]]} />
@@ -168,8 +168,8 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
                     </Button>
                   </ActionForm>
                 </Disclosure>
-                <Disclosure label="Delivery unsuccessful">
-                  <ActionForm action={adminFailed.bind(null, o._id)} className="space-y-2">
+                <Disclosure label="Delivery unsuccessful" draft={`missed:${o._id}`}>
+                  <ActionForm draft={`missed:${o._id}`} action={adminFailed.bind(null, o._id)} className="space-y-2">
                     <Choice label="What happened?" name="reason" options={FAILURE_REASONS.map((r) => [r, r] as const)} />
                     <Input name="note" placeholder="Note" />
                     <Button size="sm" variant="danger">
@@ -180,7 +180,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
               </div>
             )}
             {o.status === "delivery_failed" && (
-              <ActionForm action={reschedule.bind(null, o._id)} className="flex flex-wrap items-end gap-2">
+              <ActionForm draft={`reschedule:${o._id}`} action={reschedule.bind(null, o._id)} className="flex flex-wrap items-end gap-2">
                 <Field label="Reschedule for">
                   <Input type="date" name="date" required />
                 </Field>
@@ -190,8 +190,8 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
               </ActionForm>
             )}
             {["confirmed", "packing"].includes(o.status) && o.substitution?.status !== "pending" && (
-              <Disclosure label="Propose substitution / remove items">
-                <ActionForm action={proposeSub.bind(null, o._id)} resetOnSuccess className="space-y-2 text-sm">
+              <Disclosure label="Propose substitution / remove items" draft={`swap:${o._id}`}>
+                <ActionForm draft={`swap:${o._id}`} action={proposeSub.bind(null, o._id)} resetOnSuccess className="space-y-2 text-sm">
                   <p className="text-ink-500">Change quantities (0 removes) or pick a replacement. The customer must approve before anything changes.</p>
                   {o.items.map((it, i) => (
                     <div key={i} className="grid gap-2 sm:grid-cols-[1fr_90px_1fr]">
@@ -217,8 +217,8 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
               </Disclosure>
             )}
             {canMoveOrder(o.status, "cancelled") && (
-              <Disclosure label="Cancel order" variant="ghost">
-                <ActionForm action={adminCancel.bind(null, o._id)} confirm={{ title: "Cancel this order?", body: "Stock is released; paid amounts move to refund pending.", yes: "Yes, cancel", no: "Keep order", danger: true }} className="space-y-2">
+              <Disclosure label="Cancel order" draft={`cancel:${o._id}`} variant="ghost">
+                <ActionForm draft={`cancel:${o._id}`} action={adminCancel.bind(null, o._id)} confirm={{ title: "Cancel this order?", body: "Stock is released; paid amounts move to refund pending.", yes: "Yes, cancel", no: "Keep order", danger: true }} className="space-y-2">
                   <Input name="reason" required placeholder="Reason (shown to the customer)" />
                   <QuickPick name="reason" options={["Customer asked", "Out of stock", "Can't deliver there", "Payment not received"]} />
                   <Button size="sm" variant="danger">
@@ -261,8 +261,8 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
             )}
             <div className="mt-3 flex flex-wrap gap-2">
               {refundable > 0 && ["paid", "collection_recorded", "partially_refunded"].includes(o.paymentStatus) && (
-                <Disclosure label="Start a refund">
-                  <ActionForm action={refundStart.bind(null, o._id)} resetOnSuccess className="space-y-2">
+                <Disclosure label="Start a refund" draft={`refund:${o._id}`}>
+                  <ActionForm draft={`refund:${o._id}`} action={refundStart.bind(null, o._id)} resetOnSuccess className="space-y-2">
                     <Input name="amount" placeholder={`Up to ${(refundable / 100).toFixed(2)}`} required inputMode="decimal" />
                     <Input name="reason" placeholder="Reason (e.g. damaged item)" required />
                     <QuickPick name="reason" options={["Item damaged", "Item missing", "Wrong item", "Order cancelled"]} />
@@ -271,8 +271,8 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
                 </Disclosure>
               )}
               {o.paymentStatus === "refund_pending" && (
-                <Disclosure label={`Complete refund of ${rupees(o.refundPendingPaise)}`} variant="primary">
-                  <ActionForm action={refundDone.bind(null, o._id)} confirm={{ title: "Has the money been sent?", body: "Only confirm after the refund has actually left the account.", yes: "Yes, sent" }} className="space-y-2">
+                <Disclosure label={`Complete refund of ${rupees(o.refundPendingPaise)}`} draft={`refunded:${o._id}`} variant="primary">
+                  <ActionForm draft={`refunded:${o._id}`} action={refundDone.bind(null, o._id)} confirm={{ title: "Has the money been sent?", body: "Only confirm after the refund has actually left the account.", yes: "Yes, sent" }} className="space-y-2">
                     <input type="hidden" name="expected" value={o.refundPendingPaise} />
                     <Input name="reference" placeholder="Refund UTR / reference" required />
                     <Button size="sm" variant="success">
@@ -372,7 +372,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
                 </span>
               </p>
             ))}
-            <ActionForm action={orderNote.bind(null, o._id)} resetOnSuccess className="flex gap-2">
+            <ActionForm draft={`note:${o._id}`} action={orderNote.bind(null, o._id)} resetOnSuccess className="flex gap-2">
               <Input name="text" placeholder="Add a note" />
               <Button size="sm" variant="secondary">
                 Add

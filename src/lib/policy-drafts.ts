@@ -115,7 +115,7 @@ We don't send marketing messages, and we don't sell your personal data.
 - **Authorities**, when the law requires it.
 
 ## Cookies and device storage
-- **Needed for the site to work** — a sign-in cookie, and your device's local storage for your cart and delivery pincode.
+- **Needed for the site to work** — a sign-in cookie, and your device's local storage for your cart, your delivery pincode, and what you typed in a form but haven't sent yet (for up to 7 days, or until you sign out).
 - **To count visits** — Google Analytics cookies (_ga and _ga_…), which hold a random number and last up to 2 years.
 
 We use no advertising cookies, and Google's advertising features are switched off. To stop Google Analytics, block cookies for this site in your browser settings, or install Google's [Analytics opt-out add-on](https://tools.google.com/dlpage/gaoptout) on a computer.

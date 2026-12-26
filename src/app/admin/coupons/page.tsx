@@ -40,7 +40,7 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 function CouponForm({ c, cats, brands, products }: { c?: CouponDoc; cats: Named[]; brands: Named[]; products: { value: string; label: string }[] }) {
   const opts = (xs: Named[]) => xs.map((x) => ({ value: String(x._id), label: x.name }));
   return (
-    <ActionForm action={saveCouponA} resetOnSuccess={!c} className="space-y-6">
+    <ActionForm draft={`coupon:${c?._id ?? "new"}`} action={saveCouponA} resetOnSuccess={!c} className="space-y-6">
       {c && <input type="hidden" name="id" value={String(c._id)} />}
       <Section title="Discount">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -132,7 +132,7 @@ export default async function Coupons({ searchParams }: { searchParams: Promise<
               {c.usageLimit ? `/${c.usageLimit}` : ""}
             </span>
           </p>
-          <Disclosure label="Edit">
+          <Disclosure label="Edit" draft={`coupon:${c._id}`}>
             <CouponForm c={c} cats={cats} brands={brands} products={productOpts} />
           </Disclosure>
         </Card>

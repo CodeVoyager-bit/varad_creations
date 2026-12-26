@@ -2,14 +2,16 @@
 import { createAuthClient } from "better-auth/react";
 import { inferAdditionalFields, phoneNumberClient } from "better-auth/client/plugins";
 import type { auth } from "./auth";
+import { clearDrafts } from "./draft";
 import { pushSubscription } from "./push-client";
 
 export const authClient = createAuthClient({
   plugins: [phoneNumberClient(), inferAdditionalFields<typeof auth>()],
 });
 
-/** Signing out also stops new-order notifications on this device. */
+/** Signing out also stops new-order notifications on this device, and forgets what was typed but not sent. */
 export async function signOut() {
+  clearDrafts();
   await (await pushSubscription())?.unsubscribe().catch(() => {});
   await authClient.signOut();
 }

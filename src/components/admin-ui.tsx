@@ -2,33 +2,47 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { AdminResult } from "@/app/actions/admin";
+import { useFormDraft, useJustTyped } from "@/lib/draft";
 import { ask, type Ask } from "./confirm-box";
-import { Button, cx, Notice, offline, onFormSubmit, Spinner, type ButtonProps } from "./ui";
+import { Button, cx, KeptNote, Notice, offline, onFormSubmit, Spinner, type ButtonProps } from "./ui";
 
 type Act = (fd: FormData) => Promise<AdminResult>;
 
-/** Server-action form with pending, error and success states. Refreshes server data on success. */
-export function ActionForm({ action, children, className, confirm, resetOnSuccess, onDone }: { action: Act; children: React.ReactNode; className?: string; confirm?: Ask; resetOnSuccess?: boolean; onDone?: (r: AdminResult) => void }) {
+/** The action saved the form and moved on to another admin page (not to signing in). */
+const savedAndMovedOn = (e: unknown) => /^NEXT_REDIRECT;\w+;\/admin\//.test((e as { digest?: string })?.digest ?? "");
+
+/**
+ * Server-action form with pending, error and success states. Refreshes server data on success.
+ * `draft`: a name of its own, under which what is typed survives a refresh until it is saved.
+ */
+export function ActionForm({ action, children, className, confirm, draft, resetOnSuccess, onDone }: { action: Act; children: React.ReactNode; className?: string; confirm?: Ask; draft?: string; resetOnSuccess?: boolean; onDone?: (r: AdminResult) => void }) {
   const router = useRouter();
   const [res, setRes] = useState<AdminResult | null>(null);
   const [pending, start] = useTransition();
+  const { ref, kept, done, startOver } = useFormDraft(draft);
   return (
     <form
+      ref={ref}
       method="post" // submitted before the page is ready, what was typed stays out of the address (and the logs)
       className={className}
       onSubmit={onFormSubmit(async (fd, form) => {
         if (confirm && !(await ask(confirm))) return;
         start(async () => {
-          const r = await action(fd).catch(offline);
+          const r = await action(fd).catch((e) => {
+            if (savedAndMovedOn(e)) startOver(); // this page stays in memory, and would show it again
+            return offline(e);
+          });
           setRes(r);
           onDone?.(r);
           if (r.ok) {
             if (resetOnSuccess) form.reset();
+            done();
             router.refresh();
           }
         });
       })}
     >
+      {kept && <KeptNote startOver={startOver} />}
       {/* "contents" lets the form's grid or flex reach the fields; space-y only reaches direct children, so it is repeated here */}
       <fieldset disabled={pending} className={cx("contents", className?.match(/\bspace-y-\S+/)?.[0])}>
         {children}
@@ -117,8 +131,11 @@ export function ActionButton({ action, children, confirm, ...p }: Omit<ButtonPro
   );
 }
 
-export function Disclosure({ label, children, variant = "secondary" }: { label: string; children: React.ReactNode; variant?: ButtonProps["variant"] }) {
-  const [open, setOpen] = useState(false);
+/** `draft`: the name its form keeps typed text under, so that it opens again after a refresh. */
+export function Disclosure({ label, children, draft, variant = "secondary" }: { label: string; children: React.ReactNode; draft?: string; variant?: ButtonProps["variant"] }) {
+  const [opened, setOpen] = useState<boolean>();
+  if (useJustTyped([draft]) && opened === undefined) setOpen(true);
+  const open = !!opened;
   return (
     <div className={cx(open && "w-full")}>
       <Button size="sm" variant={variant} type="button" onClick={() => setOpen(!open)} aria-expanded={open}>

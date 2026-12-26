@@ -2,15 +2,17 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { saveStorefrontDraft, uploadBannerImage } from "@/app/actions/admin";
+import { useDraft } from "@/lib/draft";
 import type { Banner, Collection, StorefrontContent } from "@/lib/types";
 import { ImagePicker } from "./image-picker";
-import { Button, Card, Field, Input, Notice, offline } from "./ui";
+import { Button, Card, Field, Input, KeptNote, Notice, offline } from "./ui";
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 export function StorefrontEditor({ initial }: { initial: StorefrontContent }) {
   const router = useRouter();
   const [c, setC] = useState<StorefrontContent>(initial);
+  const typed = useDraft("storefront", c, setC, initial);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   // functional update: the image upload finishes later and must not restore an older copy
@@ -19,6 +21,7 @@ export function StorefrontEditor({ initial }: { initial: StorefrontContent }) {
 
   return (
     <div className="space-y-4">
+      {typed.kept && <KeptNote startOver={typed.startOver} />}
       <Card className="space-y-3 p-4">
         <h2 className="font-semibold">Announcement strip (optional)</h2>
         <Input value={c.announcement ?? ""} onChange={(e) => setC({ ...c, announcement: e.target.value || undefined })} placeholder="e.g. Diwali orders: place by 28 Oct for delivery before the festival" />
@@ -107,7 +110,9 @@ export function StorefrontEditor({ initial }: { initial: StorefrontContent }) {
           start(async () => {
             const r = await saveStorefrontDraft(JSON.stringify(c)).catch(offline);
             setMsg(r.ok ? { ok: true, text: r.message ?? "Saved" } : { ok: false, text: r.error });
-            if (r.ok) router.refresh();
+            if (!r.ok) return;
+            typed.done();
+            router.refresh();
           })
         }
       >

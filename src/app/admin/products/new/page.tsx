@@ -37,7 +37,7 @@ export default async function NewProduct() {
         <h1 className="text-[1.75rem] font-semibold tracking-tight text-ink-900">Add a product</h1>
         <p className="text-sm text-ink-500">Copy what is printed on the pack. Ingredients and other label details can be added afterwards.</p>
       </div>
-      <ActionForm action={quickAddProductA} className="space-y-4">
+      <ActionForm draft="product:new" action={quickAddProductA} className="space-y-4">
         <Step n={1} title="What is it?">
           <ImagePicker name="photo" label="Add a photo" hint="Front of the pack · up to 4 MB" />
           <Field label="Product name *">
