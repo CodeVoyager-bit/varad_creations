@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { deleteAddress, deleteMyAccount, updateProfile } from "@/app/actions/customer";
 import { authClient, signOut } from "@/lib/auth-client";
 import { AddressForm, type SavedAddress } from "./address-form";
+import { ask } from "./confirm-box";
 import { SupportForm } from "./order-customer";
 import { PushSwitch } from "./push-switch";
 import { Button, Card, Field, Input, Notice, offline } from "./ui";
@@ -18,6 +19,7 @@ async function leave() {
 export function AccountView({ user, addresses, pushKey }: { user: { name: string; phone: string; customer: boolean }; addresses: SavedAddress[]; pushKey: string | null }) {
   const router = useRouter();
   const [editing, setEditing] = useState<SavedAddress | "new" | null>(null);
+  const [addressError, setAddressError] = useState("");
   const [name, setName] = useState(user.name);
   const [msg, setMsg] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -88,14 +90,14 @@ export function AccountView({ user, addresses, pushKey }: { user: { name: string
                   </button>
                   <button
                     className="font-semibold text-danger-600"
-                    onClick={() =>
+                    onClick={async () => {
+                      if (!(await ask({ title: `Delete the address “${a.label}”?`, body: `${a.flat}, ${a.building}, ${a.street}, ${a.city} ${a.pincode}`, yes: "Delete", danger: true }))) return;
                       start(async () => {
-                        if (!window.confirm(`Delete the address “${a.label}”?`)) return;
                         const r = await deleteAddress(a.id).catch(offline);
-                        if (!r.ok) return window.alert(r.error);
-                        router.refresh();
-                      })
-                    }
+                        setAddressError(r.ok ? "" : r.error);
+                        if (r.ok) router.refresh();
+                      });
+                    }}
                   >
                     Delete
                   </button>
@@ -106,6 +108,7 @@ export function AccountView({ user, addresses, pushKey }: { user: { name: string
         ) : (
           <p className="text-sm text-ink-500">No saved addresses yet.</p>
         )}
+        {addressError && <Notice tone="bad">{addressError}</Notice>}
       </Card>
 
       {pushKey && <PushSwitch pushKey={pushKey} />}
@@ -167,9 +170,9 @@ function DeleteAccount() {
       <summary className="cursor-pointer font-semibold text-danger-600">Delete my account</summary>
       <form
         className="mt-3 space-y-3"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          if (!window.confirm("Delete your account for good? This can’t be undone.")) return;
+          if (!(await ask({ title: "Delete your account for good?", body: "This can’t be undone.", yes: "Delete account", no: "Keep account", danger: true }))) return;
           start(async () => {
             const r = await deleteMyAccount(password).catch(offline);
             if (!r.ok) return setError(r.error);

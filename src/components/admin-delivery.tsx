@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { AdminResult } from "@/app/actions/admin";
 import { ActionForm, InviteLink } from "./admin-ui";
+import { ask } from "./confirm-box";
 import { Button, Field, Input, Choice, offline } from "./ui";
 
 export function BatchCreator({ action, orders, partners }: { action: (fd: FormData) => Promise<AdminResult>; orders: { id: string; label: string }[]; partners: { id: string; name: string }[] }) {
@@ -62,7 +63,7 @@ export function ReissueButton({ action }: { action: () => Promise<AdminResult> }
         variant="secondary"
         disabled={busy}
         onClick={async () => {
-          if (!confirm("Only reissue after confirming the partner's identity (e.g. by phone). Old links and sessions will stop working.")) return;
+          if (!(await ask({ title: "Is it really this partner asking?", body: "Check first, for example by phone. Their old links and sessions stop working.", yes: "Reissue link" }))) return;
           setBusy(true);
           setRes(await action().catch(offline));
           setBusy(false);

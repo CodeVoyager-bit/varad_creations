@@ -50,7 +50,7 @@ export default async function Settings() {
         </Field>
         <Button variant="secondary">Save</Button>
       </ActionForm>
-      <ActionForm action={saveSettingsA} className="space-y-4" confirm="Save business settings? Changes apply to the live store.">
+      <ActionForm action={saveSettingsA} className="space-y-4" confirm={{ title: "Save business settings?", body: "Changes apply to the live shop straight away.", yes: "Save settings" }}>
         <Card className="grid gap-3 p-4 sm:grid-cols-2">
           <h2 className="font-semibold sm:col-span-2">Identity</h2>
           <Field label="Business name">

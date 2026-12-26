@@ -69,7 +69,7 @@ export default async function Content({ searchParams }: PageProps<"/admin/conten
           <Card className="p-4">
             <div className="mb-2 flex items-center justify-between">
               <h2 className="font-semibold">Preview</h2>
-              <ActionButton size="sm" variant="success" action={publishContent.bind(null, `policy:${page.slug}`)} disabled={!doc(page.slug)} confirm="Publish this draft to the live page?">
+              <ActionButton size="sm" variant="success" action={publishContent.bind(null, `policy:${page.slug}`)} disabled={!doc(page.slug)} confirm={{ title: `Publish “${page.label}”?`, body: "Customers will see this draft on the live page straight away.", yes: "Publish" }}>
                 Publish
               </ActionButton>
             </div>

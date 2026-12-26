@@ -215,7 +215,7 @@ export default async function EditProduct({ params, searchParams }: PageProps<"/
                         Make main
                       </ActionButton>
                     )}
-                    <ActionButton size="sm" variant="ghost" action={editProductImages.bind(null, id, field, url, "remove")} confirm="Remove this image?">
+                    <ActionButton size="sm" variant="ghost" action={editProductImages.bind(null, id, field, url, "remove")} confirm={{ title: "Remove this image?", yes: "Remove", danger: true }}>
                       Remove
                     </ActionButton>
                   </li>

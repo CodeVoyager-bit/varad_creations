@@ -88,12 +88,12 @@ export default async function Team({ searchParams }: PageProps<"/admin/team">) {
                 ) : (
                   <div className="flex flex-wrap items-start gap-2">
                     <Disclosure label="Change role">
-                      <ActionForm action={setTeamRoleA.bind(null, id)} confirm={`Change what ${u.name} can do? They are signed out and sign in again.`} className="grid gap-3">
+                      <ActionForm action={setTeamRoleA.bind(null, id)} confirm={{ title: `Change what ${u.name} can do?`, body: "They are signed out and sign in again.", yes: "Change role" }} className="grid gap-3">
                         <RolePicker roles={(["delivery", "admin", "customer"] as const).filter((r) => r !== u.role)} />
                         <Button size="sm" className="justify-self-start">Save role</Button>
                       </ActionForm>
                     </Disclosure>
-                    <ActionButton size="sm" variant="ghost" action={setDisabledA.bind(null, id, !u.disabled)} confirm={u.disabled ? undefined : `Stop ${u.name} from signing in? They are signed out now. Deliveries they haven’t started go back to the dispatch queue.`}>
+                    <ActionButton size="sm" variant="ghost" action={setDisabledA.bind(null, id, !u.disabled)} confirm={u.disabled ? undefined : { title: `Stop ${u.name} from signing in?`, body: "They are signed out now. Deliveries they haven’t started go back to the dispatch queue.", yes: "Pause sign-in", danger: true }}>
                       {u.disabled ? "Let them sign in again" : "Pause sign-in"}
                     </ActionButton>
                   </div>
@@ -140,7 +140,7 @@ export default async function Team({ searchParams }: PageProps<"/admin/team">) {
 
       <details className="rounded-[var(--radius-card)] bg-white p-4 shadow-[var(--shadow-card)]">
         <summary className="cursor-pointer font-semibold">Not in the list? Create a new account</summary>
-        <ActionForm action={addTeamMemberA} resetOnSuccess confirm="Give this mobile number the role you picked?" className="mt-3 grid gap-3 sm:grid-cols-2">
+        <ActionForm action={addTeamMemberA} resetOnSuccess confirm={{ title: "Give this mobile number the role you picked?", yes: "Add to team" }} className="mt-3 grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <RolePicker roles={["delivery", "admin"]} />
           </div>

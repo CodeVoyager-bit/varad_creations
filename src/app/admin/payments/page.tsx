@@ -113,7 +113,7 @@ export default async function Payments({ searchParams }: PageProps<"/admin/payme
         <p className="mb-2 text-xs text-ink-500">Cash still with delivery partners, and UPI they took at the door. Partners hand cash over from their app; settle here only what you already have, and UPI once you see it in the account.</p>
         {codByPartner.length ? (
           codByPartner.map(([pid, list]) => (
-            <ActionForm key={pid} action={reconcile} resetOnSuccess confirm="Confirm you have received this money from the partner." className="mb-3 rounded-xl border border-cream-200 p-3">
+            <ActionForm key={pid} action={reconcile} resetOnSuccess confirm={{ title: "Have you received this money?", body: "The orders you ticked will be marked as settled.", yes: "Yes, received" }} className="mb-3 rounded-xl border border-cream-200 p-3">
               <div id={`cod-${pid}`}>
                 <p className="mb-1 flex items-center gap-2 font-semibold">
                   <SelectAll name="ids" formId={`cod-${pid}`} /> {partnerName(pid)} · {rupees(list.reduce((a, o) => a + o.cod!.collectedPaise, 0))}

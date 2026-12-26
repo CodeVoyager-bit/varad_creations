@@ -13,7 +13,11 @@ function MoneyReceived({ o, reopen, children, variant = "success" }: { o: PlainO
   return (
     <ActionForm
       action={verifyPayment.bind(null, o._id)}
-      confirm={o.status === "cancelled" && !reopen ? `Record ${amount} for cancelled order ${o.number} and open a refund?` : `Have you seen exactly ${amount} in the account? Order ${o.number} will be confirmed.`}
+      confirm={
+        o.status === "cancelled" && !reopen
+          ? { title: `Record ${amount} and open a refund?`, body: `For cancelled order ${o.number}. Only if you have seen the money in the account.`, yes: "Yes, refund it" }
+          : { title: `Have you seen exactly ${amount} in the account?`, body: `Order ${o.number} will be confirmed.`, yes: "Yes, confirm order" }
+      }
     >
       <input type="hidden" name="amount" value={(o.pricing.totalPaise / 100).toFixed(2)} />
       <input type="hidden" name="accept" value="on" />
@@ -69,7 +73,7 @@ export function UpiDecision({ o }: { o: PlainOrder }) {
         {amount} received, refund it
       </MoneyReceived>
       {checking && (
-        <ActionForm action={noPayment.bind(null, o._id)} confirm={`Checked: ${amount} did not arrive for order ${o.number}?`}>
+        <ActionForm action={noPayment.bind(null, o._id)} confirm={{ title: `${amount} did not arrive?`, body: `Only after you have checked the account for order ${o.number}.`, yes: "Yes, not received" }}>
           <Button size="sm" variant="ghost">
             Not received
           </Button>

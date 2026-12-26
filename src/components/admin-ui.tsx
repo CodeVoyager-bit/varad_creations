@@ -2,12 +2,13 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { AdminResult } from "@/app/actions/admin";
+import { ask, type Ask } from "./confirm-box";
 import { Button, cx, Notice, offline, onFormSubmit, Spinner, type ButtonProps } from "./ui";
 
 type Act = (fd: FormData) => Promise<AdminResult>;
 
 /** Server-action form with pending, error and success states. Refreshes server data on success. */
-export function ActionForm({ action, children, className, confirm, resetOnSuccess, onDone }: { action: Act; children: React.ReactNode; className?: string; confirm?: string; resetOnSuccess?: boolean; onDone?: (r: AdminResult) => void }) {
+export function ActionForm({ action, children, className, confirm, resetOnSuccess, onDone }: { action: Act; children: React.ReactNode; className?: string; confirm?: Ask; resetOnSuccess?: boolean; onDone?: (r: AdminResult) => void }) {
   const router = useRouter();
   const [res, setRes] = useState<AdminResult | null>(null);
   const [pending, start] = useTransition();
@@ -15,8 +16,8 @@ export function ActionForm({ action, children, className, confirm, resetOnSucces
     <form
       method="post" // submitted before the page is ready, what was typed stays out of the address (and the logs)
       className={className}
-      onSubmit={onFormSubmit((fd, form) => {
-        if (confirm && !window.confirm(confirm)) return;
+      onSubmit={onFormSubmit(async (fd, form) => {
+        if (confirm && !(await ask(confirm))) return;
         start(async () => {
           const r = await action(fd).catch(offline);
           setRes(r);
@@ -89,7 +90,7 @@ export function UploadForm({ action, children, className }: { action: Act; child
 }
 
 /** One-click action (no inputs), e.g. "Accept order". */
-export function ActionButton({ action, children, confirm, ...p }: Omit<ButtonProps, "action"> & { action: () => Promise<AdminResult>; confirm?: string }) {
+export function ActionButton({ action, children, confirm, ...p }: Omit<ButtonProps, "action"> & { action: () => Promise<AdminResult>; confirm?: Ask }) {
   const router = useRouter();
   const [res, setRes] = useState<AdminResult | null>(null);
   const [pending, start] = useTransition();
@@ -99,14 +100,14 @@ export function ActionButton({ action, children, confirm, ...p }: Omit<ButtonPro
         {...p}
         type="button"
         disabled={pending || p.disabled}
-        onClick={() =>
+        onClick={async () => {
+          if (confirm && !(await ask(confirm))) return;
           start(async () => {
-            if (confirm && !window.confirm(confirm)) return;
             const r = await action().catch(offline);
             setRes(r);
             if (r.ok) router.refresh();
-          })
-        }
+          });
+        }}
       >
         {pending ? <Spinner className="size-4" label="Working…" /> : children}
       </Button>

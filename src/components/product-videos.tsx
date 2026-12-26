@@ -99,7 +99,7 @@ export function ProductVideos({ productId, videos, hasPhoto, max, maxMb }: { pro
                 <Image src={v.poster} alt="" fill sizes="112px" className="object-cover" />
                 <PlayMark />
               </a>
-              <ActionButton size="sm" variant="ghost" action={removeProductVideoA.bind(null, productId, v.src)} confirm="Remove this video? Its file is deleted, so adding it back means uploading it again.">
+              <ActionButton size="sm" variant="ghost" action={removeProductVideoA.bind(null, productId, v.src)} confirm={{ title: "Remove this video?", body: "Its file is deleted, so adding it back means uploading it again.", yes: "Remove", danger: true }}>
                 Remove
               </ActionButton>
             </li>

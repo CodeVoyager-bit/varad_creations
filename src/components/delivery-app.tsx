@@ -6,6 +6,7 @@ import { deliver, failDelivery, handOverCash, startBatch } from "@/app/actions/d
 import { rupees } from "@/lib/money";
 import type { partnerView } from "@/server/delivery";
 import type { Jsonify } from "@/lib/db";
+import { ask } from "./confirm-box";
 import { PackArt } from "./product-card";
 import { Badge, Button, cx, Field, Icon, Input, Notice, Textarea, offline, onFormSubmit } from "./ui";
 
@@ -220,8 +221,8 @@ export function HandOverButton({ amount }: { amount: string }) {
         block
         size="lg"
         disabled={pending}
-        onClick={() => {
-          if (!window.confirm(`Give ${amount} to the shop now? The shop counts it and confirms.`)) return;
+        onClick={async () => {
+          if (!(await ask({ title: `Give ${amount} to the shop now?`, body: "The shop counts it and confirms.", yes: "Hand over" }))) return;
           start(async () => {
             const r = await handOverCash().catch(offline);
             if (!r.ok) return setErr(r.error);

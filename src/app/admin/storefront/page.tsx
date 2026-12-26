@@ -46,7 +46,7 @@ export default async function Storefront() {
         </ul>
         {changed ? (
           <div className="flex items-center gap-3">
-            <ActionButton action={publishContent.bind(null, "storefront")} variant="success" confirm="Publish this draft to the live homepage?">
+            <ActionButton action={publishContent.bind(null, "storefront")} variant="success" confirm={{ title: "Publish this draft?", body: "Customers will see it on the home page straight away.", yes: "Publish" }}>
               Publish to homepage
             </ActionButton>
             <Link href="/" target="_blank" className="text-sm underline">

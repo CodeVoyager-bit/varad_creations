@@ -37,7 +37,7 @@ export default async function Customer({ params, searchParams }: PageProps<"/adm
       <div className="flex items-center justify-between">
         <h1 className="text-[1.75rem] font-semibold tracking-tight text-ink-900">{u.name}</h1>
         {id !== admin.id && (
-          <ActionButton size="sm" variant={u.disabled ? "secondary" : "ghost"} action={setDisabledA.bind(null, id, !u.disabled)} confirm={u.disabled ? undefined : "Disable this account? They will be signed out."}>
+          <ActionButton size="sm" variant={u.disabled ? "secondary" : "ghost"} action={setDisabledA.bind(null, id, !u.disabled)} confirm={u.disabled ? undefined : { title: "Disable this account?", body: "They will be signed out.", yes: "Disable account", danger: true }}>
             {u.disabled ? "Enable account" : "Disable account"}
           </ActionButton>
         )}

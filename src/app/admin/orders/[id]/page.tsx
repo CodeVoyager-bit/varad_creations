@@ -128,7 +128,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
                 </Link>
               )}
               {o.status === "packing" && (
-                <ActionButton action={orderReady.bind(null, o._id)} confirm="All items packed and checked? Stock will be deducted now (earliest expiry first).">
+                <ActionButton action={orderReady.bind(null, o._id)} confirm={{ title: "All items packed and checked?", body: "Stock will be deducted now (earliest expiry first).", yes: "Yes, it’s ready" }}>
                   Mark ready for dispatch
                 </ActionButton>
               )}
@@ -218,7 +218,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
             )}
             {canMoveOrder(o.status, "cancelled") && (
               <Disclosure label="Cancel order" variant="ghost">
-                <ActionForm action={adminCancel.bind(null, o._id)} confirm="Cancel this order? Stock is released; paid amounts move to refund pending." className="space-y-2">
+                <ActionForm action={adminCancel.bind(null, o._id)} confirm={{ title: "Cancel this order?", body: "Stock is released; paid amounts move to refund pending.", yes: "Yes, cancel", no: "Keep order", danger: true }} className="space-y-2">
                   <Input name="reason" required placeholder="Reason (shown to the customer)" />
                   <QuickPick name="reason" options={["Customer asked", "Out of stock", "Can't deliver there", "Payment not received"]} />
                   <Button size="sm" variant="danger">
@@ -272,7 +272,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
               )}
               {o.paymentStatus === "refund_pending" && (
                 <Disclosure label={`Complete refund of ${rupees(o.refundPendingPaise)}`} variant="primary">
-                  <ActionForm action={refundDone.bind(null, o._id)} confirm="Only confirm after the money has actually been sent." className="space-y-2">
+                  <ActionForm action={refundDone.bind(null, o._id)} confirm={{ title: "Has the money been sent?", body: "Only confirm after the refund has actually left the account.", yes: "Yes, sent" }} className="space-y-2">
                     <input type="hidden" name="expected" value={o.refundPendingPaise} />
                     <Input name="reference" placeholder="Refund UTR / reference" required />
                     <Button size="sm" variant="success">
