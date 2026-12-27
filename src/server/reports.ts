@@ -1,4 +1,5 @@
 import { C } from "@/lib/db";
+import { toIstInput } from "@/lib/ist";
 
 export function range(sp: Record<string, string | string[] | undefined>) {
   const to = sp.to ? new Date(`${sp.to}T23:59:59+05:30`) : new Date();
@@ -33,10 +34,11 @@ export async function salesReport(from: Date, to: Date) {
 }
 
 const csvCell = (v: unknown) => {
-  const s = v == null ? "" : v instanceof Date ? v.toISOString() : String(v);
-  // neutralise spreadsheet formulas
-  const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
-  return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  // India time, or an order from 1 a.m. lands on the day before; "2026-12-01 01:05" is a date to every spreadsheet
+  const s = v == null ? "" : v instanceof Date ? toIstInput(v).replace("T", " ") : String(v);
+  // neutralise spreadsheet formulas, in text only: -5 units is a number to add up
+  const safe = typeof v === "string" && /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 export const toCsv = (rows: unknown[][]) => rows.map((r) => r.map(csvCell).join(",")).join("\n");
 

@@ -3,7 +3,7 @@ import { ObjectId } from "mongodb";
 import { supportAck, supportResolve } from "@/app/actions/admin";
 import { listSize, More } from "@/components/admin-list";
 import { ActionButton, ActionForm, QuickPick } from "@/components/admin-ui";
-import { Badge, Button, Card, EmptyState, fmtDate, Input } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, fmtDate, fmtPhone, Input } from "@/components/ui";
 import { C } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { nowMs } from "@/server/core";
@@ -39,7 +39,7 @@ export default async function Support({ searchParams }: PageProps<"/admin/suppor
                 <span className="text-ink-500">{fmtDate(t.createdAt)}</span>
               </p>
               <p>
-                {who(t.userId)?.name} · {who(t.userId)?.phoneNumber}
+                {who(t.userId)?.name} · <span className="whitespace-nowrap">{fmtPhone(who(t.userId)?.phoneNumber)}</span>
                 {t.orderId && (
                   <>
                     {" · "}
@@ -50,13 +50,13 @@ export default async function Support({ searchParams }: PageProps<"/admin/suppor
                 )}
               </p>
               <p className="rounded-lg bg-cream-100 p-2">{t.message}</p>
-              <div className="flex flex-wrap items-start gap-2">
+              <div className="space-y-3">
                 {!t.acknowledgedAt && (
                   <ActionButton size="sm" variant="secondary" action={supportAck.bind(null, String(t._id))}>
                     Acknowledge
                   </ActionButton>
                 )}
-                <ActionForm draft={`resolve:${t._id}`} action={supportResolve.bind(null, String(t._id))} className="flex flex-1 flex-wrap gap-2">
+                <ActionForm draft={`resolve:${t._id}`} action={supportResolve.bind(null, String(t._id))} className="space-y-2">
                   <QuickPick name="resolution" options={["Refunded", "Replacement will be sent", "Explained on phone"]} />
                   <Input name="resolution" aria-label="Resolution shown to the customer" placeholder="Resolution shown to the customer" required />
                   <Button size="sm">Resolve</Button>

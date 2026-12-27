@@ -32,9 +32,9 @@ export default async function Reviews({ searchParams }: { searchParams: Promise<
         <h1 className="text-[1.75rem] font-semibold tracking-tight text-ink-900">Reviews</h1>
         <p className="text-sm text-ink-500">Ratings come only from customers whose order was delivered. Publish the genuine ones; reject spam or anything abusive.</p>
       </div>
-      <nav className="flex flex-wrap gap-1">
+      <nav aria-label="Review filters" className="scrollbar-none flex gap-1 overflow-x-auto">
         {TABS.map(([k, l]) => (
-          <Link key={k} href={`/admin/reviews?tab=${k}`} className={cx("rounded-full px-3.5 py-2.5 text-sm font-semibold md:py-1.5", tab === k ? "bg-burgundy-600 text-white" : "bg-white")}>
+          <Link key={k} href={`/admin/reviews?tab=${k}`} aria-current={tab === k ? "page" : undefined} className={cx("shrink-0 rounded-full px-3.5 py-2.5 text-sm font-semibold md:py-1.5", tab === k ? "bg-burgundy-600 text-white" : "bg-white")}>
             {l} ({counts.find((c) => c._id === k)?.n ?? 0})
           </Link>
         ))}

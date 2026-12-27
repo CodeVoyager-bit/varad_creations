@@ -10,13 +10,14 @@ import { z } from "zod";
 import { client, db } from "./db";
 import { otpMode, sendOtp, verifyOtpWithProvider } from "@/server/otp";
 import { normalizePhone } from "@/server/core";
-import { endUserSessions, redeemInvite } from "@/server/delivery-access";
+import { AppError } from "@/server/core";
+import { endUserSessions } from "@/server/delivery-access";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 /**
- * Temporary delivery partners: a single-use invite token becomes a Better Auth session
- * that ends when their batch access ends. Redemption is atomic (see redeemInvite).
+ * Temporary delivery partners: the link and the number of whoever opens it become a Better Auth session
+ * that ends when the batch access ends (see openInvite).
  */
 const deliveryInvite = () =>
   ({
@@ -24,19 +25,24 @@ const deliveryInvite = () =>
     endpoints: {
       redeemDeliveryInvite: createAuthEndpoint(
         "/delivery-invite/redeem",
-        { method: "POST", body: z.object({ token: z.string().min(20).max(200) }) },
+        { method: "POST", body: z.object({ token: z.string().min(20).max(200), phone: z.string().max(20), name: z.string().max(80).optional() }) },
         async (ctx) => {
-          const r = await redeemInvite(ctx.body.token);
-          if (!r) throw new APIError("UNAUTHORIZED", { message: "This link has expired or was already used. Ask the shop for a new link." });
+          // imported here: server/delivery.ts itself needs this file, to create accounts
+          const { openInvite } = await import("@/server/delivery");
+          const r = await openInvite(ctx.body.token, ctx.body).catch((e) => {
+            throw e instanceof AppError ? new APIError("BAD_REQUEST", { message: e.message }) : e;
+          });
+          if ("ask" in r) return ctx.json(r);
           const session = await ctx.context.internalAdapter.createSession(r.userId, false, { expiresAt: r.expiresAt }, true);
           const user = await ctx.context.internalAdapter.findUserById(r.userId);
           if (!session || !user) throw new APIError("INTERNAL_SERVER_ERROR");
           await setSessionCookie(ctx, { session, user });
+          if (r.tookOver) await (await import("@/server/push")).pushPassedOn(r.tookOver);
           return ctx.json({ ok: true });
         },
       ),
     },
-    rateLimit: [{ pathMatcher: (p: string) => p === "/delivery-invite/redeem", window: 60, max: 5 }],
+    rateLimit: [{ pathMatcher: (p: string) => p === "/delivery-invite/redeem", window: 60, max: 10 }],
   }) satisfies BetterAuthPlugin;
 
 export const auth = betterAuth({

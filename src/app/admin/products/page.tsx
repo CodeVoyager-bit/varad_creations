@@ -98,9 +98,11 @@ export default async function Products({ searchParams }: PageProps<"/admin/produ
                     {brand?.name} · {cat?.name}
                     {cat && !cat.visible && " (hidden)"}
                   </span>
-                  <span className="block text-sm text-ink-700">
-                    {vs.map((v) => `${v.label} ${rupees(v.pricePaise)} · ${v.available} in stock`).join("  |  ") || "—"}
-                  </span>
+                  {vs.map((v) => (
+                    <span key={String(v._id)} className="block text-sm text-ink-700">
+                      {v.label} · {rupees(v.pricePaise)} · {v.available} in stock
+                    </span>
+                  ))}
                   {problems.length > 0 && <span className="mt-0.5 block text-xs font-semibold text-saffron-700">{problems.join(" · ")}</span>}
                 </span>
                 <Icon name="chevron" className="size-5 shrink-0 text-ink-300" />

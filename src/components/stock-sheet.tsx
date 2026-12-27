@@ -106,7 +106,7 @@ export function StockSheet() {
                     <td className="p-3 font-semibold text-ink-900">{p.name}</td>
                     <td data-label="Now" className="p-3 text-right tabular-nums">{p.from}</td>
                     <td data-label="New" className="p-3 text-right font-bold tabular-nums">{p.to}</td>
-                    <td className="p-3 text-ink-700">
+                    <td className="col-span-2 p-3 text-ink-700">
                       {p.batches.length
                         ? p.batches.map((b, i) => (
                             <span key={i} className="block">

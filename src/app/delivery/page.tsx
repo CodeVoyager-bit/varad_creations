@@ -9,7 +9,10 @@ import { rupees } from "@/lib/money";
 import { requirePartner } from "@/lib/session";
 import { partnerHome, partnerView } from "@/server/delivery";
 import { cashWith, partnerHistory, partnerRecords } from "@/server/partner-cash";
+import type { OrderDoc } from "@/lib/types";
+import { canSendCodes } from "@/server/otp";
 import { loadSettings } from "@/server/settings";
+import { upiLink, upiQrPng } from "@/server/upi";
 import { SignOutButton } from "@/components/sign-out";
 
 const PAGE = 20;
@@ -72,13 +75,22 @@ async function History({ id, size }: { id: string; size: number }) {
 
 async function Stops({ user }: { user: Awaited<ReturnType<typeof requirePartner>>["user"] }) {
   const [data, s] = await Promise.all([partnerHome(user), loadSettings()]);
-  const batches = (data?.batches ?? []).map((b) => ({
-    id: b._id.toHexString(),
-    code: b.code,
-    status: b.status,
-    stops: data!.orders.filter((o) => o.delivery.batchId?.equals(b._id)).map((o) => plain(partnerView(o))),
-  }));
-  return batches.length ? <DeliveryHome batches={batches} shopPhone={s.phone} /> : (
+  const { vpa, payeeName: payee } = s.upi;
+  /** Cash on delivery, paid by UPI at the door: a QR for this order's amount and number, straight to the shop. */
+  const stop = async (o: OrderDoc) => {
+    const v = plain(partnerView(o));
+    const upi = vpa && payee && o.status === "out_for_delivery" && v.amountToCollectPaise > 0;
+    return upi ? { ...v, upi: { vpa, payee, qr: await upiQrPng(upiLink({ vpa, payee, amountPaise: v.amountToCollectPaise, orderNumber: o.number })) } } : v;
+  };
+  const batches = await Promise.all(
+    (data?.batches ?? []).map(async (b) => ({
+      id: b._id.toHexString(),
+      code: b.code,
+      status: b.status,
+      stops: await Promise.all(data!.orders.filter((o) => o.delivery.batchId?.equals(b._id)).map(stop)),
+    })),
+  );
+  return batches.length ? <DeliveryHome batches={batches} shopPhone={s.phone} sendsCodes={canSendCodes()} /> : (
     <>
       <h1 className="sr-only">Deliveries</h1>
       <EmptyState title="No deliveries assigned" body="When the shop assigns you a batch, it will appear here." />

@@ -102,10 +102,10 @@ select:user-invalid {
     display: none;
   }
   .stack tr {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 14px;
+    display: grid;
+    /* a grid, not a wrapping row: every value then sits in the same place on every card */
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px 12px;
     position: relative;
     padding: 14px;
     border-bottom: 1px solid var(--color-cream-200);
@@ -115,12 +115,39 @@ select:user-invalid {
     text-align: left;
   }
   .stack td:first-child {
-    width: 100%;
+    grid-column: 1 / -1;
   }
   .stack td[data-label]::before {
-    content: attr(data-label) " ";
+    display: block;
+    content: attr(data-label);
     color: var(--color-ink-500);
+    font-size: 12px;
     font-weight: 400;
+  }
+  /* order | total, customer | pieces, then the badges and the due time on lines of their own */
+  .stack.orders tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+  .stack.orders td:first-child {
+    grid-area: 1 / 1;
+  }
+  .stack.orders td:nth-child(2) {
+    grid-area: 2 / 1;
+  }
+  .stack.orders td:nth-child(3) {
+    grid-area: 2 / 2;
+    text-align: right;
+  }
+  .stack.orders td:nth-child(4) {
+    grid-area: 3 / 1 / auto / -1;
+  }
+  .stack.orders td:nth-child(5) {
+    grid-area: 1 / 2;
+    text-align: right;
+  }
+  .stack.orders td:nth-child(6) {
+    grid-area: 4 / 1 / auto / -1;
   }
   .stack td:first-child a::after {
     content: "";

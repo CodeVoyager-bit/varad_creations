@@ -1,6 +1,7 @@
 import { ObjectId, MongoServerError, type ClientSession, type Filter } from "mongodb";
 import { C, nextSeq, withTxn } from "@/lib/db";
 import { canMoveOrder, CUSTOMER_CANCELLABLE, ORDER_LABEL } from "@/lib/order-rules";
+import { toIstInput } from "@/lib/ist";
 import { evaluateCoupon, priceCart, type CouponRule, type QuoteLine } from "@/lib/pricing";
 import type { CouponDoc, OrderDoc, OrderItem, OrderStatus, PaymentEventDoc, Pricing, ProductDoc } from "@/lib/types";
 import { addHours, addMinutes, AppError, audit, type Actor } from "./core";
@@ -174,6 +175,7 @@ export async function placeOrder(user: { id: string; name: string }, input: Plac
       if (!priced.length) throw new AppError("Your cart is empty.");
       if (views.some((v) => v.issue)) throw new AppError("Some items are unavailable or low on stock. Please review your cart.", "cart_changed");
       if (quote.coupon && !quote.coupon.ok) throw new AppError(quote.coupon.reason, "coupon");
+      if (input.paymentMethod === "upi" && quote.totalPaise < 100) throw new AppError("There is less than ₹1 to pay, which UPI doesn’t allow. Please choose cash on delivery.");
       if (quote.totalPaise !== input.expectedTotalPaise) throw new AppError("Prices changed since you opened checkout. Please review the updated total.", "price_changed");
 
       const now = new Date();
@@ -322,6 +324,9 @@ export async function releaseCoupon(o: OrderDoc, s: ClientSession) {
 export const ledger = (o: OrderDoc, e: Omit<PaymentEventDoc, "orderId" | "orderNumber" | "at">, s?: ClientSession) =>
   C.paymentEvents.insertOne({ orderId: o._id, orderNumber: o.number, at: new Date(), ...e }, { session: s });
 
+/** "released" too: a customer asked again after the stock hold ended has a new deadline, but no stock held. */
+const LAPSED = (now: Date) => ({ stock: { $in: ["reserved", "released"] }, reservationExpiresAt: { $lt: now } }) satisfies Filter<OrderDoc>;
+
 /**
  * Releases a reservation whose deadline passed. An unpaid UPI order with no reference
  * submitted is cancelled; anything else keeps its status with stock "released" so a
@@ -329,9 +334,9 @@ export const ledger = (o: OrderDoc, e: Omit<PaymentEventDoc, "orderId" | "orderN
  */
 export async function lapseReservation(orderId: ObjectId, now = new Date()) {
   return withTxn(async (s) => {
-    const o = await C.orders.findOne({ _id: orderId, stock: "reserved", reservationExpiresAt: { $lt: now } }, { session: s });
+    const o = await C.orders.findOne({ _id: orderId, ...LAPSED(now) }, { session: s });
     if (!o) return false;
-    await releaseLines(o.items, o._id, s, "reservation expired");
+    if (o.stock === "reserved") await releaseLines(o.items, o._id, s, "reservation expired");
     const cancel = o.paymentMethod === "upi" && o.paymentStatus === "awaiting_payment" && o.status === "placed";
     const set = cancel
       ? { status: "cancelled" as const, paymentStatus: "void" as const, cancelledBy: "system" as const, cancelReason: "Payment was not received within the payment window." }
@@ -350,7 +355,7 @@ export async function lapseReservation(orderId: ObjectId, now = new Date()) {
 }
 
 export async function processReservationExpiries(now = new Date()) {
-  const due = await C.orders.find({ stock: "reserved", reservationExpiresAt: { $lt: now } }, { projection: { _id: 1 } }).limit(500).toArray();
+  const due = await C.orders.find(LAPSED(now), { projection: { _id: 1 } }).limit(500).toArray();
   let n = 0;
   for (const d of due) if (await lapseReservation(d._id, now)) n++;
   return n;
@@ -451,6 +456,8 @@ export async function cancelOrder(actor: Actor, id: string, reason: string) {
 
 /** Admin: delivery failed -> reschedule for a new batch. */
 export async function rescheduleOrder(actor: Actor, id: string, date: Date, note?: string) {
+  const day = (d: Date) => toIstInput(d).slice(0, 10);
+  if (day(date) < day(new Date())) throw new AppError("Pick today or a later day.");
   await withTxn(async (s) => {
     const o = await mustFind(id, s);
     await setStatus(o, "rescheduled", actor, s, { "delivery.rescheduledFor": date, "delivery.batchId": null, "delivery.partnerId": null }, note);
@@ -491,11 +498,13 @@ export async function proposeSubstitution(actor: Actor, id: string, changes: { i
     lines.push({ variantId: i.variantId.toHexString(), productId: i.productId.toHexString(), categoryId: String(p?.categoryId), brandId: String(p?.brandId), unitPricePaise: i.unitPricePaise, qty: i.qty });
   }
   const coupon = o.pricing.couponId ? await C.coupons.findOne({ _id: o.pricing.couponId }) : null;
-  // the coupon was already redeemed for this order, so only its amount rules are re-applied
+  // the coupon was already redeemed for this order, so only its amount rules are re-applied; not its minimum:
+  // an item the shop ran out of must not cost the customer their discount
   const cr = coupon
-    ? evaluateCoupon(lines, { ...toCouponRule(coupon), active: true, startsAt: null, endsAt: null, usageLimit: null, perCustomerLimit: null, firstOrderOnly: false }, { now: new Date(), signedIn: true, priorOrders: 0, customerUses: 0 })
+    ? evaluateCoupon(lines, { ...toCouponRule(coupon), active: true, startsAt: null, endsAt: null, usageLimit: null, perCustomerLimit: null, firstOrderOnly: false, minSubtotalPaise: 0 }, { now: new Date(), signedIn: true, priorOrders: 0, customerUses: 0 })
     : undefined;
-  const q = priceCart(lines, { feePaise: settings.delivery.feePaise, freeAbovePaise: settings.delivery.freeAbovePaise }, cr);
+  // nor add a delivery fee, or a higher one, than the order had
+  const q = priceCart(lines, { feePaise: Math.min(settings.delivery.feePaise, o.pricing.deliveryFeePaise), freeAbovePaise: settings.delivery.freeAbovePaise }, cr);
   const paidNet = o.amountReceivedPaise - o.refundedPaise - o.refundPendingPaise;
   const roundOff = o.pricing.roundOffPaise ?? 0; // the paise stay off, or an even swap would look unpaid
   const newTotal = q.totalPaise - roundOff;
@@ -512,14 +521,27 @@ export async function proposeSubstitution(actor: Actor, id: string, changes: { i
   };
   const newItems = kept.map((i, k) => ({ ...i, lineTotalPaise: i.unitPricePaise * i.qty, discountPaise: q.lineDiscounts[k] }));
   const now = new Date();
-  await C.orders.updateOne(
-    { _id: o._id, status: o.status },
+  const r = await C.orders.updateOne(
+    { _id: o._id, status: o.status, "substitution.status": { $ne: "pending" } },
     {
       $set: { substitution: { status: "pending", items: newItems, pricing, note, proposedBy: by(actor), proposedAt: now }, updatedAt: now },
       $push: { timeline: { at: now, event: "Substitution proposed — waiting for customer approval", by: by(actor), note } },
     },
   );
+  if (!r.modifiedCount) throw new AppError("This order was just updated elsewhere. Refresh and try again.", "conflict");
   await audit(actor, "order.substitution.propose", "order", id, note);
+}
+
+/** Takes back a suggestion nobody answered, or the order could never be packed. */
+export async function withdrawSubstitution(actor: Actor, id: string) {
+  const o = await mustFind(id);
+  const now = new Date();
+  const r = await C.orders.updateOne(
+    { _id: o._id, "substitution.status": "pending" },
+    { $set: { updatedAt: now }, $unset: { substitution: "" }, $push: { timeline: { at: now, event: "Suggested change taken back", by: by(actor) } } },
+  );
+  if (!r.modifiedCount) throw new AppError("The customer has already answered. Refresh the page.", "conflict");
+  await audit(actor, "order.substitution.withdraw", "order", id);
 }
 
 export async function decideSubstitution(actor: Actor, id: string, approve: boolean) {
@@ -547,7 +569,9 @@ export async function decideSubstitution(actor: Actor, id: string, approve: bool
       if (d < 0) less.push({ variantId: new ObjectId(v), qty: -d });
     }
     await releaseLines(less, o._id, s, "substitution");
-    await reserveLines(more, o._id, s);
+    await reserveLines(more, o._id, s).catch((e) => {
+      throw e instanceof StockError ? new AppError("Sorry, this replacement has just sold out. Please decline it, and the shop will contact you.") : e;
+    });
 
     const set: Record<string, unknown> = { items: sub.items, pricing: sub.pricing, "substitution.status": "approved", "substitution.decidedAt": now, exception: null, updatedAt: now };
     const excess = o.amountReceivedPaise - o.refundedPaise - o.refundPendingPaise - sub.pricing.totalPaise;

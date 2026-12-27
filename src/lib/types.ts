@@ -271,13 +271,17 @@ export interface OrderDoc {
   delivery: {
     batchId?: ObjectId;
     partnerId?: string;
-    attempts: { at: Date; reason: string; note?: string; by: string }[];
+    attempts: { at: Date; reason: string; note?: string; by: string; photoFileId?: ObjectId }[];
     deliveredAt?: Date;
     deliveredBy?: string;
     note?: string;
     rescheduledFor?: Date;
     /** Shown to the customer while the order is on its way; the partner asks for it at the door. */
     code?: string;
+    /** When the code went to the phone on the order by WhatsApp or SMS. */
+    codeSentAt?: Date;
+    /** Taken by the partner at the door; the customer and the shop can see it. */
+    photoFileId?: ObjectId;
     /** Handed over without the code; the delivery note says to whom. */
     withoutCode?: boolean;
   };
@@ -361,6 +365,8 @@ export interface DeliveryBatchDoc {
   orderIds: ObjectId[];
   status: "assigned" | "in_progress" | "completed" | "revoked";
   accessExpiresAt?: Date;
+  /** Who had it before, when a temporary partner's link was passed on. */
+  passedOn?: { partnerId: string; name: string; phone: string; at: Date }[];
   createdBy: string;
   createdAt: Date;
   completedAt?: Date;
@@ -392,8 +398,11 @@ export interface DeliveryInviteDoc {
   batchId: ObjectId;
   userId: string;
   expiresAt: Date;
+  /** First opened. The link goes on working until it expires or is revoked. */
   usedAt: Date | null;
   revokedAt: Date | null;
+  /** Numbers of people who had the delivery through this link before someone else took it over. */
+  earlier?: string[];
   createdBy: string;
   createdAt: Date;
 }

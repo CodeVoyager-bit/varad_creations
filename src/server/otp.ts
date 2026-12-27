@@ -33,6 +33,32 @@ export async function sendOtp(phone: string, devCode: string) {
   }
 }
 
+/**
+ * Delivery codes are ours, not MiniMoth's: they are also on the customer's order page. MiniMoth only passes
+ * them on through its "Auth0 Hook" (WhatsApp first, then a text), which takes 6 digits and nothing else.
+ */
+const hook = () => ({ url: process.env.MINIMOTH_HOOK_URL, token: process.env.MINIMOTH_HOOK_TOKEN });
+export const canSendCodes = () => !isProd || !!(hook().url && hook().token);
+
+export async function sendCode(phone: string, code: string) {
+  const { url, token } = hook();
+  if (!url || !token) {
+    if (isProd) throw new OtpSendError("Codes can’t be sent: MINIMOTH_HOOK_URL or MINIMOTH_HOOK_TOKEN is missing.");
+    console.info(`\n[dev delivery code] ${phone} → ${code}\n`);
+    return;
+  }
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ phone, code }),
+    signal: AbortSignal.timeout(10_000),
+  }).catch((e: Error) => e);
+  if (res instanceof Error || !res.ok) {
+    console.error("[otp] delivery code not sent", res instanceof Error ? res.message : res.status);
+    throw new OtpSendError("The code couldn’t be sent.");
+  }
+}
+
 /** Only used when MiniMoth is active (it owns the code). */
 export async function verifyOtpWithProvider(phone: string, code: string) {
   if (!/^\d{6}$/.test(code)) return false;

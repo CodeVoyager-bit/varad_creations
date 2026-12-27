@@ -15,7 +15,8 @@ export interface SettingsDoc {
   gstin?: string;
   fssaiLicence?: string;
   grievance: { name?: string; designation?: string; phone?: string; email?: string };
-  upi: { vpa?: string; payeeName?: string };
+  /** checkTime: how long the shop takes to find a payment, as customers read it after "usually takes" */
+  upi: { vpa?: string; payeeName?: string; checkTime?: string };
   delivery: {
     feePaise: number;
     freeAbovePaise: number;
@@ -67,7 +68,7 @@ export const DEFAULT_SETTINGS: SettingsDoc = {
   instagram: "https://www.instagram.com/varadcreations2020/",
   whatsappCatalog: "https://wa.me/c/919890028882",
   grievance: {},
-  upi: {},
+  upi: { checkTime: "a few hours, sometimes 1 to 2 days" },
   delivery: {
     feePaise: 5000,
     freeAbovePaise: 60000,

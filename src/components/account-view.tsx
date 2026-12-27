@@ -1,13 +1,14 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { deleteAddress, deleteMyAccount, updateProfile } from "@/app/actions/customer";
+import { deleteMyAccount, updateProfile } from "@/app/actions/customer";
 import { authClient } from "@/lib/auth-client";
 import { useDraft, useJustTyped } from "@/lib/draft";
 import { leave } from "./account-nav";
 import { AddressForm, type SavedAddress } from "./address-form";
 import { ask } from "./confirm-box";
-import { Button, Card, Field, Icon, Input, Notice, offline } from "./ui";
+import { DeleteAddress } from "./delete-address";
+import { Button, Card, Field, fmtPhone, Icon, Input, Notice, offline } from "./ui";
 
 type Msg = { tone: "good" | "bad"; text: string } | null;
 
@@ -91,8 +92,6 @@ export function AddressBook({ user, addresses }: { user: { name: string; phone: 
   const typed = useJustTyped(["address:new", ...addresses.map((a) => `address:${a.id}`)]);
   if (typed && opened === undefined) setEditing(addresses.find((a) => typed === `address:${a.id}`) ?? "new");
   const editing = opened ?? null;
-  const [error, setError] = useState("");
-  const [pending, start] = useTransition();
 
   if (editing)
     return (
@@ -111,55 +110,39 @@ export function AddressBook({ user, addresses }: { user: { name: string; phone: 
       </Card>
     );
   return (
-    <div className="space-y-3">
-      {error && <Notice tone="bad">{error}</Notice>}
+    <>
       <ul className="grid gap-3 sm:grid-cols-2">
-        {addresses.map((a) => {
-          const where = `${a.flat}, ${a.building}, ${a.street}, ${a.city} ${a.pincode}`;
-          return (
-            <li key={a.id} className="flex gap-3 rounded-2xl bg-white p-4 text-sm shadow-[var(--shadow-card)]">
+        {addresses.map((a) => (
+          <li key={a.id} className="flex flex-col rounded-2xl bg-white text-sm shadow-[var(--shadow-card)]">
+            <div className="flex gap-3 p-4">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-leaf-50 text-leaf-600">
                 <Icon name={PLACE[a.label as keyof typeof PLACE] ?? "pin"} />
               </span>
-              <div className="flex min-w-0 flex-1 flex-col">
+              <div className="min-w-0 flex-1 break-words">
                 <p className="text-base font-semibold">{a.label}</p>
-                <p className="break-words text-ink-700">{where}</p>
-                <p className="mb-1 text-ink-500">
-                  {a.name}, {a.phone}
+                <p className="text-ink-700">
+                  {a.flat}, {a.building}, {a.street}, {a.city} {a.pincode}
                 </p>
-                <div className="-mb-2 -ml-3.5 mt-auto flex md:-ml-3">
-                  <Button size="sm" variant="ghost" aria-label={`Edit ${a.label}: ${where}`} onClick={() => setEditing(a)}>
-                    Edit
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="text-danger-600"
-                    aria-label={`Delete ${a.label}: ${where}`}
-                    disabled={pending}
-                    onClick={async () => {
-                      if (!(await ask({ title: `Delete the address “${a.label}”?`, body: where, yes: "Delete", danger: true }))) return;
-                      start(async () => {
-                        const r = await deleteAddress(a.id).catch(offline);
-                        setError(r.ok ? "" : r.error);
-                        if (r.ok) router.refresh();
-                      });
-                    }}
-                  >
-                    Delete
-                  </Button>
-                </div>
+                <p className="mt-1 text-ink-500">
+                  {a.name} · <span className="whitespace-nowrap">{fmtPhone(a.phone)}</span>
+                </p>
               </div>
-            </li>
-          );
-        })}
+            </div>
+            <div className="mt-auto flex flex-wrap border-t border-cream-200">
+              <Button variant="ghost" className="flex-1 rounded-none! rounded-bl-2xl! border-r border-cream-200" aria-label={`Edit ${a.label}: ${a.flat}, ${a.building}`} onClick={() => setEditing(a)}>
+                <Icon name="edit" /> Edit
+              </Button>
+              <DeleteAddress a={a} onDeleted={() => router.refresh()} className="flex-1 rounded-none! rounded-br-2xl!" />
+            </div>
+          </li>
+        ))}
         <li>
           <button type="button" onClick={() => setEditing("new")} className="flex h-full min-h-20 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-cream-300 p-4 font-semibold text-burgundy-700 hover:border-burgundy-600/40 hover:bg-white">
             <Icon name="plus" /> {addresses.length ? "Add another address" : "Add your address"}
           </button>
         </li>
       </ul>
-    </div>
+    </>
   );
 }
 
@@ -168,8 +151,8 @@ export function DeleteAccount() {
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   return (
-    <details className="rounded-2xl bg-white p-4 text-sm shadow-[var(--shadow-card)]">
-      <summary className="cursor-pointer font-semibold text-danger-600">Delete my account</summary>
+    <details className="rounded-2xl bg-white px-4 py-1 text-sm shadow-[var(--shadow-card)] open:pb-4">
+      <summary className="min-h-11 cursor-pointer content-center font-semibold text-danger-600">Delete my account</summary>
       <form
         className="mt-3 space-y-3"
         onSubmit={async (e) => {

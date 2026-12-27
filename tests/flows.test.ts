@@ -1,11 +1,14 @@
 import { ObjectId } from "mongodb";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import sharp from "sharp";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { C, client, db, ensureIndexes } from "@/lib/db";
-import type { Actor } from "@/server/core";
+import { orderUpdate } from "@/lib/order-messages";
+import { normalizePhone, type Actor } from "@/server/core";
+import { readPrivateFile } from "@/server/storage";
 import { buildQuote, cancelOrder, confirmOrder, decideSubstitution, markReady, placeOrder, processReservationExpiries, proposeSubstitution, startPacking } from "@/server/orders";
 import { completeRefund, initiateRefund, reconcileCod, submitUpiReference, verifyUpiPayment } from "@/server/payments";
-import { createBatch, markDelivered, partnerOrder, partnerView, pickUpBatch } from "@/server/delivery";
-import { partnerBatches, redeemInvite } from "@/server/delivery-access";
+import { createBatch, currentInvite, markDelivered, openInvite, partnerOrder, partnerView, pickUpBatch, reissueInvite, resendDeliveryCode, sendDeliveryCodes } from "@/server/delivery";
+import { partnerBatches } from "@/server/delivery-access";
 import { receiveStock } from "@/server/inventory";
 import { DEFAULT_SETTINGS } from "@/lib/settings-defaults";
 
@@ -210,9 +213,9 @@ describe("COD, dispatch and delivery partners", () => {
     const pa: Actor = { id: p.id, role: "delivery", name: "Ravi" };
     const { code } = (await order(id))!.delivery;
     const cash = { method: "cash" as const, amountPaise: o.pricing.totalPaise };
-    expect(code).toMatch(/^[1-9]\d{3}$/);
+    expect(code).toMatch(/^[1-9]\d{5}$/); // MiniMoth only takes 6 digits
     expect(JSON.stringify(partnerView((await order(id))!))).not.toContain(code!); // the partner has to ask for it
-    await expect(markDelivered(pa, p, id, { confirm: true, cod: cash })).rejects.toThrow(/Enter the 4-digit code/);
+    await expect(markDelivered(pa, p, id, { confirm: true, cod: cash })).rejects.toThrow(/6-digit code/);
     await expect(markDelivered(pa, p, id, { confirm: true, code: "0000", cod: cash })).rejects.toThrow(/doesn’t match/);
     await expect(markDelivered(pa, p, id, { confirm: true, withoutCode: true, note: " ", cod: cash })).rejects.toThrow(/who took the parcel/);
     await expect(markDelivered(pa, p, id, { confirm: true, code })).rejects.toThrow(/Record the cash/);
@@ -229,7 +232,7 @@ describe("COD, dispatch and delivery partners", () => {
     expect(settled!.cod!.reconciledBy).toBe("admin1");
   });
 
-  it("temporary invite is single-use and access ends with the batch", async () => {
+  it("a temporary link goes on working for its partner, and access ends with the batch", async () => {
     const v = await product(2);
     const c = await customer();
     const o = await place(c, v, 1, { paymentMethod: "cod" });
@@ -241,11 +244,10 @@ describe("COD, dispatch and delivery partners", () => {
     expect(token).toBeTruthy();
     expect(await C.invites.countDocuments({ tokenHash: token })).toBe(0); // only the hash is stored
 
-    const redemptions = await Promise.all([redeemInvite(token!), redeemInvite(token!), redeemInvite(token!)]);
-    expect(redemptions.filter(Boolean)).toHaveLength(1);
-    expect(await redeemInvite(token!)).toBeNull();
-
     const tmp = await C.users.findOne({ phoneNumber: "+919822222222" });
+    for (const phone of ["9822222222", "+91 98222 22222"]) expect(await openInvite(token!, { phone })).toMatchObject({ userId: tmp!._id.toHexString() });
+    await expect(openInvite(token!, { phone: "12345" })).rejects.toThrow(/10-digit/);
+    await expect(openInvite(`${token}x`, { phone: "9822222222" })).rejects.toThrow(/link has ended/);
     const u = { id: tmp!._id.toHexString(), role: "delivery", partnerType: "temporary", activeBatchId: tmp!.activeBatchId, accessExpiresAt: tmp!.accessExpiresAt, name: "Temp" };
     expect(await partnerBatches(u)).toHaveLength(1);
     expect(await partnerBatches({ ...u, accessExpiresAt: new Date(Date.now() - 1) })).toBeNull();
@@ -255,6 +257,114 @@ describe("COD, dispatch and delivery partners", () => {
     expect((await order(id))!.delivery).toMatchObject({ withoutCode: true, note: "Guard at the gate" });
     const fresh = await C.users.findOne({ _id: tmp!._id });
     expect(await partnerBatches({ ...u, activeBatchId: fresh!.activeBatchId, accessExpiresAt: fresh!.accessExpiresAt })).toBeNull();
+    await expect(openInvite(token!, { phone: "9822222222" })).rejects.toThrow(/link has ended/);
+  });
+
+  it("sends the delivery code once per trip, and keeps a photo only of a real delivery", async () => {
+    const sent: { phone: string; code: string }[] = [];
+    let up = true;
+    vi.stubEnv("MINIMOTH_HOOK_URL", "https://hook.invalid/x");
+    vi.stubEnv("MINIMOTH_HOOK_TOKEN", "t");
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      if (up) sent.push(JSON.parse(String(init.body)));
+      return new Response(null, { status: up ? 200 : 500 });
+    });
+    try {
+      const v = await product(9);
+      const c = await customer();
+      const id = (await place(c, v, 1, { paymentMethod: "cod" }))._id.toHexString();
+      expect(orderUpdate("placed", (await order(id))!)?.title).toMatch(/We have your order/);
+      await confirmOrder(admin, id);
+      await startPacking(admin, id);
+      await markReady(admin, id);
+      const partner = { id: new ObjectId().toHexString(), role: "delivery", partnerType: "permanent", name: "Ravi" };
+      await C.users.insertOne({ _id: new ObjectId(partner.id), name: "Ravi", email: "rv@x.invalid", phoneNumber: "+919844444441", role: "delivery", partnerType: "permanent", createdAt: new Date() });
+      const { batch } = await createBatch(admin, { orderIds: [id], partner: { type: "permanent", userId: partner.id } });
+      const ids = await pickUpBatch(partner, batch._id.toHexString());
+
+      up = false; // MiniMoth is down: nobody is told it was sent
+      await sendDeliveryCodes(ids);
+      expect((await order(id))!.delivery.codeSentAt).toBeUndefined();
+      up = true;
+      await Promise.all([sendDeliveryCodes(ids), sendDeliveryCodes(ids)]); // a double tap on "picked up"
+      const o = (await order(id))!;
+      expect(sent).toEqual([{ phone: normalizePhone(o.address.phone), code: o.delivery.code }]);
+      expect(partnerView(o)).toMatchObject({ codeLength: 6, codeSent: true });
+      await resendDeliveryCode(partner, id);
+      expect(sent).toHaveLength(2);
+      expect(sent[1]).toEqual(sent[0]); // the same code, not a new one
+      await expect(resendDeliveryCode(partner, id)).rejects.toThrow(/Wait 10 minutes/);
+      await expect(resendDeliveryCode({ ...partner, id: new ObjectId().toHexString() }, id)).rejects.toThrow(/not found/i);
+
+      const files = db.collection("private_files.files");
+      const photo = new File([new Uint8Array(await sharp({ create: { width: 40, height: 30, channels: 3, background: "#a22" } }).withExif({ IFD0: { Copyright: "SECRETPLACE" } }).jpeg().toBuffer())], "a.jpg", { type: "image/jpeg" });
+      const done = { confirm: true, photo, cod: { method: "upi" as const, amountPaise: o.pricing.totalPaise } };
+      const me: Actor = { id: partner.id, role: "delivery", name: "Ravi" };
+      await expect(markDelivered(me, partner, id, { ...done, code: "000000" })).rejects.toThrow(/doesn’t match/);
+      expect(await files.countDocuments({ "metadata.orderId": id })).toBe(0);
+      await expect(markDelivered(me, partner, id, { ...done, code: o.delivery.code, photo: new File(["<svg/>"], "a.svg") })).rejects.toThrow(/Only JPEG/);
+      expect((await order(id))!.status).toBe("out_for_delivery");
+      await markDelivered(me, partner, id, { ...done, code: o.delivery.code });
+      const saved = await readPrivateFile(String((await order(id))!.delivery.photoFileId));
+      expect(saved).toMatchObject({ ownerId: o.userId, kind: "delivery_photo", contentType: "image/webp" }); // the customer may open it
+      expect(saved!.buf.toString("latin1")).not.toContain("SECRETPLACE");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("a temporary link sent on to someone else moves the delivery to their name", async () => {
+    const v = await product(9);
+    const c = await customer();
+    const ids: string[] = [];
+    for (let k = 0; k < 2; k++) {
+      const id = (await place(c, v, 1, { paymentMethod: "cod" }))._id.toHexString();
+      await confirmOrder(admin, id);
+      await startPacking(admin, id);
+      await markReady(admin, id);
+      ids.push(id);
+    }
+    const { token, batch } = await createBatch(admin, { orderIds: ids, partner: { type: "temporary", name: "Ravi Kale", phone: "9833333331", accessHours: 4 } });
+    const user = async (phone: string) => {
+      const u = (await C.users.findOne({ phoneNumber: `+91${phone}` }))!;
+      return { ...u, id: u._id.toHexString(), role: "delivery", name: u.name };
+    };
+    const saved = () => C.deliveryBatches.findOne({ _id: batch._id });
+
+    // another number: asked for a name first, and nothing moves until it is given
+    expect(await openInvite(token!, { phone: "9833333332" })).toEqual({ ask: "name", partner: "Ravi" });
+    expect((await saved())!.partnerName).toBe("Ravi Kale");
+    // never into someone's own account, nor one the shop has paused
+    await C.users.insertOne({ _id: new ObjectId(), name: "Customer", email: "c@x.invalid", phoneNumber: "+919833333339", role: "customer", createdAt: new Date() });
+    await expect(openInvite(token!, { phone: "9833333339", name: "X" })).rejects.toThrow(/already has an account/);
+    await C.users.insertOne({ _id: new ObjectId(), name: "Paused", email: "p@x.invalid", phoneNumber: "+919833333338", role: "delivery", partnerType: "temporary", disabled: true, createdAt: new Date() });
+    await expect(openInvite(token!, { phone: "9833333338", name: "X" })).rejects.toThrow(/paused/);
+
+    // two people at the same moment: one gets it
+    const both = await Promise.allSettled([openInvite(token!, { phone: "9833333332", name: "Sunil" }), openInvite(token!, { phone: "9833333333", name: "Amit" })]);
+    expect(both.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    const winner = (await saved())!;
+    const phone = winner.partnerPhone.slice(3);
+    expect(winner.passedOn).toMatchObject([{ name: "Ravi Kale", phone: "+919833333331" }]);
+    for (const id of ids) expect((await order(id))!.delivery.partnerId).toBe(winner.partnerId);
+    expect(await partnerBatches(await user("9833333331"))).toBeNull();
+    await expect(openInvite(token!, { phone: "9833333331" })).rejects.toThrow(/is with/); // the first person still has the link
+
+    // picked up: the forwarded link can't take the parcels away, a new one from the shop can
+    const now = await user(phone);
+    await pickUpBatch(now, batch._id.toHexString());
+    await expect(openInvite(token!, { phone: "9833333334", name: "Late" })).rejects.toThrow(/already picked up/);
+    const done = (await order(ids[0]))!;
+    await markDelivered({ id: now.id, role: "delivery", name: now.name }, now, ids[0], { confirm: true, code: done.delivery.code, cod: { method: "cash", amountPaise: done.pricing.totalPaise } });
+    const fresh = await reissueInvite(admin, batch._id.toHexString());
+    await expect(openInvite(token!, { phone })).rejects.toThrow(/link has ended/);
+    expect((await currentInvite(batch._id))!.token).toBe(fresh); // the shop can see the link again
+    await openInvite(fresh, { phone: "9833333334", name: "Late" });
+    const late = await user("9833333334");
+    expect((await order(ids[0]))!.cod!.recordedBy).toBe(now.id); // the cash taken so far stays with who took it
+    expect((await order(ids[1]))!.delivery.partnerId).toBe(late.id);
+    expect(await partnerBatches(late)).toHaveLength(1);
   });
 });
 

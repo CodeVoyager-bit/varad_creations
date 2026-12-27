@@ -9,7 +9,7 @@ import { actorOf, getSession, requireUser } from "@/lib/session";
 import { AppError, normalizePhone, rateLimit } from "@/server/core";
 import { cancelOrder, decideSubstitution, placeOrder, reorderItems } from "@/server/orders";
 import { submitUpiReference } from "@/server/payments";
-import { pushNewOrder, pushPublicKey, pushTest, savePushDevice } from "@/server/push";
+import { pushNewOrder, pushOrderUpdate, pushPublicKey, pushTest, savePushDevice } from "@/server/push";
 import { requestRestock } from "@/server/restock";
 import { submitReview } from "@/server/reviews";
 import { loadSettings, serviceability } from "@/server/settings";
@@ -110,7 +110,7 @@ export async function placeOrderAction(input: z.input<typeof orderSchema>) {
       throw new AppError("Too many attempts. Please wait a few minutes.");
     const o = await placeOrder({ id: user.id, name: user.name }, parsed.data);
     revalidateTag(TAGS.catalog, "max"); // stock changed
-    after(() => pushNewOrder(o._id.toHexString()));
+    after(() => Promise.all([pushNewOrder(o._id.toHexString()), pushOrderUpdate("placed", o._id)]));
     return { orderId: o._id.toHexString() };
   });
 }
@@ -182,7 +182,7 @@ export async function submitPayment(form: FormData) {
     const file = form.get("proof");
     const proofFileId = file instanceof File && file.size > 0 ? await savePrivateFile(file, { ownerId: user.id, orderId: id, kind: "payment_proof" }) : undefined;
     await submitUpiReference(actorOf(user), id, { reference, proofFileId });
-    after(() => pushNewOrder(id));
+    after(() => Promise.all([pushNewOrder(id), pushOrderUpdate("placed", id)]));
     return {};
   });
 }

@@ -1,19 +1,26 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { Fragment, useEffect, useRef, useState, useTransition } from "react";
 import { cancelMyOrder, createSupportRequest, respondToSubstitution, submitPayment } from "@/app/actions/customer";
 import { useDraft, useFormDraft } from "@/lib/draft";
 import { ImagePicker } from "./image-picker";
-import { Button, Field, Input, Notice, Select, Textarea, offline, onFormSubmit } from "./ui";
+import { Button, Field, Icon, Input, Notice, Select, Textarea, offline, onFormSubmit } from "./ui";
 
 export function Countdown({ until }: { until: string }) {
+  const router = useRouter();
   const [left, setLeft] = useState<number | null>(null);
   useEffect(() => {
-    const tick = () => setLeft(Math.max(0, new Date(until).getTime() - Date.now()));
+    const now = () => Math.max(0, new Date(until).getTime() - Date.now());
+    const tick = () => setLeft(now());
     tick();
     const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
-  }, [until]);
+    // the order is cancelled then: take the pay buttons away at once, or someone pays for nothing
+    const end = setTimeout(() => router.refresh(), now() + 1000);
+    return () => {
+      clearInterval(t);
+      clearTimeout(end);
+    };
+  }, [until, router]);
   if (left == null) return null;
   if (!left) return <span className="font-semibold text-danger-600">Payment window ended</span>;
   const [h, m, sec] = [Math.floor(left / 3600_000), Math.floor(left / 60000) % 60, Math.floor(left / 1000) % 60].map((n) => String(n).padStart(2, "0"));
@@ -55,53 +62,80 @@ export function CopyText({ text, label }: { text: string; label: string }) {
   );
 }
 
+const PROOF = [
+  ["id", "Transaction ID", "edit"],
+  ["shot", "Screenshot", "upload"],
+] as const;
+
 /**
- * "I've paid": one tap is enough. The transaction ID and screenshot only help the shop find the payment sooner.
- * `addOnly`: they already said they paid, so there is only something to send once the details are open.
+ * "I've paid": one tap is enough. A transaction ID or a screenshot, never both, only helps the shop find the payment sooner.
+ * `proof`: "optional" offers them above the button; "only" is for someone who already said they paid.
  */
-export function PaymentForm({ orderId, label, existingRef, quiet, detailsOpen, addOnly }: { orderId: string; label: string; existingRef?: string; quiet?: boolean; detailsOpen?: boolean; addOnly?: boolean }) {
+export function PaymentForm({ orderId, label, existingRef, proof, variant = "success" }: { orderId: string; label: string; existingRef?: string; proof?: "optional" | "only"; variant?: "success" | "secondary" }) {
   const router = useRouter();
   const [err, setErr] = useState("");
+  const [kind, setKind] = useState<string>(existingRef ? "id" : "");
   const [pending, start] = useTransition();
-  const { ref, done } = useFormDraft(`pay:${orderId}`);
-  const send = (
-    <>
-      {err && <Notice tone="bad">{err}</Notice>}
-      <Button block size="lg" variant={quiet ? "secondary" : "primary"} disabled={pending}>
-        {pending ? "Sending…" : label}
-      </Button>
-    </>
+  const { ref, done } = useFormDraft(proof && `pay:${orderId}`);
+  const sent = useRef(false);
+  // once sent, this form makes way for the shop's answer at the top of the page: go there, or it is missed
+  useEffect(
+    () => () => {
+      if (!sent.current) return;
+      window.scrollTo({ top: 0 });
+      document.getElementById("pay-status")?.focus({ preventScroll: true });
+    },
+    [],
   );
+  const submit = (fd: FormData) =>
+    start(async () => {
+      setErr("");
+      fd.set("orderId", orderId);
+      const r = await submitPayment(fd).catch(offline);
+      if (!r.ok) return setErr(r.error);
+      done();
+      sent.current = true;
+      router.refresh();
+    });
   return (
     <form
       ref={ref}
       method="post"
-      onSubmit={onFormSubmit((fd) =>
-        start(async () => {
-          setErr("");
-          fd.set("orderId", orderId);
-          const r = await submitPayment(fd).catch(offline);
-          if (!r.ok) return setErr(r.error);
-          done();
-          router.refresh();
-        }),
-      )}
+      onSubmit={(e) => onFormSubmit(submit)(e)}
       className="space-y-3"
     >
-      <details open={detailsOpen} className="rounded-xl bg-cream-50 px-3">
-        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-burgundy-700">Add transaction ID or screenshot (optional)</summary>
-        <div className="space-y-3 pb-3">
-          <Field label="UPI transaction ID / UTR" hint="The 12-digit number your UPI app shows after paying.">
-            <Input name="reference" minLength={6} maxLength={35} defaultValue={existingRef} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
-          </Field>
-          <div>
-            <span className="mb-1 block text-sm font-medium text-ink-700">Payment screenshot</span>
-            <ImagePicker name="proof" label="Add screenshot" hint="Visible only to the shop · up to 4 MB" />
-          </div>
-          {addOnly && send}
-        </div>
-      </details>
-      {!addOnly && send}
+      {proof && (
+        <>
+          <fieldset>
+            <legend className="font-semibold">Help us find it faster (optional)</legend>
+            <p className="text-sm text-ink-700">Add any one of these. You don’t need both.</p>
+            <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+              {PROOF.map(([value, name, icon], i) => (
+                <Fragment key={value}>
+                  {i > 0 && <span className="text-sm font-semibold text-ink-500">or</span>}
+                  <label className="flex min-h-18 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-cream-300 bg-white text-sm font-semibold text-ink-900 has-checked:border-burgundy-600 has-checked:bg-burgundy-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-burgundy-600">
+                    <input type="radio" name="proofKind" value={value} defaultChecked={value === "id" && !!existingRef} onChange={() => setKind(value)} className="sr-only" />
+                    <Icon name={kind === value ? "check" : icon} className="size-5 text-burgundy-700" />
+                    {name}
+                  </label>
+                </Fragment>
+              ))}
+            </div>
+          </fieldset>
+          {kind === "id" && (
+            <Field label="UPI transaction ID / UTR" hint="The 12-digit number your UPI app shows after paying.">
+              <Input name="reference" minLength={6} maxLength={35} required={proof === "only"} defaultValue={existingRef} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+            </Field>
+          )}
+          {kind === "shot" && <ImagePicker name="proof" label="Choose screenshot" hint="Visible only to the shop · up to 4 MB" required={proof === "only"} />}
+        </>
+      )}
+      {err && <Notice tone="bad">{err}</Notice>}
+      {(proof !== "only" || kind) && (
+        <Button block size="lg" variant={variant} disabled={pending}>
+          {pending ? "Sending…" : label}
+        </Button>
+      )}
     </form>
   );
 }

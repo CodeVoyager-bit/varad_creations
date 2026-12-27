@@ -53,6 +53,13 @@ const toneClass: Record<Tone, string> = {
   info: "bg-info-50 text-info-700",
 };
 
+/** The first letter of a name, in place of a photo. */
+export const Avatar = ({ name, className = "size-11 text-lg" }: { name: string; className?: string }) => (
+  <span aria-hidden className={cx("grid shrink-0 place-items-center rounded-full bg-burgundy-600 font-display font-extrabold text-white", className)}>
+    {name.trim()[0]?.toUpperCase()}
+  </span>
+);
+
 export function Badge({ tone = "neutral", children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
   return <span className={cx("inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap", toneClass[tone], className)}>{children}</span>;
 }
@@ -221,7 +228,15 @@ const paths = {
   tag: <path d="M3 12V4h8l10 10-8 8zM7.5 8.5h.01" />,
   wallet: <path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l12-4v4M16 14h.01" />,
   alert: <path d="M12 3 2 20h20zM12 10v4M12 17h.01" />,
+  trash: <path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5" />,
+  edit: <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />,
   logout: <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />,
+  camera: (
+    <>
+      <path d="M4 8a2 2 0 0 1 2-2h1.5L9 4h6l1.5 2H18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
+      <circle cx="12" cy="12.5" r="3.5" />
+    </>
+  ),
   upload: <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />,
   download: <path d="M12 4v12M7 11l5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />,
   refresh: <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />,
@@ -242,6 +257,9 @@ const paths = {
   heart: <path d="M12 20s-7.5-4.6-9.2-9.4A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 9.2 4C19.5 15.4 12 20 12 20z" />,
   share: <path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />,
 };
+
+/** "+919876543210" as people read it: "+91 98765 43210". */
+export const fmtPhone = (p?: string | null) => (p ?? "").replace(/^\+91(\d{5})/, "+91\u00a0$1\u00a0");
 
 export const fmtDate = (d: string | Date | undefined | null, withTime = true) =>
   d

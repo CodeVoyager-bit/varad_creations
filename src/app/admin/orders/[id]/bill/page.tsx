@@ -12,5 +12,5 @@ export default async function AdminBill({ params }: PageProps<"/admin/orders/[id
   const { id } = await params;
   const o = ObjectId.isValid(id) ? await C.orders.findOne({ _id: new ObjectId(id) }) : null;
   if (!o) notFound();
-  return <BillDoc o={plain(o)} s={await loadSettings()} />;
+  return <BillDoc o={plain(o)} s={await loadSettings()} back={`/admin/orders/${id}`} />;
 }

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Filter } from "mongodb";
 import { listSize, More } from "@/components/admin-list";
 import { LiveSearch } from "@/components/live-search";
-import { Badge, EmptyState, fmtDate } from "@/components/ui";
+import { Avatar, Badge, EmptyState, fmtDate, fmtPhone } from "@/components/ui";
 import { C } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import type { AuthUserDoc } from "@/lib/db";
@@ -11,6 +11,7 @@ import { personMatch } from "@/server/core";
 export const metadata = { title: "Customers" };
 
 const PAGE = 50;
+const orderWord = (n: number) => (n ? `${n} order${n === 1 ? "" : "s"}` : "No orders");
 
 export default async function Customers({ searchParams }: PageProps<"/admin/customers">) {
   await requireAdmin();
@@ -30,14 +31,21 @@ export default async function Customers({ searchParams }: PageProps<"/admin/cust
       <ul className="divide-y divide-cream-100 rounded-2xl bg-white shadow-[var(--shadow-card)]">
         {users.map((u) => (
           <li key={String(u._id)}>
-            <Link href={`/admin/customers/${u._id}`} className="flex justify-between p-3 text-sm hover:bg-cream-50">
-              <span>
-                <b>{u.name}</b> · {u.phoneNumber}
-                {u.role !== "customer" && <Badge tone="info" className="ml-2">{u.role === "admin" ? "Admin" : "Delivery partner"}</Badge>}
-                {u.disabled && <span className="ml-2 text-danger-600">disabled</span>}
+            <Link href={`/admin/customers/${u._id}`} className="flex items-center gap-3 p-3 hover:bg-cream-50">
+              <Avatar name={u.name} />
+              <span className="min-w-0 flex-1">
+                <span className="block break-words font-semibold">{u.name}</span>
+                <span className="block text-sm text-ink-500">{fmtPhone(u.phoneNumber)}</span>
+                {(u.role !== "customer" || u.disabled) && (
+                  <span className="mt-1 flex flex-wrap gap-1.5">
+                    {u.role !== "customer" && <Badge tone="info">{u.role === "admin" ? "Admin" : "Delivery partner"}</Badge>}
+                    {u.disabled && <Badge tone="bad">Disabled</Badge>}
+                  </span>
+                )}
               </span>
-              <span className="text-ink-500">
-                {counts.find((c) => c._id === String(u._id))?.n ?? 0} orders · joined {fmtDate(u.createdAt, false)}
+              <span className="shrink-0 text-right">
+                <span className="block text-sm font-semibold tabular-nums">{orderWord(counts.find((c) => c._id === String(u._id))?.n ?? 0)}</span>
+                <span className="hidden text-xs text-ink-500 md:block">since {fmtDate(u.createdAt, false)}</span>
               </span>
             </Link>
           </li>

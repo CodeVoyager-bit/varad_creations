@@ -41,22 +41,19 @@ export default async function Audit({ searchParams }: PageProps<"/admin/audit">)
         <ul className="divide-y divide-cream-100 rounded-2xl bg-white text-sm shadow-[var(--shadow-card)]">
           {rows.map((r) => (
             <li key={r.id} className="space-y-1 p-3 [overflow-wrap:anywhere]">
-              <p className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <span>
-                  <b className="text-ink-900">{r.what}</b>
-                  {r.on.slice(0, 12).map((o, i) => (
-                    <span key={i}>
-                      {i ? ", " : " · "}
-                      <To {...o} />
-                    </span>
-                  ))}
-                  {r.on.length > 12 && ` and ${r.on.length - 12} more`}
-                </span>
-                <span className="text-xs text-ink-500">{fmtDate(r.at)}</span>
+              <p>
+                <b className="text-ink-900">{r.what}</b>
+                {r.on.slice(0, 12).map((o, i) => (
+                  <span key={i}>
+                    {i ? ", " : " · "}
+                    <To {...o} />
+                  </span>
+                ))}
+                {r.on.length > 12 && ` and ${r.on.length - 12} more`}
               </p>
               {r.note && <p className="text-ink-700">{r.note}</p>}
               <p className="text-xs text-ink-500">
-                By <To {...r.who} />
+                {fmtDate(r.at)} · by <To {...r.who} />
               </p>
               {(r.changes.length > 0 || r.lines.length > 0) && (
                 <details>

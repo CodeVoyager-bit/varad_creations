@@ -46,15 +46,16 @@ export default async function Payments({ searchParams }: PageProps<"/admin/payme
   const open = [...verify, ...awaiting];
   const sameAmount = (o: { pricing: { totalPaise: number } }) => open.filter((x) => x.pricing.totalPaise === o.pricing.totalPaise).length > 1;
   const row = (o: (typeof verify)[number], extra: React.ReactNode) => (
-    <li key={String(o._id)} className="flex flex-wrap items-center justify-between gap-2 border-b border-cream-100 py-2 last:border-0">
-      <span className="text-sm">
+    <li key={String(o._id)} className="flex items-center gap-3 border-b border-cream-100 py-2.5 last:border-0">
+      <span className="min-w-0 flex-1 text-sm">
         <Link href={`/admin/orders/${o._id}`} className="font-semibold text-burgundy-700 hover:underline">
           #{o.number}
         </Link>{" "}
-        · {o.address.name} · {rupees(o.pricing.totalPaise)}
-        <span className="block text-xs text-ink-500">{extra}</span>
+        · <b className="tabular-nums">{rupees(o.pricing.totalPaise)}</b>
+        <span className="block break-words">{o.address.name}</span>
+        <span className="block break-words text-xs text-ink-500">{extra}</span>
       </span>
-      <Link href={`/admin/orders/${o._id}`} className="rounded-lg bg-burgundy-600 px-3 py-1.5 text-sm font-semibold text-white">
+      <Link href={`/admin/orders/${o._id}`} className="inline-flex min-h-11 shrink-0 items-center rounded-xl bg-burgundy-600 px-4 text-sm font-semibold text-white md:min-h-9">
         Open
       </Link>
     </li>
@@ -119,14 +120,14 @@ export default async function Payments({ searchParams }: PageProps<"/admin/payme
                   <SelectAll name="ids" formId={`cod-${pid}`} /> {partnerName(pid)} · {rupees(list.reduce((a, o) => a + o.cod!.collectedPaise, 0))}
                 </p>
                 {list.map((o) => (
-                  <label key={String(o._id)} className="flex items-center gap-2 py-1 text-sm">
-                    <input type="checkbox" name="ids" value={String(o._id)} className="accent-burgundy-600" />#{o.number} · {rupees(o.cod!.collectedPaise)} {o.cod!.method}
+                  <label key={String(o._id)} className="flex min-h-11 items-center gap-3 py-1 text-sm md:min-h-8">
+                    <input type="checkbox" name="ids" value={String(o._id)} className="size-4 shrink-0 accent-burgundy-600" />#{o.number} · {rupees(o.cod!.collectedPaise)} {o.cod!.method}
                     {o.cod!.reference ? ` (${o.cod!.reference})` : ""} · {fmtDate(o.cod!.recordedAt)}
                   </label>
                 ))}
               </div>
               <div className="mt-2 flex gap-2">
-                <input name="note" placeholder="Note (e.g. cash counted)" className="h-9 flex-1 rounded-lg border border-cream-300 px-2 text-sm" />
+                <input name="note" aria-label="Note about this cash" placeholder="Note (e.g. cash counted)" className="h-9 flex-1 rounded-lg border border-cream-300 px-2 text-sm" />
                 <Button size="sm" variant="success">
                   Mark selected settled
                 </Button>

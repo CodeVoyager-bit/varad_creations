@@ -41,9 +41,9 @@ export default async function Inventory({ searchParams }: PageProps<"/admin/inve
       <Disclosure label="Update stock from a spreadsheet">
         <StockSheet />
       </Disclosure>
-      <nav className="flex flex-wrap gap-1">
+      <nav aria-label="Stock filters" className="scrollbar-none flex gap-1 overflow-x-auto">
         {tabs.map(([k, l]) => (
-          <Link key={k} href={`/admin/inventory?filter=${k}`} className={cx("rounded-full px-3.5 py-2.5 text-sm font-semibold md:py-1.5", filter === k ? "bg-burgundy-600 text-white" : "bg-white")}>
+          <Link key={k} href={`/admin/inventory?filter=${k}`} aria-current={filter === k ? "page" : undefined} className={cx("shrink-0 rounded-full px-3.5 py-2.5 text-sm font-semibold md:py-1.5", filter === k ? "bg-burgundy-600 text-white" : "bg-white")}>
             {l}
           </Link>
         ))}
@@ -119,7 +119,7 @@ export default async function Inventory({ searchParams }: PageProps<"/admin/inve
       {filter === "expiring" && (
         <ul className="space-y-2">
           {expiring.map((b) => (
-            <li key={String(b._id)} className="flex justify-between rounded-xl bg-white p-3 text-sm shadow-sm">
+            <li key={String(b._id)} className="flex flex-col gap-1 rounded-xl bg-white p-3 text-sm shadow-sm md:flex-row md:justify-between">
               <Link href={`/admin/inventory/${b.variantId}`} className="font-semibold text-burgundy-700">
                 {vname(b.variantId)} · batch {b.batchNo}
               </Link>
@@ -133,7 +133,7 @@ export default async function Inventory({ searchParams }: PageProps<"/admin/inve
       {filter === "segregated" && (
         <ul className="space-y-2">
           {segregated.map((b) => (
-            <li key={String(b._id)} className="flex justify-between rounded-xl bg-white p-3 text-sm shadow-sm">
+            <li key={String(b._id)} className="flex flex-col gap-1 rounded-xl bg-white p-3 text-sm shadow-sm md:flex-row md:justify-between">
               <Link href={`/admin/inventory/${b.variantId}`} className="font-semibold text-burgundy-700">
                 {vname(b.variantId)} · batch {b.batchNo}
               </Link>

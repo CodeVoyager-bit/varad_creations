@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import type { AdminResult } from "@/app/actions/admin";
 import { useFormDraft, useJustTyped } from "@/lib/draft";
 import { ask, type Ask } from "./confirm-box";
-import { Button, cx, KeptNote, Notice, offline, onFormSubmit, Spinner, type ButtonProps } from "./ui";
+import { Button, cx, Icon, KeptNote, Notice, offline, onFormSubmit, Spinner, type ButtonProps } from "./ui";
 
 type Act = (fd: FormData) => Promise<AdminResult>;
 
@@ -104,12 +104,13 @@ export function UploadForm({ action, children, className }: { action: Act; child
 }
 
 /** One-click action (no inputs), e.g. "Accept order". */
-export function ActionButton({ action, children, confirm, ...p }: Omit<ButtonProps, "action"> & { action: () => Promise<AdminResult>; confirm?: Ask }) {
+/** `to`: the page to go on to once it worked. */
+export function ActionButton({ action, children, confirm, to, ...p }: Omit<ButtonProps, "action"> & { action: () => Promise<AdminResult>; confirm?: Ask; to?: string }) {
   const router = useRouter();
   const [res, setRes] = useState<AdminResult | null>(null);
   const [pending, start] = useTransition();
   return (
-    <span className="inline-flex flex-col gap-1">
+    <span className={cx("flex-col gap-1", p.block ? "flex w-full" : "inline-flex")}>
       <Button
         {...p}
         type="button"
@@ -119,7 +120,9 @@ export function ActionButton({ action, children, confirm, ...p }: Omit<ButtonPro
           start(async () => {
             const r = await action().catch(offline);
             setRes(r);
-            if (r.ok) router.refresh();
+            if (!r.ok) return;
+            if (to) router.push(to);
+            router.refresh();
           });
         }}
       >
@@ -132,13 +135,14 @@ export function ActionButton({ action, children, confirm, ...p }: Omit<ButtonPro
 }
 
 /** `draft`: the name its form keeps typed text under, so that it opens again after a refresh. */
-export function Disclosure({ label, children, draft, variant = "secondary" }: { label: string; children: React.ReactNode; draft?: string; variant?: ButtonProps["variant"] }) {
+/** `block`: a button as wide as the page on a phone, so several under each other line up. */
+export function Disclosure({ label, children, draft, variant = "secondary", block }: { label: string; children: React.ReactNode; draft?: string; variant?: ButtonProps["variant"]; block?: boolean }) {
   const [opened, setOpen] = useState<boolean>();
   if (useJustTyped([draft]) && opened === undefined) setOpen(true);
   const open = !!opened;
   return (
-    <div className={cx(open && "w-full")}>
-      <Button size="sm" variant={variant} type="button" onClick={() => setOpen(!open)} aria-expanded={open}>
+    <div className={cx(open ? "w-full" : block && "max-md:w-full")}>
+      <Button size="sm" variant={variant} className={cx(block && "max-md:w-full")} type="button" onClick={() => setOpen(!open)} aria-expanded={open}>
         {label}
       </Button>
       {open && <div className="mt-2 rounded-xl border border-cream-300 bg-cream-50 p-3">{children}</div>}
@@ -146,23 +150,41 @@ export function Disclosure({ label, children, draft, variant = "secondary" }: { 
   );
 }
 
-export function InviteLink({ link, phone }: { link: string; phone?: string }) {
-  const [copied, setCopied] = useState(false);
-  const text = `Varad Creations delivery access (valid 2 hours, single use): ${link}`;
+/** A temporary partner's link. Until the parcels are picked up it can go to someone else too: whoever opens it gives their own name and number. */
+export function InviteLink({ link, name, phone, until, fixed }: { link: string; name: string; phone: string; until: string; fixed?: boolean }) {
+  const [copied, setCopied] = useState("");
+  const first = name.split(" ")[0];
+  const text = encodeURIComponent(`Varad Creations delivery: open this link and type your mobile number. It works until ${until}, or until everything is delivered. ${link}`);
+  const button = "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-center font-semibold";
   return (
-    <div className="space-y-2 rounded-xl bg-saffron-50 p-3 text-sm">
-      <p className="font-semibold text-saffron-700">Share this link with the partner only. It works once and is shown only now.</p>
-      <p className="break-all font-mono text-xs">{link}</p>
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" type="button" variant="secondary" onClick={() => navigator.clipboard.writeText(link).then(() => setCopied(true))}>
-          {copied ? "Copied" : "Copy link"}
-        </Button>
-        {phone && (
-          <a className="inline-flex h-9 items-center rounded-xl bg-leaf-600 px-3 text-sm font-semibold text-white" target="_blank" rel="noopener" href={`https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`}>
-            Send on WhatsApp
+    <div className="space-y-2 text-sm">
+      <a className={`${button} bg-leaf-600 text-white`} target="_blank" rel="noopener" href={`https://wa.me/${phone.replace(/\D/g, "")}?text=${text}`}>
+        <Icon name="whatsapp" className="size-5 shrink-0" /> Send to {first}
+      </a>
+      <div className="grid auto-cols-fr grid-flow-col gap-2">
+        {!fixed && (
+          <a className={`${button} bg-leaf-100 text-leaf-700`} target="_blank" rel="noopener" href={`https://wa.me/?text=${text}`}>
+            Send to someone else
           </a>
         )}
+        <Button
+          type="button"
+          variant="secondary"
+          className="h-auto min-h-11"
+          onClick={() =>
+            navigator.clipboard.writeText(link).then(
+              () => setCopied("Copied"),
+              () => setCopied("Couldn’t copy"),
+            )
+          }
+        >
+          {copied || "Copy link"}
+        </Button>
       </div>
+      <p role="status" className="sr-only">
+        {copied}
+      </p>
+      {!fixed && <p className="text-ink-700">{first} not available? Send the same link to someone else. They type their own number and name, and the delivery moves to them.</p>}
     </div>
   );
 }

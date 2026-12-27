@@ -39,8 +39,8 @@ export default async function Delivery({ searchParams }: PageProps<"/admin/deliv
         <Card className="border-2 border-danger-600/30 p-4">
           <h2 className="mb-1 font-semibold text-danger-600">Unsuccessful deliveries to resolve ({failed.length})</h2>
           {failed.map((o) => (
-            <Link key={String(o._id)} href={`/admin/orders/${o._id}`} className="block text-sm text-burgundy-700 underline">
-              #{o.number} · {o.address.name} · {o.delivery.attempts.at(-1)?.reason}
+            <Link key={String(o._id)} href={`/admin/orders/${o._id}`} className="block py-2 text-sm text-burgundy-700 underline">
+              {[`#${o.number}`, o.address.name, o.delivery.attempts.at(-1)?.reason].filter(Boolean).join(" · ")}
             </Link>
           ))}
         </Card>
@@ -79,7 +79,7 @@ export default async function Delivery({ searchParams }: PageProps<"/admin/deliv
       <Card className="p-4" id="partners">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">Delivery partners: cash and deliveries</h2>
-          <Link href="/admin/team#add" className="text-sm font-semibold text-burgundy-700 underline">
+          <Link href="/admin/team#add" className="inline-flex min-h-11 items-center text-sm font-semibold text-burgundy-700 underline md:min-h-0">
             Add a partner
           </Link>
         </div>

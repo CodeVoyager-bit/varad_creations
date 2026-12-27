@@ -98,6 +98,13 @@ export const pushNewOrder = (orderId: string) =>
     );
   });
 
+/** Tells the admins that a temporary partner's delivery has moved to someone else. */
+export const pushPassedOn = (batchId: ObjectId) =>
+  quietly(async () => {
+    const b = await C.deliveryBatches.findOne({ _id: batchId });
+    return b ? send({ title: `${b.partnerName} now has ${b.code}`, body: `They took it over from ${b.passedOn?.at(-1)?.name}.`, href: `/admin/delivery/${batchId}`, tag: `batch-${batchId}` }, await admins()) : 0;
+  });
+
 /** Tells customers what just happened to their orders. */
 export const pushOrderUpdate = (event: OrderEvent, ...orderIds: (string | ObjectId)[]) =>
   quietly(async () => {

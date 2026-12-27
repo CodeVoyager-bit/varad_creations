@@ -2,21 +2,20 @@
 import { useState } from "react";
 import type { AdminResult } from "@/app/actions/admin";
 import { ActionForm, InviteLink } from "./admin-ui";
-import { ask } from "./confirm-box";
-import { Button, Field, Input, Choice, offline } from "./ui";
+import { Button, Card, Field, Input, Choice } from "./ui";
 
 export function BatchCreator({ action, orders, partners }: { action: (fd: FormData) => Promise<AdminResult>; orders: { id: string; label: string }[]; partners: { id: string; name: string }[] }) {
   const [type, setType] = useState<"permanent" | "temporary">(partners.length ? "permanent" : "temporary");
-  const [invite, setInvite] = useState<{ link: string; phone?: string } | null>(null);
+  const [invite, setInvite] = useState<Record<string, string> | null>(null);
   return (
     <div className="space-y-3">
-      <ActionForm draft="batch" action={action} onDone={(r) => setInvite(r.ok && r.data?.link ? { link: r.data.link, phone: r.data.phone } : null)} className="grid gap-3">
+      <ActionForm draft="batch" action={action} onDone={(r) => setInvite((r.ok && r.data?.link && r.data) || null)} className="grid gap-3">
         <fieldset className="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-cream-200 p-2">
           <legend className="px-1 text-sm font-semibold">Orders ready for dispatch</legend>
           {orders.length ? (
             orders.map((o) => (
-              <label key={o.id} className="flex items-center gap-2 rounded-lg px-1 py-1 text-sm hover:bg-cream-50">
-                <input type="checkbox" name="orderIds" value={o.id} className="accent-burgundy-600" /> {o.label}
+              <label key={o.id} className="flex min-h-11 items-center gap-3 rounded-lg px-1 py-1 text-sm hover:bg-cream-50 md:min-h-8">
+                <input type="checkbox" name="orderIds" value={o.id} className="size-4 shrink-0 accent-burgundy-600" /> {o.label}
               </label>
             ))
           ) : (
@@ -41,38 +40,19 @@ export function BatchCreator({ action, orders, partners }: { action: (fd: FormDa
             <Field label="Mobile (10 digits)">
               <Input name="tempPhone" type="tel" inputMode="numeric" maxLength={16} required />
             </Field>
-            <Field label="Access for (hours)" hint="Ends earlier if the batch completes.">
+            <Field label="Access for (hours)" hint="The link works this long, or until everything is delivered.">
               <Input name="accessHours" type="number" min={1} max={24} defaultValue={8} />
             </Field>
           </div>
         )}
         <Button disabled={!orders.length} className="justify-self-start">Create batch</Button>
       </ActionForm>
-      {invite && <InviteLink link={invite.link} phone={invite.phone} />}
-    </div>
-  );
-}
-
-export function ReissueButton({ action }: { action: () => Promise<AdminResult> }) {
-  const [res, setRes] = useState<AdminResult | null>(null);
-  const [busy, setBusy] = useState(false);
-  return (
-    <div className="space-y-2">
-      <Button
-        size="sm"
-        variant="secondary"
-        disabled={busy}
-        onClick={async () => {
-          if (!(await ask({ title: "Is it really this partner asking?", body: "Check first, for example by phone. Their old links and sessions stop working.", yes: "Reissue link" }))) return;
-          setBusy(true);
-          setRes(await action().catch(offline));
-          setBusy(false);
-        }}
-      >
-        Reissue access link
-      </Button>
-      {res?.ok && res.data?.link && <InviteLink link={res.data.link} />}
-      {res && !res.ok && <p className="text-sm text-danger-600">{res.error}</p>}
+      {invite && (
+        <Card className="space-y-2 border border-cream-300 p-3">
+          <h3 className="font-semibold">Send the delivery link</h3>
+          <InviteLink link={invite.link} name={invite.name} phone={invite.phone} until={invite.until} />
+        </Card>
+      )}
     </div>
   );
 }

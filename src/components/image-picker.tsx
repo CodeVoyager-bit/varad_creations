@@ -38,6 +38,7 @@ export function ImagePicker({
   required,
   label = "Choose image",
   hint = "JPEG, PNG or WebP",
+  camera,
   onFiles,
 }: {
   name?: string;
@@ -46,6 +47,8 @@ export function ImagePicker({
   required?: boolean;
   label?: string;
   hint?: string;
+  /** The main button opens the phone's camera; a second one offers the photos already on it. */
+  camera?: boolean;
   /** called with the picked files (for upload-on-pick flows) */
   onFiles?: (files: File[]) => void;
 }) {
@@ -89,6 +92,12 @@ export function ImagePicker({
     if (files.length) onFiles?.(files);
   }
 
+  const open = (from?: "camera") => {
+    const el = input.current!;
+    if (from) el.setAttribute("capture", "environment");
+    else el.removeAttribute("capture");
+    el.click();
+  };
   const preview = picked[0]?.url ?? current;
   return (
     <div>
@@ -114,7 +123,7 @@ export function ImagePicker({
             // eslint-disable-next-line @next/next/no-img-element -- local blob/remote preview, not a page image
             <img src={preview} alt="" className="size-full object-contain" />
           ) : (
-            <Icon name="upload" className="size-6 text-ink-500" />
+            <Icon name={camera ? "camera" : "upload"} className="size-6 text-ink-500" />
           )}
           {picked.length > 1 && <span className="absolute bottom-0.5 right-0.5 rounded-md bg-ink-900 px-1 text-[11px] font-bold text-white">+{picked.length - 1}</span>}
         </span>
@@ -122,22 +131,27 @@ export function ImagePicker({
           <span className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => input.current?.click()}
+              onClick={() => open(camera ? "camera" : undefined)}
               aria-describedby={`${id}-hint`}
-              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-ink-900 px-4 text-sm font-semibold text-white transition-[transform,background-color] hover:bg-ink-700 active:scale-[0.98] motion-reduce:active:scale-100"
+              className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-ink-900 px-4 text-sm font-semibold text-white transition-[transform,background-color] hover:bg-ink-700 active:scale-[0.98] motion-reduce:active:scale-100"
             >
-              <Icon name="upload" className="size-4" />
-              {picked.length ? (multiple ? "Choose different photos" : "Choose another") : current ? "Replace image" : label}
+              <Icon name={camera ? "camera" : "upload"} className="size-4" />
+              {picked.length && camera ? "Take again" : picked.length ? (multiple ? "Choose different photos" : "Choose another") : current ? "Replace image" : label}
             </button>
+            {camera && !picked.length && (
+              <button type="button" onClick={() => open()} className="inline-flex h-11 cursor-pointer items-center rounded-xl px-3 text-sm font-semibold text-burgundy-700 hover:bg-cream-200">
+                Gallery
+              </button>
+            )}
             {picked.length > 0 && (
-              <button type="button" onClick={clear} className="inline-flex h-10 cursor-pointer items-center rounded-xl px-3 text-sm font-semibold text-ink-700 hover:bg-cream-200">
+              <button type="button" onClick={clear} className="inline-flex h-11 cursor-pointer items-center rounded-xl px-3 text-sm font-semibold text-ink-700 hover:bg-cream-200">
                 Clear
               </button>
             )}
           </span>
           {/* wraps anywhere: a one-line hint stretched whole forms past a phone's width */}
           <span id={`${id}-hint`} className="mt-1 block text-xs text-ink-500 [overflow-wrap:anywhere]" aria-live="polite">
-            {picked.length ? `${picked.length === 1 ? picked[0].file.name : `${picked.length} photos`} · ${kb(picked.reduce((a, x) => a + x.file.size, 0))} — ready to upload` : `${hint} · or drop ${multiple ? "files" : "a file"} here`}
+            {picked.length ? `${picked.length === 1 ? picked[0].file.name : `${picked.length} photos`} · ${kb(picked.reduce((a, x) => a + x.file.size, 0))} — ready to upload` : camera ? hint : `${hint} · or drop ${multiple ? "files" : "a file"} here`}
           </span>
         </span>
         <input

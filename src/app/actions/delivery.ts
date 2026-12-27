@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { toPaise } from "@/lib/money";
 import { requirePartner } from "@/lib/session";
 import { AppError, rateLimit } from "@/server/core";
-import { markDelivered, markFailed, pickUpBatch } from "@/server/delivery";
+import { markDelivered, markFailed, pickUpBatch, resendDeliveryCode, sendDeliveryCodes } from "@/server/delivery";
 import { startHandover } from "@/server/partner-cash";
 import { pushOrderUpdate } from "@/server/push";
 import { TAGS } from "@/server/storefront";
@@ -30,9 +30,18 @@ const actor = (u: { id: string; name: string }) => ({ id: u.id, role: "delivery"
 export async function startBatch(batchId: string) {
   return run(async (u) => {
     const ids = await pickUpBatch(u, batchId);
-    after(() => pushOrderUpdate("out_for_delivery", ...ids));
+    after(() => Promise.all([pushOrderUpdate("out_for_delivery", ...ids), sendDeliveryCodes(ids)]));
   });
 }
+
+export async function sendCodeAgain(orderId: string) {
+  return run((u) => resendDeliveryCode(u, orderId));
+}
+
+const photo = (fd: FormData) => {
+  const f = fd.get("photo");
+  return f instanceof File && f.size ? f : undefined;
+};
 
 export async function handOverCash() {
   return run(async (u) => void (await startHandover(actor(u))));
@@ -49,6 +58,7 @@ export async function deliver(orderId: string, fd: FormData) {
       code: String(fd.get("code") ?? ""),
       withoutCode: fd.get("withoutCode") === "on",
       note: String(fd.get("note") ?? "") || undefined,
+      photo: photo(fd),
       cod: method ? { method: method === "upi" ? "upi" : "cash", amountPaise: toPaise(amount), reference: String(fd.get("reference") ?? "") || undefined } : undefined,
     });
     updateTag(TAGS.catalog);
@@ -58,7 +68,7 @@ export async function deliver(orderId: string, fd: FormData) {
 
 export async function failDelivery(orderId: string, fd: FormData) {
   return run(async (u) => {
-    await markFailed(actor(u), u, orderId, String(fd.get("reason") ?? ""), String(fd.get("note") ?? "") || undefined);
+    await markFailed(actor(u), u, orderId, String(fd.get("reason") ?? ""), String(fd.get("note") ?? "") || undefined, photo(fd));
     after(() => pushOrderUpdate("missed", orderId));
   });
 }

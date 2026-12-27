@@ -1,26 +1,36 @@
-import { randomInt } from "node:crypto";
+import { createHmac, randomInt } from "node:crypto";
 import { ObjectId } from "mongodb";
 import { C, nextSeq, withTxn } from "@/lib/db";
 import type { DeliveryBatchDoc, OrderDoc } from "@/lib/types";
-import { addHours, AppError, audit, normalizePhone, randomToken, sha256, type Actor } from "./core";
-import { ACTIVE_BATCH, endUserSessions, partnerBatches, type PartnerUser } from "./delivery-access";
+import { addHours, AppError, audit, normalizePhone, rateLimit, sha256, type Actor } from "./core";
+import { ACTIVE_BATCH, endUserSessions, isTempAccessValid, partnerBatches, type PartnerUser } from "./delivery-access";
 import { ledger } from "./orders";
+import { canSendCodes, sendCode } from "./otp";
+import { savePrivateFile } from "./storage";
 import { createPhoneUser } from "./users";
 
-const INVITE_TTL_HOURS = 2;
 // not "rescheduled": rescheduling takes an order out of its batch, so one still in a batch is waiting for pickup
 const RESOLVED: OrderDoc["status"][] = ["delivered", "delivery_failed", "cancelled"];
 
 type PartnerChoice = { type: "permanent"; userId: string } | { type: "temporary"; name: string; phone: string; accessHours: number };
 
-async function newInvite(actor: Actor, batchId: ObjectId, userId: string) {
-  const token = randomToken(32);
+/** Worked out from a secret that isn't in the database, so the shop can see its link again and a copy of the data can't open one. */
+const inviteToken = (id: ObjectId) => {
+  const s = process.env.BETTER_AUTH_SECRET;
+  if (!s) throw new Error("BETTER_AUTH_SECRET is required for delivery links");
+  return createHmac("sha256", s).update(`delivery-link:${id.toHexString()}`).digest("base64url");
+};
+
+/** Works for as long as the delivery does: see openInvite for who may use it. */
+async function newInvite(actor: Actor, batchId: ObjectId, userId: string, expiresAt: Date) {
+  const _id = new ObjectId();
+  const token = inviteToken(_id);
   await C.invites.insertOne({
-    _id: new ObjectId(),
-    tokenHash: sha256(token), // only the hash is stored
+    _id,
+    tokenHash: sha256(token),
     batchId,
     userId,
-    expiresAt: addHours(new Date(), INVITE_TTL_HOURS),
+    expiresAt,
     usedAt: null,
     revokedAt: null,
     createdBy: actor.id,
@@ -89,9 +99,69 @@ export async function createBatch(actor: Actor, i: { orderIds: string[]; partner
     if (r.modifiedCount !== ids.length) throw new AppError("Some orders were assigned elsewhere just now. Refresh and try again.");
     await C.deliveryBatches.insertOne(batch, { session: s });
   });
-  const token = i.partner.type === "temporary" ? await newInvite(actor, batchId, partner.id) : undefined;
+  const token = accessExpiresAt ? await newInvite(actor, batchId, partner.id, accessExpiresAt) : undefined;
   await audit(actor, "delivery.batch.create", "batch", batchId.toHexString(), `${batch.code} → ${partner.name} (${i.partner.type}), ${ids.length} order(s)`);
   return { batch, token };
+}
+
+/** The link the shop can still send for this batch, and when it was first opened. */
+export async function currentInvite(batchId: ObjectId) {
+  const inv = await C.invites.findOne({ batchId, revokedAt: null, expiresAt: { $gt: new Date() } }, { sort: { createdAt: -1 } });
+  if (!inv) return null;
+  const token = inviteToken(inv._id);
+  return { openedAt: inv.usedAt, token: sha256(token) === inv.tokenHash ? token : undefined };
+}
+
+/**
+ * Someone opened a temporary partner's link and typed their number. The link itself can be sent on, so the
+ * number decides whose delivery it is: the partner's own opens it, on one phone at a time; another number
+ * takes the delivery over under that person's name, and the parcels and the cash from then on are theirs.
+ * Once the parcels were picked up only a new link from the shop can move them.
+ */
+export async function openInvite(token: string, i: { phone: string; name?: string }): Promise<{ userId: string; expiresAt: Date; tookOver?: ObjectId } | { ask: "name"; partner: string }> {
+  const now = new Date();
+  const inv = await C.invites.findOne({ tokenHash: sha256(token), revokedAt: null, expiresAt: { $gt: now } });
+  const b = inv && (await C.deliveryBatches.findOne({ _id: inv.batchId, status: ACTIVE_BATCH, partnerType: "temporary", accessExpiresAt: { $gt: now } }));
+  if (!inv || !b) throw new AppError("This link has ended. Ask the shop for a new one.");
+  const phone = normalizePhone(i.phone);
+  if (!phone) throw new AppError("Enter your 10-digit mobile number.");
+  const open = { userId: b.partnerId, expiresAt: b.accessExpiresAt! };
+  if (phone === b.partnerPhone) {
+    const u = await C.users.findOne({ _id: new ObjectId(b.partnerId) });
+    if (!u || !isTempAccessValid(u, now) || u.activeBatchId !== b._id.toHexString()) throw new AppError("The shop has ended your access. Please call the shop.");
+    await endUserSessions(b.partnerId);
+    await C.invites.updateOne({ _id: inv._id, usedAt: null }, { $set: { usedAt: now } });
+    return open;
+  }
+
+  if (inv.earlier?.includes(phone)) throw new AppError(`This delivery is with ${b.partnerName} now. If you should have it back, ask the shop for a new link.`);
+  if (b.status !== "assigned" && inv.usedAt) throw new AppError(`${b.partnerName} has already picked up these parcels. If you are delivering them now, ask the shop for a new link.`);
+  const existing = await C.users.findOne({ phoneNumber: phone });
+  // never someone's own account: typing a number proves nothing, and there is no password here
+  if (existing && (existing.role !== "delivery" || existing.partnerType !== "temporary")) throw new AppError("This number already has an account with the shop. Use another number, or ask the shop to give you the delivery.");
+  if (existing?.disabled) throw new AppError("The shop has paused this number. Please call the shop.");
+  if (existing?.activeBatchId && (await C.deliveryBatches.findOne({ _id: new ObjectId(existing.activeBatchId), status: ACTIVE_BATCH }))) throw new AppError("You already have another delivery open. Finish it first, or call the shop.");
+  const name = i.name?.trim().slice(0, 60);
+  if (!name) return { ask: "name", partner: b.partnerName.split(" ")[0] };
+
+  const userId = existing ? existing._id.toHexString() : (await createPhoneUser({ name, phone, role: "delivery", partnerType: "temporary" })).id;
+  const before = { partnerId: b.partnerId, name: b.partnerName, phone: b.partnerPhone, at: now };
+  await withTxn(async (s) => {
+    const r = await C.deliveryBatches.updateOne({ _id: b._id, partnerId: b.partnerId, status: b.status }, { $set: { partnerId: userId, partnerName: name, partnerPhone: phone }, $push: { passedOn: before } }, { session: s });
+    if (!r.modifiedCount) throw new AppError("Someone else has just opened this link. Please try again.", "conflict");
+    // what was already delivered, and its cash, stays with whoever delivered it
+    await C.orders.updateMany(
+      { "delivery.batchId": b._id, status: { $nin: RESOLVED } },
+      { $set: { "delivery.partnerId": userId, updatedAt: now }, $push: { timeline: { at: now, event: `Delivery passed from ${b.partnerName} to ${name}`, by: name } } },
+      { session: s },
+    );
+    await C.users.updateOne({ _id: new ObjectId(b.partnerId), activeBatchId: b._id.toHexString() }, { $set: { activeBatchId: null, accessExpiresAt: now } }, { session: s });
+    await C.users.updateOne({ _id: new ObjectId(userId) }, { $set: { name, activeBatchId: b._id.toHexString(), accessExpiresAt: b.accessExpiresAt, updatedAt: now } }, { session: s });
+    await C.invites.updateOne({ _id: inv._id }, { $set: { usedAt: inv.usedAt ?? now, userId }, $push: { earlier: b.partnerPhone } }, { session: s });
+  });
+  await Promise.all([endUserSessions(b.partnerId), endUserSessions(userId)]);
+  await audit({ id: userId, role: "delivery", name }, "delivery.batch.take", "batch", b._id.toHexString(), `${b.code}: from ${b.partnerName} to ${name}, ${phone}`);
+  return { ...open, userId, tookOver: b._id };
 }
 
 /** Admin re-verified the partner (e.g. by phone): old links die, old sessions end, a new link is issued. */
@@ -99,14 +169,15 @@ export async function reissueInvite(actor: Actor, batchId: string) {
   const b = await C.deliveryBatches.findOne({ _id: new ObjectId(batchId), status: ACTIVE_BATCH, partnerType: "temporary" });
   if (!b) throw new AppError("Only active temporary batches have invite links.");
   const u = await C.users.findOne({ _id: new ObjectId(b.partnerId) });
-  if (!u?.accessExpiresAt || u.accessExpiresAt < new Date()) {
-    const accessExpiresAt = addHours(new Date(), 8);
+  let accessExpiresAt = u?.accessExpiresAt;
+  if (!accessExpiresAt || accessExpiresAt < new Date()) {
+    accessExpiresAt = addHours(new Date(), 8);
     await C.users.updateOne({ _id: new ObjectId(b.partnerId) }, { $set: { accessExpiresAt } });
     await C.deliveryBatches.updateOne({ _id: b._id }, { $set: { accessExpiresAt } });
   }
-  await C.invites.updateMany({ batchId: b._id, usedAt: null, revokedAt: null }, { $set: { revokedAt: new Date() } });
+  await C.invites.updateMany({ batchId: b._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
   await endUserSessions(b.partnerId);
-  const token = await newInvite(actor, b._id, b.partnerId);
+  const token = await newInvite(actor, b._id, b.partnerId, accessExpiresAt);
   await audit(actor, "delivery.invite.reissue", "batch", batchId, b.code);
   return token;
 }
@@ -169,7 +240,9 @@ export function partnerView(o: OrderDoc) {
     attempts: o.delivery.attempts.map((a) => ({ at: a.at, reason: a.reason })),
     deliveredAt: o.delivery.deliveredAt,
     customerNote: o.customerNote,
-    asksForCode: !!o.delivery.code, // the code itself stays with the customer and the shop
+    codeLength: o.delivery.code?.length ?? 0, // the code itself stays with the customer and the shop
+    codeSent: !!o.delivery.codeSentAt,
+    photo: !!o.delivery.photoFileId,
   };
 }
 
@@ -190,7 +263,8 @@ export async function pickUpBatch(u: PartnerUser & { name?: string }, batchId: s
       updateOne: {
         filter: { _id, "delivery.batchId": b._id, status: { $in: ["ready_for_dispatch", "rescheduled"] } },
         update: {
-          $set: { status: "out_for_delivery", "delivery.code": String(randomInt(1000, 10_000)), updatedAt: now },
+          $set: { status: "out_for_delivery", "delivery.code": String(randomInt(100_000, 1_000_000)), updatedAt: now },
+          $unset: { "delivery.codeSentAt": "" },
           $push: { timeline: { at: now, event: "Out for delivery", by: u.name ?? "Delivery partner" } },
         },
       },
@@ -201,6 +275,36 @@ export async function pickUpBatch(u: PartnerUser & { name?: string }, batchId: s
   return (await C.orders.find({ _id: { $in: b.orderIds }, status: "out_for_delivery", updatedAt: now }, { projection: { _id: 1 } }).toArray()).map((o) => o._id);
 }
 
+/** The code to the phone on the order; it is on the customer's order page too. */
+async function sendDeliveryCode(o: OrderDoc) {
+  const phone = normalizePhone(o.address.phone);
+  if (!phone || !o.delivery.code) throw new AppError("There is no phone to send the code to. The customer has it on their order page.");
+  // MiniMoth's own limit for one number
+  if (!(await rateLimit(`delivery-code:${phone}`, 3, 600))) throw new AppError("The code was sent a few times already. Wait 10 minutes, or call the shop.");
+  await sendCode(phone, o.delivery.code).catch(() => {
+    throw new AppError("The code couldn’t be sent. The customer can see it on their order page, or call the shop.");
+  });
+  await C.orders.updateOne({ _id: o._id, "delivery.code": o.delivery.code }, { $set: { "delivery.codeSentAt": new Date() } });
+}
+
+/** For after(): the codes of the orders that just left, each once, however often "picked up" is tapped. */
+export async function sendDeliveryCodes(ids: ObjectId[]) {
+  if (!canSendCodes()) return;
+  await Promise.all(
+    ids.map(async (_id) => {
+      const o = await C.orders.findOneAndUpdate({ _id, status: "out_for_delivery", "delivery.code": { $exists: true }, "delivery.codeSentAt": { $exists: false } }, { $set: { "delivery.codeSentAt": new Date() } });
+      if (!o) return;
+      await sendDeliveryCode(o).catch(() => C.orders.updateOne({ _id }, { $unset: { "delivery.codeSentAt": "" } }));
+    }),
+  );
+}
+
+export async function resendDeliveryCode(u: PartnerUser, orderId: string) {
+  const o = await partnerOrder(u, orderId);
+  if (o.status !== "out_for_delivery") throw new AppError("This order isn’t out for delivery.");
+  await sendDeliveryCode(o);
+}
+
 /** Closed by the shop for a partner who couldn't: the parcel and the cash are still that partner's. */
 const answersFor = (actor: Actor, scope: PartnerUser | "admin", o: OrderDoc) => (scope === "admin" ? (o.delivery.partnerId ?? actor.id) : actor.id);
 
@@ -208,7 +312,7 @@ export async function markDelivered(
   actor: Actor,
   scope: PartnerUser | "admin",
   orderId: string,
-  i: { confirm: boolean; code?: string; withoutCode?: boolean; note?: string; cod?: { method: "cash" | "upi"; amountPaise: number; reference?: string } },
+  i: { confirm: boolean; code?: string; withoutCode?: boolean; note?: string; photo?: File; cod?: { method: "cash" | "upi"; amountPaise: number; reference?: string } },
 ) {
   if (!i.confirm) throw new AppError("Please confirm the handover.");
   const o = scope === "admin" ? await C.orders.findOne({ _id: new ObjectId(orderId) }) : await partnerOrder(scope, orderId);
@@ -218,7 +322,7 @@ export async function markDelivered(
   const withoutCode = scope !== "admin" && !!o.delivery.code && !!i.withoutCode;
   if (withoutCode && !i.note?.trim()) throw new AppError("Write who took the parcel.");
   if (scope !== "admin" && o.delivery.code && !withoutCode && i.code?.trim() !== o.delivery.code)
-    throw new AppError(i.code?.trim() ? "That code doesn’t match. Ask the customer to read it again from their order page." : "Enter the 4-digit code from the customer’s order page.");
+    throw new AppError(i.code?.trim() ? "That code doesn’t match. Ask the customer to read it again from their order page." : `Enter the customer’s ${o.delivery.code.length}-digit code.`);
   const now = new Date();
   const by = answersFor(actor, scope, o);
   const set: Record<string, unknown> = { status: "delivered", "delivery.deliveredAt": now, "delivery.deliveredBy": by, updatedAt: now };
@@ -235,6 +339,8 @@ export async function markDelivered(
   } else if (o.paymentMethod === "upi" && o.paymentStatus !== "paid" && !o.paymentStatus.includes("refund")) {
     throw new AppError("This prepaid order is not marked paid. Contact the shop before handing it over.");
   }
+  // only once everything else is right; it belongs to the customer, who can see it on their order
+  if (i.photo) set["delivery.photoFileId"] = new ObjectId(await savePrivateFile(i.photo, { ownerId: o.userId, orderId, kind: "delivery_photo" }));
   await withTxn(async (s) => {
     const r = await C.orders.updateOne(
       { _id: o._id, status: "out_for_delivery" },
@@ -250,16 +356,18 @@ export async function markDelivered(
 
 export const FAILURE_REASONS = ["Customer not reachable", "Customer not at address", "Address incomplete / not found", "Customer refused delivery", "Customer asked to reschedule", "Payment not available (COD)", "Other"];
 
-export async function markFailed(actor: Actor, scope: PartnerUser | "admin", orderId: string, reason: string, note?: string) {
+export async function markFailed(actor: Actor, scope: PartnerUser | "admin", orderId: string, reason: string, note?: string, photo?: File) {
   if (!FAILURE_REASONS.includes(reason)) throw new AppError("Choose a reason.");
   const o = scope === "admin" ? await C.orders.findOne({ _id: new ObjectId(orderId) }) : await partnerOrder(scope, orderId);
   if (!o) throw new AppError("Not found.", "not_found");
+  if (o.status !== "out_for_delivery") throw new AppError("Only orders out for delivery can be marked unsuccessful.");
   const now = new Date();
+  const photoFileId = photo && new ObjectId(await savePrivateFile(photo, { ownerId: actor.id, orderId, kind: "delivery_photo" }));
   const r = await C.orders.updateOne(
     { _id: o._id, status: "out_for_delivery" },
     {
       $set: { status: "delivery_failed", updatedAt: now },
-      $push: { "delivery.attempts": { at: now, reason, note: note?.slice(0, 300), by: answersFor(actor, scope, o) }, timeline: { at: now, event: "Delivery attempt unsuccessful", by: actor.name, note: reason } },
+      $push: { "delivery.attempts": { at: now, reason, note: note?.slice(0, 300), by: answersFor(actor, scope, o), ...(photoFileId && { photoFileId }) }, timeline: { at: now, event: "Delivery attempt unsuccessful", by: actor.name, note: reason } },
     },
   );
   if (!r.modifiedCount) throw new AppError("Only orders out for delivery can be marked unsuccessful.");

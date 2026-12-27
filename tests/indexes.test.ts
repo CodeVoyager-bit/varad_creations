@@ -43,7 +43,7 @@ const HOT: [string, () => FindCursor | AggregationCursor, boolean?][] = [
   ["handovers to count", () => C.cashHandovers.find({ confirmedAt: { $exists: false } }).sort({ createdAt: 1 })],
   ["order by UTR", () => C.orders.find({ "upi.reference": "ABC123456" })],
   ["order by the UPI amount that arrived", () => C.orders.find({ paymentMethod: "upi", "pricing.totalPaise": { $gt: 44900, $lte: 45000 }, createdAt: { $gte: now } }), true],
-  ["reservation sweep", () => C.orders.find({ stock: "reserved", reservationExpiresAt: { $lt: now } })],
+  ["reservation sweep", () => C.orders.find({ stock: { $in: ["reserved", "released"] }, reservationExpiresAt: { $lt: now } })],
   ["orders in a delivery batch", () => C.orders.find({ "delivery.batchId": id })],
   ["UTR already used", () => C.paymentEvents.find({ type: "upi_verified", reference: "ABC123456", orderId: { $ne: id } })],
 

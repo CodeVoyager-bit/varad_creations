@@ -1,8 +1,10 @@
 "use client";
-export function PrintButton() {
+import { Button, cx } from "./ui";
+
+export function PrintButton({ className }: { className?: string }) {
   return (
-    <button onClick={() => window.print()} className="no-print mt-2 rounded-lg bg-cream-200 px-3 py-1 text-xs font-semibold">
+    <Button size="sm" variant="secondary" type="button" onClick={() => window.print()} className={cx("no-print", className)}>
       Print / save PDF
-    </button>
+    </Button>
   );
 }

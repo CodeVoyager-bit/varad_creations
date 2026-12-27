@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AccountNav } from "@/components/account-nav";
 import { ORDER_ROW, OrderRow } from "@/components/order-bits";
-import { ButtonLink, Icon, PageLoading } from "@/components/ui";
+import { Avatar, ButtonLink, fmtPhone, Icon, PageLoading } from "@/components/ui";
 import { C, plain } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 
@@ -22,20 +22,22 @@ export default function AccountPage() {
 
 async function Account() {
   const user = await requireUser("/account");
-  const orders = plain(await C.orders.find({ userId: user.id }, { projection: ORDER_ROW }).sort({ createdAt: -1 }).limit(3).toArray());
+  const [found, address] = await Promise.all([
+    C.orders.find({ userId: user.id }, { projection: ORDER_ROW }).sort({ createdAt: -1 }).limit(3).toArray(),
+    C.addresses.findOne({ userId: user.id }, { sort: { isDefault: -1, createdAt: -1 } }),
+  ]);
+  const orders = plain(found);
   return (
     <div className="space-y-4">
-      <section className="flex items-center gap-4 rounded-2xl bg-burgundy-50 p-4 ring-1 ring-inset ring-burgundy-100">
-        <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-full bg-burgundy-600 font-display text-2xl font-extrabold text-white">
-          {user.name.trim()[0]?.toUpperCase()}
-        </span>
+      <section aria-label="My details" className="flex gap-4 rounded-2xl bg-white p-4 shadow-[var(--shadow-card)]">
+        <Avatar name={user.name} className="size-16 text-3xl" />
         <div className="min-w-0 flex-1">
           <p className="break-words font-display text-xl font-extrabold leading-tight tracking-[-0.01em]">{user.name}</p>
-          <p className="text-sm text-ink-700">{(user.phoneNumber ?? "").replace(/^\+91(\d{5})/, "+91 $1 ")}</p>
+          <p className="mt-0.5 text-[15px] text-ink-500">{fmtPhone(user.phoneNumber)}</p>
+          <Link href="/account/settings" className="-mb-2.5 inline-flex min-h-11 items-center gap-1.5 pr-3 text-sm font-semibold text-burgundy-700 hover:underline">
+            <Icon name="edit" className="size-4" /> Edit details
+          </Link>
         </div>
-        <ButtonLink href="/account/settings" variant="secondary" size="sm" aria-label="Edit my details">
-          Edit
-        </ButtonLink>
       </section>
 
       {user.role !== "customer" && (
@@ -76,7 +78,7 @@ async function Account() {
       </section>
 
       <div className="md:hidden">
-        <AccountNav hub />
+        <AccountNav hub={{ address: address && `${address.label}: ${address.flat}, ${address.building}` }} />
       </div>
     </div>
   );

@@ -2,13 +2,20 @@ import { rupees } from "./money";
 import type { OrderDoc } from "./types";
 
 type Msg = { label: string; text: string };
-const day = (d: Date | string) => new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date(d));
+/** "Mon, 28 Dec" */
+export const day = (d: Date | string) => new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date(d));
 
 /**
  * Notifications a customer gets on their phone. Each says something only while it is true of the order,
  * so an order that was accepted but turned out short of stock isn't announced as confirmed.
  */
 const UPDATES = {
+  placed: (o) =>
+    o.status === "placed" &&
+    (o.paymentMethod === "cod" || o.paymentStatus === "verification_pending") && {
+      title: `We have your order ${o.number}`,
+      body: o.paymentMethod === "cod" ? `We’ll tell you when it is confirmed. You pay ${rupees(o.pricing.totalPaise)} on delivery.` : "We’re checking your payment, and will tell you when the order is confirmed.",
+    },
   confirmed: (o) =>
     o.status === "confirmed" && {
       title: `Order ${o.number} is confirmed`,
@@ -38,6 +45,7 @@ export function orderUpdateMessages(
     address: { name: string };
     pricing: { totalPaise: number };
     delivery?: { code?: string };
+    substitution?: { status: string } | null;
     expectedBy?: Date | string | null;
   },
   shop: string,
@@ -49,6 +57,8 @@ export function orderUpdateMessages(
   const m: Msg[] = [];
   if (o.paymentMethod === "upi" && o.paymentStatus === "awaiting_payment" && o.status !== "cancelled")
     m.push({ label: "Payment reminder", text: `${hi}, your ${ref} (${rupees(o.pricing.totalPaise)}) is waiting for UPI payment. Please pay exactly this amount here: ${orderLink}` });
+  if (o.substitution?.status === "pending")
+    m.push({ label: "Change to approve", text: `${hi}, something in your ${ref} isn’t available. Please look at the change we suggest and approve or decline it here: ${orderLink}` });
   if (["confirmed", "packing", "ready_for_dispatch"].includes(o.status))
     m.push({ label: "Order confirmed", text: `${hi}, your ${ref} is confirmed${o.expectedBy ? ` and will reach you by ${day(o.expectedBy)}` : ""}. Track it here: ${orderLink}` });
   if (o.status === "out_for_delivery")

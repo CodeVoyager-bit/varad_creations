@@ -108,6 +108,7 @@ export async function receiveReturn(order: OrderDoc, s: ClientSession, by: strin
 
 export async function receiveStock(actor: Actor, i: { variantId: string; qty: number; batchNo: string; expiryDate?: Date; note?: string }) {
   if (!Number.isInteger(i.qty) || i.qty <= 0) throw new AppError("Quantity must be a positive whole number.");
+  if (i.expiryDate && !(i.expiryDate > new Date())) throw new AppError("Check the expiry date: this stock has already expired, so it can’t be sold.");
   const variantId = new ObjectId(i.variantId);
   await withTxn(async (s) => {
     const r = await C.variants.updateOne({ _id: variantId }, { $inc: { available: i.qty }, $set: { updatedAt: new Date() } }, { session: s });

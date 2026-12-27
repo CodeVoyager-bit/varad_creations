@@ -3,11 +3,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { C, client, db, ensureIndexes } from "@/lib/db";
 import { isLapsedUpi, isUnconfirmedUpi } from "@/lib/order-rules";
 import { DEFAULT_SETTINGS } from "@/lib/settings-defaults";
-import { UPI_APPS, upiAppHref } from "@/lib/upi-apps";
+import { IPHONE_UPI_APPS, iphoneAppHref } from "@/lib/upi-apps";
 import type { Actor } from "@/server/core";
 import { receiveStock } from "@/server/inventory";
 import { buildQuote, cancelOrder, placeOrder, processReservationExpiries, proposeSubstitution } from "@/server/orders";
-import { markNoPayment, submitUpiReference, verifyUpiPayment } from "@/server/payments";
+import { markNoPayment, requestClarification, submitUpiReference, verifyUpiPayment } from "@/server/payments";
 import { upiLink } from "@/server/upi";
 
 const admin: Actor = { id: "admin1", role: "admin", name: "Admin" };
@@ -89,6 +89,7 @@ describe("checking the money", () => {
     expect(isUnconfirmedUpi(claimed)).toBe(true);
     await submitUpiReference(actor, id, { reference: "4123 4567 8901" }); // added afterwards, as the app shows it
     expect((await get(id)).upi!.reference).toBe("412345678901");
+    expect((await get(id)).upi!.submittedAt).toEqual(claimed.upi!.submittedAt); // still the time they said they paid
     await expect(submitUpiReference(actor, id, { reference: "no!" })).rejects.toThrow(/transaction ID/);
     await verifyUpiPayment(admin, id, { amountPaise: o.pricing.totalPaise, accept: true });
     expect(await get(id)).toMatchObject({ status: "confirmed", paymentStatus: "paid", amountReceivedPaise: 60999 });
@@ -160,6 +161,28 @@ describe("paid, but the time to pay had ended", () => {
     await expect(verifyUpiPayment(admin, id, { amountPaise: o.pricing.totalPaise, reopen: true, accept: true })).rejects.toThrow(/brought back/);
   });
 
+  it("asked to check their payment after the stock hold had ended, and silent since: the order still cancels itself", async () => {
+    const { id, actor } = await order(await product(94000));
+    await submitUpiReference(actor, id, {});
+    await lapse(id);
+    expect(await get(id)).toMatchObject({ status: "placed", stock: "released" }); // the shop hasn't looked yet
+    await requestClarification(admin, id, "We can't find it");
+    await processReservationExpiries();
+    expect((await get(id)).status).toBe("placed"); // they have until the new deadline
+    await lapse(id);
+    expect(await get(id)).toMatchObject({ status: "cancelled", paymentStatus: "void", stock: "released" });
+  });
+
+  it("money there but the stock gone: the shop reads that the payment is recorded", async () => {
+    const v = await product(95000, 1);
+    const { id, actor, o } = await order(v);
+    await submitUpiReference(actor, id, {});
+    await lapse(id);
+    await order(v, { paymentMethod: "cod" });
+    await expect(verifyUpiPayment(admin, id, { amountPaise: o.pricing.totalPaise, accept: true })).rejects.toThrow(/payment is recorded, but/);
+    expect(await get(id)).toMatchObject({ status: "placed", paymentStatus: "paid", amountReceivedPaise: o.pricing.totalPaise });
+  });
+
   it("no money after all: the order stays cancelled and the flag clears", async () => {
     const { id, actor } = await order(await product(93000));
     await lapse(id);
@@ -171,16 +194,10 @@ describe("paid, but the time to pay had ended", () => {
 
 describe("opening the UPI app", () => {
   const link = upiLink({ vpa: "shop@bank", payee: "Shop & Co", amountPaise: 44999, orderNumber: "VC1042" });
-  const [gpay, phonepe] = UPI_APPS;
   it("asks for the exact amount with the order number as the note", () => {
     expect(link).toBe("upi://pay?pa=shop@bank&pn=Shop%20%26%20Co&am=449.99&cu=INR&tn=Order%20VC1042");
   });
-  it("names the app on Android, with a way back when it isn't installed", () => {
-    expect(upiAppHref(phonepe, "android", link, "https://x.in/orders/1?noapp=phonepe")).toBe(
-      "intent://pay?pa=shop@bank&pn=Shop%20%26%20Co&am=449.99&cu=INR&tn=Order%20VC1042#Intent;scheme=upi;package=com.phonepe.app;S.browser_fallback_url=https%3A%2F%2Fx.in%2Forders%2F1%3Fnoapp%3Dphonepe;end",
-    );
-  });
   it("uses the app's own link on iPhone", () => {
-    expect(upiAppHref(gpay, "ios", link, "")).toBe("gpay://upi/pay?pa=shop@bank&pn=Shop%20%26%20Co&am=449.99&cu=INR&tn=Order%20VC1042");
+    expect(iphoneAppHref(IPHONE_UPI_APPS[0], link)).toBe("gpay://upi/pay?pa=shop@bank&pn=Shop%20%26%20Co&am=449.99&cu=INR&tn=Order%20VC1042");
   });
 });

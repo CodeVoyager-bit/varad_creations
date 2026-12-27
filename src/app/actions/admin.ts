@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { redirect } from "next/navigation";
 import { updateTag } from "next/cache";
 import { after } from "next/server";
+import { fmtDate } from "@/components/ui";
 import { C } from "@/lib/db";
 import { fromIstInput } from "@/lib/ist";
 import { rupees, toPaise } from "@/lib/money";
@@ -12,11 +13,12 @@ import { autoSku, MAX_PHOTOS, quickAddProduct, removeProductVideo, saveBrand, sa
 import { AppError, audit, normalizePhone } from "@/server/core";
 import { createBatch, markDelivered, markFailed, reissueInvite, revokeBatch } from "@/server/delivery";
 import { adjustStock, moveBatch, receiveStock } from "@/server/inventory";
+import { DEFAULT_SETTINGS } from "@/lib/settings-defaults";
 import { pushBackInStock, pushOrderUpdate, pushSupportReply } from "@/server/push";
 import { confirmHandover, resolveDifference } from "@/server/partner-cash";
 import { markRestockNotified } from "@/server/restock";
 import { moderateReview } from "@/server/reviews";
-import { addAdminNote, cancelOrder, confirmOrder, markReady, proposeSubstitution, rescheduleOrder, startPacking } from "@/server/orders";
+import { addAdminNote, cancelOrder, confirmOrder, markReady, proposeSubstitution, rescheduleOrder, startPacking, withdrawSubstitution } from "@/server/orders";
 import { completeRefund, initiateRefund, markNoPayment, reconcileCod, requestClarification, verifyUpiPayment } from "@/server/payments";
 import { loadSettings } from "@/server/settings";
 import { savePublicImage } from "@/server/storage";
@@ -149,6 +151,7 @@ export const proposeSub = async (id: string, fd: FormData) =>
     tell("change_proposed", id);
     return "Sent to the customer for approval.";
   });
+export const withdrawSub = async (id: string) => admin(async (a) => void (await withdrawSubstitution(a, id)));
 export const adminDelivered = async (id: string, fd: FormData) =>
   admin(async (a) => {
     const o = await C.orders.findOne({ _id: new ObjectId(id) });
@@ -353,13 +356,13 @@ export const createBatchA = async (fd: FormData) =>
       partner: type === "temporary" ? { type, name: str(fd, "tempName"), phone: str(fd, "tempPhone"), accessHours: int(fd, "accessHours", 8) } : { type: "permanent", userId: str(fd, "partnerId") },
     });
     const data: Record<string, string> = { batchId: batch._id.toHexString() };
-    if (token) Object.assign(data, { link: `${siteUrl}/delivery/join#${token}`, phone: batch.partnerPhone });
+    if (token) Object.assign(data, { link: `${siteUrl}/delivery/join#${token}`, name: batch.partnerName, phone: batch.partnerPhone, until: fmtDate(batch.accessExpiresAt) });
     return { message: `Batch ${batch.code} created.`, data };
   });
 export const reissueInviteA = async (batchId: string) =>
   admin(async (a) => {
-    const token = await reissueInvite(a, batchId);
-    return { message: "New link issued. Previous links and sessions were ended.", data: { link: `${siteUrl}/delivery/join#${token}` } };
+    await reissueInvite(a, batchId);
+    return "New link made. The old one no longer works.";
   });
 export const revokeBatchA = async (batchId: string, fd: FormData) => admin(async (a) => (await revokeBatch(a, batchId, str(fd, "reason") || "Revoked by admin"), "Access revoked; undelivered orders are back in the dispatch queue."));
 export const setDisabledA = async (userId: string, disabled: boolean) => admin(async (a) => void (await setUserDisabled(a, userId, disabled)));
@@ -489,7 +492,7 @@ export const saveSettingsA = async (fd: FormData) =>
       gstin: opt(fd, "gstin")?.toUpperCase(),
       fssaiLicence: opt(fd, "fssaiLicence"),
       grievance: { name: opt(fd, "grievanceName"), designation: opt(fd, "grievanceDesignation"), phone: opt(fd, "grievancePhone"), email: opt(fd, "grievanceEmail") },
-      upi: { vpa: opt(fd, "upiVpa"), payeeName: opt(fd, "upiPayee") },
+      upi: { vpa: opt(fd, "upiVpa"), payeeName: opt(fd, "upiPayee"), checkTime: opt(fd, "upiCheckTime") ?? DEFAULT_SETTINGS.upi.checkTime },
       delivery,
       service: { areasLabel: str(fd, "areasLabel") || "Pune and PCMC", pincodes: [...new Set(pins)].sort(), center: { lat, lng }, radiusKm },
       policy: { issueReportHours: str(fd, "issueReportHours") ? count(fd, "issueReportHours") : undefined, refundProcessingDays: str(fd, "refundProcessingDays") ? count(fd, "refundProcessingDays") : undefined },

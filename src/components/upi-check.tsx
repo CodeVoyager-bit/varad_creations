@@ -5,13 +5,14 @@ import { isLapsedUpi, isUnconfirmedUpi } from "@/lib/order-rules";
 import { signFileUrl } from "@/server/storage";
 import { ActionForm, Disclosure } from "./admin-ui";
 import { type PlainOrder, StatusBadges } from "./order-bits";
-import { Button, Field, fmtDate, Input, Textarea } from "./ui";
+import { Button, Field, fmtDate, fmtPhone, Input, Textarea } from "./ui";
 
 /** One tap for "this exact amount is in the account"; `reopen` for an order whose payment window had ended. */
 function MoneyReceived({ o, reopen, children, variant = "success" }: { o: PlainOrder; reopen?: boolean; children: React.ReactNode; variant?: "success" | "secondary" }) {
   const amount = rupees(o.pricing.totalPaise);
   return (
     <ActionForm
+      className="max-md:w-full"
       action={verifyPayment.bind(null, o._id)}
       confirm={
         o.status === "cancelled" && !reopen
@@ -22,7 +23,7 @@ function MoneyReceived({ o, reopen, children, variant = "success" }: { o: PlainO
       <input type="hidden" name="amount" value={(o.pricing.totalPaise / 100).toFixed(2)} />
       <input type="hidden" name="accept" value="on" />
       {reopen && <input type="hidden" name="reopen" value="on" />}
-      <Button size="sm" variant={variant}>
+      <Button size="sm" variant={variant} className="max-md:w-full">
         {children}
       </Button>
     </ActionForm>
@@ -38,14 +39,14 @@ export function UpiDecision({ o }: { o: PlainOrder }) {
       <div className="flex flex-wrap items-start gap-2">
         <MoneyReceived o={o}>{amount} received, confirm order</MoneyReceived>
         {checking && (
-          <Disclosure label="Not received" draft={`ask:${o._id}`}>
+          <Disclosure block label="Not received" draft={`ask:${o._id}`}>
             <ActionForm draft={`ask:${o._id}`} action={clarifyPayment.bind(null, o._id)} className="space-y-2">
               <Textarea name="message" aria-label="Message to the customer" required defaultValue={`We couldn't find ${amount} in our account. Please check in your UPI app that it was sent, and add the transaction ID (UTR) or a screenshot. If it didn't go through, please pay again here.`} />
               <Button size="sm">Ask the customer</Button>
             </ActionForm>
           </Disclosure>
         )}
-        <Disclosure label="Different amount or UTR" draft={`paid:${o._id}`} variant="ghost">
+        <Disclosure block label="Different amount or UTR" draft={`paid:${o._id}`} variant="ghost">
           <ActionForm draft={`paid:${o._id}`} action={verifyPayment.bind(null, o._id)} className="space-y-2">
             <input type="hidden" name="accept" value="on" />
             <Field label="Amount received (₹)" hint={o.pricing.roundOffPaise ? `Up to ${rupees(o.pricing.totalPaise + o.pricing.roundOffPaise)} is accepted, for a customer who rounded it.` : undefined}>
@@ -94,7 +95,7 @@ export function UpiRow({ o, sameAmount }: { o: PlainOrder; sameAmount?: boolean 
             <Link href={`/admin/orders/${o._id}`} className="font-semibold text-burgundy-700 hover:underline">
               #{o.number}
             </Link>{" "}
-            · {o.address.name} · {o.address.phone}
+            · {o.address.name} · {fmtPhone(o.address.phone)}
           </p>
           <p className="text-xs text-ink-500">
             {o.upi?.submittedAt ? `Says paid ${fmtDate(o.upi.submittedAt)}` : `Ordered ${fmtDate(o.createdAt)}, hasn’t said they paid`}

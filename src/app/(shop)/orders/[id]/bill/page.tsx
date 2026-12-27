@@ -25,5 +25,5 @@ async function Content({ params }: PageProps<"/orders/[id]/bill">) {
   const user = await requireUser(`/orders/${id}/bill`);
   const o = ObjectId.isValid(id) ? await C.orders.findOne({ _id: new ObjectId(id), userId: user.id }) : null;
   if (!o || o.status === "placed") notFound();
-  return <BillDoc o={plain(o)} s={await loadSettings()} />;
+  return <BillDoc o={plain(o)} s={await loadSettings()} back={`/orders/${id}`} />;
 }

@@ -102,7 +102,7 @@ We may update these terms. The version published on this page when you place an 
 - **Device location (optional)** — only if you tap “Use my location”. Your browser asks for permission first. We use the coordinates to suggest your address and check delivery coverage, and store them with that address only if you save it. You can remove the pin at any time.
 - **Orders** — items, prices, discounts, delivery fee, status and history, to fulfil orders, handle returns and refunds, and keep the records the law requires.
 - **Payment details** — your UPI transaction reference and, only if you choose to upload it, a payment screenshot, so we can match your payment. We never see or store your UPI PIN, bank account number or card details.
-- **Delivery records** — who delivered, when, failed-attempt reasons and how a cash-on-delivery amount was collected.
+- **Delivery records** — who delivered, when, failed-attempt reasons, how a cash-on-delivery amount was collected and, when the delivery partner takes one, a photo of the parcel at your door.
 - **Support messages** — what you tell us when you raise a request.
 - **Visits** — the pages you open, what you search for in the shop, your type of browser and device, and your approximate city, through Google Analytics, so we can see how people find us and which products they look for.
 - **Security logs** — IP address and basic request information, to prevent abuse (for example, limiting repeated sign-in or code requests).
@@ -123,7 +123,7 @@ We use no advertising cookies, and Google's advertising features are switched of
 ## How long we keep data
 - Your account and saved addresses: until you ask us to delete your account.
 - Order, payment, refund and delivery records: for at least one year, and longer where tax, accounting or consumer law requires.
-- Payment screenshots: deleted automatically 180 days after upload.
+- Payment screenshots and delivery photos: deleted automatically 180 days after upload.
 - Visit details in Google Analytics: 2 months, after which Google deletes them.
 - Security logs and rate-limit counters: short periods (minutes to days).
 

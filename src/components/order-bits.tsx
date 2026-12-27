@@ -5,7 +5,7 @@ import { isUnconfirmedUpi, ORDER_LABEL, orderTone, PAYMENT_LABEL, paymentTone, T
 import type { Jsonify } from "@/lib/db";
 import type { OrderDoc, OrderItem, OrderStatus, Pricing } from "@/lib/types";
 import { PackArt } from "./product-card";
-import { Badge, cx, fmtDate, Icon } from "./ui";
+import { Badge, cx, fmtDate, fmtPhone, Icon } from "./ui";
 
 export type PlainOrder = Jsonify<OrderDoc>;
 
@@ -35,8 +35,9 @@ export function OrderRow({ o }: { o: Pick<PlainOrder, "_id" | "number" | "status
         {o.items.length > 1 && <span className="absolute -bottom-1.5 -right-1.5 rounded-full bg-ink-900 px-1.5 text-[11px] font-bold leading-5 text-white">+{o.items.length - 1}</span>}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold">
-          #{o.number} · {rupees(o.pricing.totalPaise)}
+        <span className="flex justify-between gap-3 font-semibold">
+          <span>#{o.number}</span>
+          <span className="tabular-nums">{rupees(o.pricing.totalPaise)}</span>
         </span>
         <span className="block truncate text-sm text-ink-500">
           {fmtDate(o.createdAt)} · {o.items.map((i) => i.name).join(", ")}
@@ -44,8 +45,8 @@ export function OrderRow({ o }: { o: Pick<PlainOrder, "_id" | "number" | "status
         <span className="mt-2 block">
           <StatusBadges o={o} />
         </span>
+        {isUnconfirmedUpi(o) && o.paymentStatus === "awaiting_payment" && <span className="mt-2 block text-sm font-semibold text-burgundy-700">Tap to pay, or to tell us you’ve paid</span>}
       </span>
-      <Icon name="chevron" className="size-5 shrink-0 text-ink-300" />
     </Link>
   );
 }
@@ -59,7 +60,7 @@ export function ItemList({ items }: { items: Jsonify<OrderItem>[] }) {
           <span className="min-w-0 flex-1 text-sm">
             <span className="block truncate font-semibold">{i.name}</span>
             <span className="text-ink-500">
-              {i.brand} · {i.variantLabel} · {i.qty} × {rupees(i.unitPricePaise)}
+              {i.brand} · {i.variantLabel} · <span className="whitespace-nowrap">{i.qty} × {rupees(i.unitPricePaise)}</span>
             </span>
             {i.batches?.length ? <span className="block text-xs text-ink-500">Batch {i.batches.map((b) => `${b.batchNo} (${b.qty})`).join(", ")}</span> : null}
           </span>
@@ -151,7 +152,7 @@ export function Tracker({ o }: { o: PlainOrder }) {
 }
 
 export const addressLines = (a: PlainOrder["address"]) => [
-  `${a.name} · ${a.phone}`,
+  `${a.name} · ${fmtPhone(a.phone)}`,
   `${a.flat}, ${a.building}`,
   `${a.street}${a.landmark ? `, near ${a.landmark}` : ""}`,
   `${a.city} ${a.pincode}`,

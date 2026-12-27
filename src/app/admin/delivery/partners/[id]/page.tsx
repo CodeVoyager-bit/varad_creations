@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ObjectId } from "mongodb";
 import { listSize, Older } from "@/components/admin-list";
 import { CountHandover, Handovers, PartnerDeliveries, PartnerStats } from "@/components/partner-record";
-import { Badge, Card, fmtDate } from "@/components/ui";
+import { Badge, Card, fmtDate, fmtPhone } from "@/components/ui";
 import { C } from "@/lib/db";
 import { rupees } from "@/lib/money";
 import { requireAdmin } from "@/lib/session";
@@ -33,7 +33,7 @@ export default async function Partner({ params, searchParams }: PageProps<"/admi
             {u.name} {u.partnerType === "temporary" && <Badge tone="warn">temporary</Badge>} {u.disabled && <Badge tone="bad">paused</Badge>}
           </h1>
           <p className="text-sm text-ink-500">
-            {u.phoneNumber} · {r.outNow} out for delivery now
+            {fmtPhone(u.phoneNumber)} · {r.outNow} out for delivery now
           </p>
         </div>
         <a href={`tel:${u.phoneNumber}`} className="inline-flex h-11 items-center rounded-xl bg-white px-4 text-sm font-semibold ring-1 ring-black/10">
@@ -49,7 +49,7 @@ export default async function Partner({ params, searchParams }: PageProps<"/admi
           <>
             <ul className="divide-y divide-cream-100 text-sm">
               {held.map((o) => (
-                <li key={String(o._id)} className="flex justify-between gap-2 py-1.5">
+                <li key={String(o._id)} className="grid grid-cols-[1fr_1.4fr_auto] gap-2 py-1.5">
                   <Link href={`/admin/orders/${o._id}`} className="font-semibold text-burgundy-700 hover:underline">
                     #{o.number}
                   </Link>

@@ -7,8 +7,8 @@ import { C, client, db, ensureIndexes } from "@/lib/db";
 import { DEFAULT_SETTINGS } from "@/lib/settings-defaults";
 import { renderPolicy } from "@/lib/policy-render";
 import type { Actor } from "@/server/core";
-import { expireBatches, moveBatch, receiveStock } from "@/server/inventory";
-import { buildQuote, cancelOrder, confirmOrder, decideSubstitution, placeOrder, proposeSubstitution, reorderItems } from "@/server/orders";
+import { adjustStock, expireBatches, moveBatch, receiveStock } from "@/server/inventory";
+import { buildQuote, cancelOrder, confirmOrder, decideSubstitution, markReady, placeOrder, proposeSubstitution, reorderItems, rescheduleOrder, startPacking, withdrawSubstitution } from "@/server/orders";
 import { verifyUpiPayment } from "@/server/payments";
 import { processImage, readPrivateFile, readPublicImage, savePrivateFile, savePublicImage, signFileUrl, verifyFileSig } from "@/server/storage";
 import sharp from "sharp";
@@ -17,6 +17,7 @@ import { markRestockNotified, requestRestock, restockWaitlist } from "@/server/r
 import { moderateReview, publicName, submitReview } from "@/server/reviews";
 import { addTeamMember, setTeamRole, setUserDisabled } from "@/server/team";
 import { quickAddProduct } from "@/server/catalog-admin";
+import { toCsv } from "@/server/reports";
 
 const admin: Actor = { id: "admin1", role: "admin", name: "Admin" };
 let n = 0;
@@ -63,12 +64,55 @@ describe("substitution", () => {
     await decideSubstitution(s.actor, id, true);
     const after = await C.orders.findOne({ _id: o._id });
     expect(after!.items[0].variantId.toHexString()).toBe(small);
-    expect(after!.pricing.totalPaise).toBe(50000 + 5000 - 1); // ₹500 + ₹50 delivery (below ₹600), and the paisa this UPI order had off stays off
+    expect(after!.pricing.totalPaise).toBe(50000 - 1); // the free delivery it was ordered with stays, and so does the paisa this UPI order had off
     expect(after!.paymentStatus).toBe("refund_pending");
-    expect(after!.refundPendingPaise).toBe(80000 - 55000);
+    expect(after!.refundPendingPaise).toBe(80000 - 50000);
     expect(await C.variants.findOne({ _id: new ObjectId(big) })).toMatchObject({ available: 5, reserved: 0 });
     expect(await C.variants.findOne({ _id: new ObjectId(small) })).toMatchObject({ available: 3, reserved: 2 });
   });
+
+  it("an item the shop ran out of never makes the rest cost more: no new delivery fee, and the coupon stays", async () => {
+    const s = await setup(5);
+    const [big, small] = [await s.mk(65000), await s.mk(6000)];
+    await C.coupons.insertOne({ _id: new ObjectId(), code: "OVER700", type: "fixed", value: 10000, minSubtotalPaise: 70000, usageLimit: null, usedCount: 0, perCustomerLimit: null, eligibleProductIds: [], eligibleCategoryIds: [], eligibleBrandIds: [], firstOrderOnly: false, showOnStorefront: false, active: true, createdAt: new Date(), updatedAt: new Date() });
+    const o = await order(s, [{ variantId: big, qty: 1 }, { variantId: small, qty: 1 }], { couponCode: "OVER700" }); // 710 − 100, free delivery
+    const id = o._id.toHexString();
+    await verifyUpiPayment(admin, id, { amountPaise: o.pricing.totalPaise, accept: true });
+    await proposeSubstitution(admin, id, [{ index: 1, qty: 0 }]);
+    expect((await C.orders.findOne({ _id: o._id }))!.substitution!.pricing).toMatchObject({ discountPaise: 10000, deliveryFeePaise: 0, totalPaise: 55000 - 1, couponCode: "OVER700" });
+  });
+
+  it("a replacement that sold out meanwhile says so, and nothing changes", async () => {
+    const s = await setup(1);
+    const [a, b] = [await s.mk(70000), await s.mk(65000)];
+    const o = await order(s, [{ variantId: a, qty: 1 }]);
+    const id = o._id.toHexString();
+    await verifyUpiPayment(admin, id, { amountPaise: o.pricing.totalPaise, accept: true });
+    await proposeSubstitution(admin, id, [{ index: 0, variantId: b, qty: 1 }]);
+    await adjustStock(admin, { variantId: b, delta: -1, reason: "broken" });
+    await expect(decideSubstitution(s.actor, id, true)).rejects.toThrow(/replacement has just sold out/);
+    expect(await C.variants.findOne({ _id: new ObjectId(a) })).toMatchObject({ available: 0, reserved: 1 });
+
+    // no answer: the shop takes it back and packs what was ordered; a late "approve" changes nothing
+    await startPacking(admin, id);
+    await expect(markReady(admin, id)).rejects.toThrow(/Wait for the customer/);
+    await withdrawSubstitution(admin, id);
+    await expect(decideSubstitution(s.actor, id, true)).rejects.toThrow(/not found/i);
+    await markReady(admin, id);
+    expect((await C.orders.findOne({ _id: o._id }))!).toMatchObject({ status: "ready_for_dispatch", items: [{ variantId: new ObjectId(a) }] });
+  });
+});
+
+describe("spreadsheet export", () => {
+  it("gives India time, keeps numbers as numbers and disarms text that starts like a formula", () => {
+    expect(toCsv([[new Date("2026-11-30T19:35:00Z"), -5, "-5+1", "=HYPERLINK(1)", 'say "hi", ok']])).toBe(`2026-12-01 01:05,-5,'-5+1,'=HYPERLINK(1),"say ""hi"", ok"`);
+  });
+});
+
+it("a new delivery day can't be in the past", async () => {
+  const id = new ObjectId().toHexString();
+  await expect(rescheduleOrder(admin, id, new Date(Date.now() - 2 * 86400_000))).rejects.toThrow(/later day/);
+  await expect(rescheduleOrder(admin, id, new Date())).rejects.toThrow(/not found/); // today is fine; there is just no such order
 });
 
 describe("order again", () => {

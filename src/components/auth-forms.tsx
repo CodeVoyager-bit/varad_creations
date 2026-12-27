@@ -26,7 +26,7 @@ const MINUTES = 15;
 const e164 = (ten: string) => `+91${ten}`;
 
 /** `autoFocus` only when coming back to correct the number: on a first visit it would open the phone's keyboard. */
-function PhoneInput({ value, onChange, autoFocus }: { value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
+export function PhoneInput({ value, onChange, autoFocus }: { value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
   return (
     <Field label="Mobile number">
       <div className="flex">

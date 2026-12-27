@@ -8,9 +8,10 @@ import { rupees } from "@/lib/money";
 import { AddressForm, type SavedAddress } from "./address-form";
 import { BillSummary, FreeDeliveryBar, useQuote } from "./cart-view";
 import { cart, useHydrated } from "./cart-store";
-import { Button, ButtonLink, cx, EmptyState, Notice, Textarea } from "./ui";
+import { DeleteAddress } from "./delete-address";
+import { Button, ButtonLink, cx, EmptyState, fmtPhone, Notice, Textarea } from "./ui";
 
-export function CheckoutView({ addresses, user, windowHours, upiMinutes, upiReady, paused }: { addresses: SavedAddress[]; user: { name: string; phone?: string }; windowHours: number; upiMinutes: number; upiReady: boolean; paused: boolean }) {
+export function CheckoutView({ addresses, user, windowHours, upiMinutes, checkTime, upiReady, paused }: { addresses: SavedAddress[]; user: { name: string; phone?: string }; windowHours: number; upiMinutes: number; checkTime?: string; upiReady: boolean; paused: boolean }) {
   const router = useRouter();
   const { s, q, error, retry, pending: quoting } = useQuote();
   const usual = { addressId: addresses.find((a) => a.isDefault)?.id ?? addresses[0]?.id, method: upiReady ? ("upi" as const) : ("cod" as const), note: "" };
@@ -74,16 +75,32 @@ export function CheckoutView({ addresses, user, windowHours, upiMinutes, upiRead
           {!adding && (
             <div className="space-y-2">
               {addresses.map((a) => (
-                <label key={a.id} className={cx("flex cursor-pointer gap-3 rounded-xl border-2 p-3", a.id === addressId ? "border-burgundy-600 bg-burgundy-50/50" : "border-cream-200")}>
-                  <input type="radio" name="address" className="mt-1 accent-burgundy-600" checked={a.id === addressId} onChange={() => setAddressId(a.id)} />
-                  <span className="text-sm">
-                    <b>{a.label}</b> · {a.name}, {a.phone}
-                    <span className="block text-ink-700">
-                      {a.flat}, {a.building}, {a.street}
-                      {a.landmark ? `, near ${a.landmark}` : ""}, {a.city} {a.pincode}
+                <div key={a.id} className={cx("flex flex-wrap items-start rounded-xl border-2", a.id === addressId ? "border-burgundy-600 bg-burgundy-50/50" : "border-cream-200")}>
+                  <label className="flex min-w-0 flex-1 cursor-pointer gap-3 p-3 pr-1">
+                    <input type="radio" name="address" className="mt-1 shrink-0 accent-burgundy-600" checked={a.id === addressId} onChange={() => setAddressId(a.id)} />
+                    <span className="min-w-0 break-words text-sm">
+                      <b className="block text-base">{a.label}</b>
+                      <span className="block text-ink-700">
+                        {a.flat}, {a.building}, {a.street}
+                        {a.landmark ? `, near ${a.landmark}` : ""}, {a.city} {a.pincode}
+                      </span>
+                      <span className="block text-ink-500">
+                        {a.name} · <span className="whitespace-nowrap">{fmtPhone(a.phone)}</span>
+                      </span>
                     </span>
-                  </span>
-                </label>
+                  </label>
+                  <DeleteAddress
+                    a={a}
+                    iconOnly
+                    className="m-1"
+                    onDeleted={() => {
+                      const left = addresses.filter((x) => x.id !== a.id);
+                      if (a.id === addressId) setAddressId(left[0]?.id);
+                      if (!left.length) setAdding(true);
+                      router.refresh();
+                    }}
+                  />
+                </div>
               ))}
               <Button variant="ghost" size="sm" onClick={() => setAdding(true)}>
                 + Add a new address
@@ -112,9 +129,20 @@ export function CheckoutView({ addresses, user, windowHours, upiMinutes, upiRead
               <input type="radio" name="pay" className="mt-1 accent-burgundy-600" checked={method === "upi"} onChange={() => setMethod("upi")} />
               <span className="text-sm">
                 <b>UPI</b> (Google Pay, PhonePe, Paytm or any other)
-                <span className="block text-ink-500">
-                  Next, choose your app and pay within {upiMinutes} minutes. We check the payment ourselves, then confirm your order. We take a few paise off your total so we can tell which payment is yours.
-                </span>
+                <span className="block text-ink-500">We take a few paise off your total so we can tell which payment is yours.</span>
+                {method === "upi" && (
+                  <span className="mt-2 block space-y-1 text-ink-900">
+                    <span className="block">
+                      <b>1.</b> Pay in your UPI app within {upiMinutes} minutes.
+                    </span>
+                    <span className="block">
+                      <b>2.</b> Come back here and tap <b>“I’ve paid”</b>.
+                    </span>
+                    <span className="block">
+                      <b>3.</b> We check it and confirm your order. This usually takes {checkTime}.
+                    </span>
+                  </span>
+                )}
               </span>
             </label>
             )}
@@ -176,7 +204,7 @@ export function CheckoutView({ addresses, user, windowHours, upiMinutes, upiRead
           )}
           {err && <Notice tone="bad">{err}</Notice>}
           <Button size="lg" block onClick={place} disabled={paused || placing || quoting || !q || !addressId || adding || !!issues}>
-            {paused ? "Not taking orders right now" : placing ? (method === "upi" ? "Opening payment…" : "Placing order…") : `${method === "upi" ? "Continue to pay" : "Place order"}${q ? ` · ${rupees(q.quote.totalPaise)}` : ""}`}
+            {paused ? "Not taking orders right now" : adding || !addressId ? "Save your address to continue" : placing ? (method === "upi" ? "Opening payment…" : "Placing order…") : `${method === "upi" ? "Continue to pay" : "Place order"}${q ? ` · ${rupees(q.quote.totalPaise)}` : ""}`}
           </Button>
         </div>
       </aside>

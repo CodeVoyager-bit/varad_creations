@@ -162,8 +162,10 @@ export async function videoResponse(name: string, range: string | null) {
 
 const bucket = () => new GridFSBucket(db, { bucketName: "private_files" });
 
-export async function savePrivateFile(file: File, meta: { ownerId: string; orderId: string; kind: "payment_proof" }) {
-  const { buf, contentType } = await readImage(file);
+export async function savePrivateFile(file: File, meta: { ownerId: string; orderId: string; kind: "payment_proof" | "delivery_photo" }) {
+  let { buf, contentType } = await readImage(file);
+  // upright, and without the place and time a phone writes into its photos
+  if (meta.kind === "delivery_photo") [buf, contentType] = [await processImage(buf, "site"), "image/webp"];
   const id = new ObjectId();
   await new Promise<void>((resolve, reject) => {
     const up = bucket().openUploadStreamWithId(id, `${meta.kind}-${meta.orderId}`, { metadata: { ...meta, contentType } });
@@ -180,7 +182,7 @@ export async function readPrivateFile(id: string) {
   if (!f) return null;
   const chunks: Buffer[] = [];
   for await (const c of bucket().openDownloadStream(oid)) chunks.push(c as Buffer);
-  return { buf: Buffer.concat(chunks), contentType: f.metadata?.contentType as string, ownerId: f.metadata?.ownerId as string };
+  return { buf: Buffer.concat(chunks), contentType: f.metadata?.contentType as string, ownerId: f.metadata?.ownerId as string, kind: f.metadata?.kind as string };
 }
 
 const key = () => {
@@ -195,6 +197,11 @@ export function signFileUrl(id: string, ttlSeconds = 600) {
   const sig = createHmac("sha256", key()).update(`${id}.${exp}`).digest("base64url");
   return `/api/files/${id}?exp=${exp}&sig=${sig}`;
 }
+
+/** The daily clean-up deletes private files this old: stated in the privacy policy. */
+export const PRIVATE_FILE_DAYS = 180;
+/** A link to a delivery photo, or null when there is none (any more). */
+export const deliveryPhoto = (id?: ObjectId | string, at?: Date | string) => (id && at && Date.now() - new Date(at).getTime() < PRIVATE_FILE_DAYS * 86400_000 ? signFileUrl(String(id)) : null);
 
 export function verifyFileSig(id: string, exp: string, sig: string) {
   if (!/^\d+$/.test(exp) || Number(exp) < Date.now() / 1000) return false;

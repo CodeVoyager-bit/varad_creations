@@ -66,7 +66,7 @@ scripts             seed, admin bootstrap, indexes, logo and app-icon files (dra
 
 **Partner accountability** (`src/server/partner-cash.ts`): cash collected at the door stays on the partner's name. They tap "I'm handing over ₹X" in their app, an admin counts it and enters the amount, and only then are those orders settled. A difference needs a note and stays open on the partner's record until an admin writes how it was settled. Each partner's page (Admin → Delivery) also shows deliveries, missed attempts and parcels given without the customer's code. What an admin closes on a partner's behalf still counts as that partner's.
 
-**Delivery partners:** permanent partners sign in normally. Temporary partners get a single-use, 2-hour invite link (token hashed at rest, carried in the URL fragment) that creates a Better Auth session limited to one batch; access ends when the batch completes, is revoked, or times out, and admin can reissue after re-verifying the partner.
+**Delivery partners:** permanent partners sign in normally. Temporary partners get an invite link (token hashed at rest, carried in the URL fragment) that works until the batch completes, is revoked, or its access time ends. Whoever opens it types their mobile number: the partner’s own opens the deliveries, on one phone at a time; another number takes them over under that person’s name. Once the parcels are picked up, only a new link from the admin can move them. The Better Auth session it creates is limited to that one batch.
 
 ## Verification status
 

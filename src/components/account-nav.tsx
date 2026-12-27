@@ -14,18 +14,18 @@ export async function leave(to = "/") {
 }
 
 const MENU = [
-  { href: "/orders", label: "My orders", hint: "Track or buy again", icon: "box", tint: "bg-burgundy-50 text-burgundy-600" },
-  { href: "/saved", label: "Saved items", hint: "Snacks you liked", icon: "heart", tint: "bg-saffron-50 text-saffron-700" },
-  { href: "/account/addresses", label: "Addresses", hint: "Where we deliver", icon: "pin", tint: "bg-leaf-50 text-leaf-600" },
-  { href: "/account/help", label: "Help & privacy", hint: "Ask us anything", icon: "phone", tint: "bg-info-50 text-info-700" },
+  { href: "/orders", label: "My orders", tile: "Orders", icon: "box", tint: "bg-burgundy-50 text-burgundy-600" },
+  { href: "/saved", label: "Saved items", tile: "Saved", icon: "heart", tint: "bg-saffron-50 text-saffron-700" },
+  { href: "/account/addresses", label: "Addresses", hint: "Add, change or delete", icon: "pin", tint: "bg-leaf-50 text-leaf-600" },
+  { href: "/account/help", label: "Help & privacy", tile: "Help", icon: "phone", tint: "bg-info-50 text-info-700" },
   { href: "/account/settings", label: "Settings", hint: "Name, password, notifications", icon: "settings", tint: "bg-cream-200 text-ink-700" },
 ] as const;
 
 const well = "grid size-10 shrink-0 place-items-center rounded-xl";
 const row = "flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 py-2 text-left font-semibold active:bg-cream-100";
 
-/** The account menu: a side list on computers and, with `hub`, large tiles on the phone's account page. */
-export function AccountNav({ hub }: { hub?: boolean }) {
+/** The account menu: a side list on computers and, with `hub`, the phone's account page: three tiles, then a list. */
+export function AccountNav({ hub }: { hub?: { address?: string | null } }) {
   const path = usePathname();
   const [leaving, start] = useTransition();
   const out = { type: "button" as const, disabled: leaving, onClick: () => start(() => leave()) };
@@ -33,31 +33,30 @@ export function AccountNav({ hub }: { hub?: boolean }) {
   if (hub)
     return (
       <nav aria-label="My account" className="space-y-3">
-        <ul className="grid grid-cols-2 gap-3">
-          {MENU.slice(0, 4).map((m) => (
+        <ul className="grid grid-cols-3 gap-3">
+          {MENU.filter((m) => "tile" in m).map((m) => (
             <li key={m.href}>
-              <Link href={m.href} className="block h-full rounded-2xl bg-white p-4 shadow-[var(--shadow-card)] transition-transform active:scale-[0.98]">
+              <Link href={m.href} className="flex h-full flex-col items-center gap-2 rounded-2xl bg-white px-1 py-4 text-center text-sm font-semibold shadow-[var(--shadow-card)] transition-transform active:scale-[0.98]">
                 <span className={cx(well, m.tint)}>
                   <Icon name={m.icon} />
                 </span>
-                <span className="mt-3 block font-semibold">{m.label}</span>
-                <span className="block text-xs text-ink-500">{m.hint}</span>
+                {m.tile}
               </Link>
             </li>
           ))}
         </ul>
         <ul className="divide-y divide-cream-200 overflow-hidden rounded-2xl bg-white shadow-[var(--shadow-card)]">
-          {MENU.slice(4).map((m) => (
+          {MENU.filter((m) => "hint" in m).map((m) => (
             <li key={m.href}>
               <Link href={m.href} className={row}>
                 <span className={cx(well, m.tint)}>
                   <Icon name={m.icon} />
                 </span>
-                <span className="flex-1">
+                <span className="min-w-0 flex-1">
                   {m.label}
-                  <span className="block text-xs font-normal text-ink-500">{m.hint}</span>
+                  <span className="block truncate text-[13px] font-normal text-ink-500">{(m.href === "/account/addresses" && hub.address) || m.hint}</span>
                 </span>
-                <Icon name="chevron" className="size-5 text-ink-300" />
+                <Icon name="chevron" className="size-5 shrink-0 text-ink-300" />
               </Link>
             </li>
           ))}

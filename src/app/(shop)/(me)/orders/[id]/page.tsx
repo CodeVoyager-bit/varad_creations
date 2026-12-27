@@ -6,7 +6,7 @@ import { ObjectId } from "mongodb";
 import { addressLines, Bill, ItemList, StatusBadges, Tracker } from "@/components/order-bits";
 import { CancelOrder, Countdown, PaymentForm, SubstitutionDecision, SupportForm } from "@/components/order-customer";
 import { UpiPay } from "@/components/upi-pay";
-import { Badge, ButtonLink, Card, fmtDate, Notice, PageLoading } from "@/components/ui";
+import { Badge, ButtonLink, Card, fmtDate, Icon, Notice, PageLoading } from "@/components/ui";
 import { C, plain } from "@/lib/db";
 import { rupees } from "@/lib/money";
 import { CUSTOMER_CANCELLABLE, isLapsedUpi, isUnconfirmedUpi } from "@/lib/order-rules";
@@ -18,6 +18,7 @@ import { RateItems } from "@/components/reviews";
 import { AutoRefresh, ReorderButton } from "@/components/shopper-extras";
 import { PushSwitch } from "@/components/push-switch";
 import { pushPublicKey } from "@/server/push";
+import { deliveryPhoto } from "@/server/storage";
 
 export const metadata: Metadata = { title: "Order details", robots: { index: false } };
 
@@ -31,7 +32,7 @@ export default function OrderPage(props: PageProps<"/orders/[id]">) {
 
 async function OrderDetail({ params, searchParams }: PageProps<"/orders/[id]">) {
   const { id } = await params;
-  const { placed: justPlaced, noapp } = await searchParams;
+  const { placed: justPlaced } = await searchParams;
   const placed = justPlaced === "1";
   const user = await requireUser(`/orders/${id}`);
   if (!ObjectId.isValid(id)) notFound();
@@ -53,6 +54,12 @@ async function OrderDetail({ params, searchParams }: PageProps<"/orders/[id]">) 
   // the badges say the same: placed only once the money has been seen
   const needsPayment = isUnconfirmedUpi(o) && o.paymentStatus === "awaiting_payment";
   const checking = isUnconfirmedUpi(o) && !needsPayment;
+  // paid too late, or so they say: the order is cancelled, but the money may still have come
+  const checkingLate = isLapsedUpi(o) && o.paymentStatus === "verification_pending";
+  const clarified = needsPayment ? o.upi?.clarification : undefined;
+  // what approving the shop's suggestion would give back
+  const back = o.amountReceivedPaise - o.refundedPaise - o.refundPendingPaise - (o.substitution?.pricing.totalPaise ?? 0);
+  const gone = o.items.filter((i) => !o.substitution?.items.some((x) => x.variantId === i.variantId));
   let pay: React.ReactNode = null;
   if ((needsPayment || checking) && s.upi.vpa && s.upi.payeeName) {
     const link = upiLink({ vpa: s.upi.vpa, payee: s.upi.payeeName, amountPaise: o.pricing.totalPaise, orderNumber: o.number });
@@ -65,27 +72,110 @@ async function OrderDetail({ params, searchParams }: PageProps<"/orders/[id]">) 
         note={`Order ${o.number}`}
         link={link}
         qr={await upiQrPng(link)}
-        missingApp={typeof noapp === "string" ? noapp : undefined}
-        claimed={checking}
-        clarified={!!o.upi?.clarification}
-        existingRef={o.upi?.reference}
+        checkTime={s.upi.checkTime}
+        payOnly={checking || !!clarified}
       />
     );
   }
 
+  const photo = o.status === "delivered" ? deliveryPhoto(o.delivery.photoFileId, o.delivery.deliveredAt) : null;
+  const push = pushKey && !["delivered", "cancelled"].includes(o.status) && <PushSwitch quiet pushKey={pushKey} />;
+  const noUpi = (
+    <Notice tone="bad" title="UPI payment isn't available right now">
+      Please call {s.phone} — the shop will help you complete this order.
+    </Notice>
+  );
+
   return (
     <div className="space-y-4">
-      <Link href="/orders" className="text-sm font-semibold text-burgundy-700">
+      <Link href="/orders" className="mb-0 flex min-h-11 w-fit items-center text-sm font-semibold text-burgundy-700">
         ← All orders
       </Link>
-      {/* only while still true: not after paying, confirming or cancelling */}
-      {placed && o.status === "placed" && (o.paymentMethod === "cod" || o.paymentStatus === "awaiting_payment") && (
-        <Notice tone={o.paymentMethod === "upi" ? "warn" : "good"} title={o.paymentMethod === "upi" ? "One step left: pay for your order" : "Order placed"}>
-          {o.paymentMethod === "upi"
-            ? "We’ve kept your items aside. Pay below, then tap “I’ve paid”. We check the payment and confirm your order."
-            : "The shop will confirm your order shortly. Pay on delivery."}
+      {/* only while still true: not after confirming or cancelling */}
+      {placed && o.status === "placed" && o.paymentMethod === "cod" && (
+        <Notice tone="good" title="Order placed">
+          The shop will confirm your order shortly. Pay on delivery.
         </Notice>
       )}
+
+      {needsPayment && (
+        <Card className="space-y-4 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <h2 id="pay-status" tabIndex={-1} className="font-display text-2xl font-semibold outline-none">
+              {clarified ? "We couldn’t find your payment" : "Pay to place your order"}
+            </h2>
+            {o.paymentDeadline && <Countdown until={o.paymentDeadline} />}
+          </div>
+          {clarified && (
+            <>
+              <Notice tone="warn" title="Message from the shop">
+                {clarified}
+              </Notice>
+              <PaymentForm orderId={o._id} label={`I’ve paid ${rupees(o.pricing.totalPaise)}`} proof="optional" existingRef={o.upi?.reference} />
+            </>
+          )}
+          {!pay ? noUpi : clarified ? <PayLater label="Not paid yet? Pay now">{pay}</PayLater> : pay}
+        </Card>
+      )}
+
+      {(checking || checkingLate) && (
+        <Card className="overflow-hidden">
+          <div className="space-y-2 bg-saffron-100 px-4 py-6 text-center">
+            <span className="mx-auto grid size-14 place-items-center rounded-full bg-saffron-400 text-ink-900">
+              <Icon name="clock" className="size-8" />
+            </span>
+            <h2 id="pay-status" tabIndex={-1} className="font-display text-[1.75rem] font-bold leading-tight text-balance text-ink-900 outline-none">
+              We’re checking your payment
+            </h2>
+            <p className="text-ink-900">
+              Thank you for telling us you paid <b className="whitespace-nowrap">{rupees(o.pricing.totalPaise)}</b>.<br />
+              <b>{checking ? "Your order isn’t confirmed yet." : "The time to pay had run out, so this order is cancelled for now."}</b>
+            </p>
+          </div>
+          <div className="space-y-4 p-4">
+            <div className="rounded-xl border-2 border-saffron-400 px-4 py-3">
+              <p className="text-sm font-semibold text-ink-700">How long does it take?</p>
+              <p className="text-xl font-semibold text-balance text-ink-900">Usually {s.upi.checkTime}</p>
+              <p className="mt-1 text-sm text-ink-700">It isn’t instant: a person at the shop looks for your payment in our account{s.openingHours ? ` during shop hours (${s.openingHours})` : ""}.</p>
+            </div>
+            <ul className="space-y-2">
+              {[
+                "You don’t need to pay again.",
+                checking ? "This page will say “Confirmed” once we have found your payment. You’ll always find it under Orders." : "If the money reached us, we’ll bring your order back, or refund you if the items are gone.",
+                ...(checking ? [`We deliver within ${s.delivery.windowHours} hours after that.`] : []),
+              ].map((line) => (
+                <li key={line} className="flex gap-2">
+                  <Icon name="check" className="mt-0.5 size-5 shrink-0 text-leaf-600" /> {line}
+                </li>
+              ))}
+            </ul>
+            {o.upi?.proofFileId || o.upi?.reference ? (
+              <p className="rounded-xl bg-leaf-50 px-4 py-3 font-semibold break-words text-leaf-700">{o.upi.reference ? `We have your transaction ID: ${o.upi.reference}` : "We have your screenshot."}</p>
+            ) : (
+              <div className="border-t border-cream-200 pt-4">
+                <PaymentForm orderId={o._id} label="Send to the shop" proof="only" variant="secondary" />
+              </div>
+            )}
+            <p className="text-sm text-ink-700">
+              Taking longer? Call{" "}
+              <a href={`tel:${s.phone.replace(/\s/g, "")}`} className="inline-flex min-h-11 items-center font-semibold whitespace-nowrap text-burgundy-700">
+                {s.phone}
+              </a>
+            </p>
+            {checking && (pay ? <PayLater label="Didn’t finish paying? Pay now">{pay}</PayLater> : noUpi)}
+          </div>
+        </Card>
+      )}
+      {checking && push}
+
+      {isLapsedUpi(o) && !checkingLate && (
+        <Card className="space-y-3 p-4">
+          <h2 className="font-display text-2xl font-semibold">Did you already pay?</h2>
+          <p className="text-ink-700">The time to pay ran out, so this order was cancelled. If you had paid {rupees(o.pricing.totalPaise)}, tell us. We’ll check, then bring your order back or refund you. Please don’t pay now.</p>
+          <PaymentForm orderId={o._id} label={`Yes, I paid ${rupees(o.pricing.totalPaise)}`} proof="optional" />
+        </Card>
+      )}
+
       <Card className="p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
@@ -115,48 +205,12 @@ async function OrderDetail({ params, searchParams }: PageProps<"/orders/[id]">) 
         <Card className="flex items-center justify-between gap-4 border-2 border-leaf-600/40 p-4">
           <div>
             <h2 className="font-semibold">Your delivery code</h2>
-            <p className="text-sm text-ink-500">Give it to our delivery partner once you have your parcel.</p>
+            <p className="text-sm text-ink-500">Give it to our delivery partner once you have your parcel.{o.delivery.codeSentAt && ` We also sent it to the phone ending ${o.address.phone.slice(-4)}, by WhatsApp or SMS from MiniMoth.`}</p>
           </div>
-          <b className="font-mono text-3xl tracking-[0.15em] text-leaf-700">{o.delivery.code}</b>
+          <b className="font-mono text-2xl tracking-[0.1em] text-leaf-700">{o.delivery.code}</b>
         </Card>
       )}
 
-      {(needsPayment || checking) && (
-        <Card className="space-y-4 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold">{checking ? "We’re checking your payment" : "Pay by UPI"}</h2>
-            {needsPayment && o.paymentDeadline && <Countdown until={o.paymentDeadline} />}
-          </div>
-          {o.upi?.clarification && <Notice tone="warn" title="Message from the shop">{o.upi.clarification}</Notice>}
-          {checking && (
-            <>
-              <p className="text-sm text-ink-700">
-                Your order isn’t confirmed yet. We look for {rupees(o.pricing.totalPaise)} in our account ourselves and confirm the order as soon as we see it{s.openingHours ? `, during shop hours (${s.openingHours})` : ""}. You don’t need to pay again.
-              </p>
-              {o.upi?.proofFileId && <p className="text-sm text-leaf-700">We have your screenshot.</p>}
-              {o.upi?.reference ? (
-                <p className="text-sm">
-                  Your transaction ID: <b className="break-all">{o.upi.reference}</b>
-                </p>
-              ) : (
-                <PaymentForm orderId={o._id} label="Send to the shop" quiet addOnly />
-              )}
-            </>
-          )}
-          {!pay ? (
-            <Notice tone="bad" title="UPI payment isn't available right now">
-              Please call {s.phone} — the shop will help you complete this order.
-            </Notice>
-          ) : checking ? (
-            <details>
-              <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-burgundy-700">Didn’t finish paying? Pay now</summary>
-              <div className="pt-2">{pay}</div>
-            </details>
-          ) : (
-            pay
-          )}
-        </Card>
-      )}
       {o.paymentMethod === "cod" && o.paymentStatus === "cod_due" && o.status !== "cancelled" && (
         <Notice tone="info">Pay {rupees(o.pricing.totalPaise)} on delivery, in cash or by UPI to our delivery partner.</Notice>
       )}
@@ -166,28 +220,14 @@ async function OrderDetail({ params, searchParams }: PageProps<"/orders/[id]">) 
           {o.refundedPaise > 0 && <>{rupees(o.refundedPaise)} has been refunded.</>}
         </Notice>
       )}
-      {isLapsedUpi(o) &&
-        (o.paymentStatus === "verification_pending" ? (
-          <Notice tone="info" title="We’re checking your payment">
-            If {rupees(o.pricing.totalPaise)} reached us, we’ll bring your order back, or refund you if the items are gone.
-          </Notice>
-        ) : (
-          <Card className="space-y-3 p-4">
-            <h2 className="font-semibold">Did you already pay?</h2>
-            <p className="text-sm text-ink-700">The time to pay ran out, so this order was cancelled. If you had paid {rupees(o.pricing.totalPaise)}, tell us. We’ll check, then bring your order back or refund you. Please don’t pay now.</p>
-            <PaymentForm orderId={o._id} label={`Yes, I paid ${rupees(o.pricing.totalPaise)}`} quiet />
-          </Card>
-        ))}
-
       {o.substitution?.status === "pending" && (
         <Card className="space-y-3 border-2 border-saffron-400 p-4">
           <h2 className="font-semibold">The shop suggests a change to your order</h2>
           {o.substitution.note && <p className="text-sm text-ink-700">{o.substitution.note}</p>}
+          {gone.length > 0 && <p className="text-sm">Not available: {gone.map((i) => `${i.name} (${i.variantLabel})`).join(", ")}. Your order would be:</p>}
           <ItemList items={o.substitution.items} />
           <Bill p={o.substitution.pricing} />
-          {o.paymentMethod === "upi" && o.amountReceivedPaise > o.substitution.pricing.totalPaise && (
-            <p className="text-sm text-leaf-700">If you approve, {rupees(o.amountReceivedPaise - o.refundedPaise - o.refundPendingPaise - o.substitution.pricing.totalPaise)} will be refunded to you.</p>
-          )}
+          {o.paymentMethod === "upi" && back > 0 && <p className="text-sm text-leaf-700">If you approve, {rupees(back)} will be refunded to you.</p>}
           <SubstitutionDecision orderId={o._id} />
         </Card>
       )}
@@ -197,7 +237,17 @@ async function OrderDetail({ params, searchParams }: PageProps<"/orders/[id]">) 
         <Tracker o={o} />
         {!["delivered", "cancelled"].includes(o.status) && <AutoRefresh />}
       </Card>
-      {pushKey && !["delivered", "cancelled"].includes(o.status) && <PushSwitch quiet pushKey={pushKey} />}
+      {!checking && push}
+
+      {photo && (
+        <Card className="p-4">
+          <h2 className="mb-2 font-semibold">Photo of your delivery</h2>
+          <a href={photo} target="_blank" rel="noopener" className="block">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a private file behind a short-lived link: the image optimiser can't fetch it */}
+            <img src={photo} alt="Your parcel as our delivery partner handed it over" className="max-h-96 rounded-xl" />
+          </a>
+        </Card>
+      )}
 
       {rateable.length > 0 && (
         <Card className="p-4">
@@ -253,5 +303,14 @@ async function OrderDetail({ params, searchParams }: PageProps<"/orders/[id]">) 
         </p>
       </Card>
     </div>
+  );
+}
+
+function PayLater({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <details className="border-t border-cream-200 pt-2">
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-burgundy-700">{label}</summary>
+      <div className="pt-2">{children}</div>
+    </details>
   );
 }

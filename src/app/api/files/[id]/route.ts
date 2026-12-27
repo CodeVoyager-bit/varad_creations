@@ -4,7 +4,7 @@ import { getSession } from "@/lib/session";
 import { audit } from "@/server/core";
 import { readPrivateFile, verifyFileSig } from "@/server/storage";
 
-/** Payment evidence: needs a valid short-lived signature AND an admin session (or the uploader). */
+/** Payment screenshots and delivery photos: needs a valid short-lived signature AND an admin session (or the customer it belongs to). */
 export async function GET(req: Request, { params }: RouteContext<"/api/files/[id]">) {
   await connection();
   const { id } = await params;
@@ -17,7 +17,7 @@ export async function GET(req: Request, { params }: RouteContext<"/api/files/[id
   if (!f) return deny();
   const isAdmin = session.user.role === "admin";
   if (!isAdmin && f.ownerId !== session.user.id) return deny();
-  if (isAdmin) await audit({ id: session.user.id, role: "admin", name: session.user.name }, "file.view", "payment_proof", id);
+  if (isAdmin && f.kind === "payment_proof") await audit({ id: session.user.id, role: "admin", name: session.user.name }, "file.view", "payment_proof", id);
   return new Response(new Uint8Array(f.buf), {
     headers: {
       "Content-Type": f.contentType,

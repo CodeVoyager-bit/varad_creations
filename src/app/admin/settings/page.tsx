@@ -4,7 +4,7 @@ import { ImagePicker } from "@/components/image-picker";
 import { Button, Card, Field, Input, Notice, Textarea } from "@/components/ui";
 import { requireAdmin } from "@/lib/session";
 import { launchGaps, pauseNotice } from "@/lib/settings-defaults";
-import { otpMode } from "@/server/otp";
+import { canSendCodes, otpMode } from "@/server/otp";
 import { loadSettings } from "@/server/settings";
 
 export const metadata = { title: "Settings" };
@@ -17,6 +17,7 @@ export default async function Settings() {
   const gaps = launchGaps(s);
   const integrations: [string, boolean, string][] = [
     ["OTP (MiniMoth)", otpMode === "minimoth", otpMode === "dev-console" ? "development: codes printed in server log" : otpMode === "unconfigured" ? "MINIMOTH_API_KEY missing — registration & password reset are disabled" : "configured"],
+    ["Delivery code by WhatsApp or SMS", canSendCodes(), process.env.MINIMOTH_HOOK_URL && process.env.MINIMOTH_HOOK_TOKEN ? "configured: sent when the partner picks up the parcels" : canSendCodes() ? "development: codes printed in server log" : "MINIMOTH_HOOK_URL and MINIMOTH_HOOK_TOKEN missing — customers see the code only on their order page"],
     ["Image storage", true, process.env.UPLOADS_DIR ? "on this server" : "development: saved to public/uploads"],
     ["Address lookup", true, process.env.GEOCODER_URL ? `custom: ${new URL(process.env.GEOCODER_URL).host}` : "public OpenStreetMap Nominatim (low volume only)"],
     ["Scheduled jobs", !!process.env.CRON_SECRET, process.env.CRON_SECRET ? "CRON_SECRET set" : "CRON_SECRET missing — cron endpoint refuses requests"],
@@ -139,6 +140,9 @@ export default async function Settings() {
           </Field>
           <Field label="Payee name (as shown in UPI apps)">
             <Input name="upiPayee" defaultValue={s.upi.payeeName} />
+          </Field>
+          <Field label="How long you take to check a payment" className="sm:col-span-2" hint="Customers read this after paying: “Checking usually takes …”. If you need days, raise “Hold while verifying UPI” below too, or the items may be sold to someone else.">
+            <Input name="upiCheckTime" maxLength={60} defaultValue={s.upi.checkTime} />
           </Field>
         </Card>
         <Card className="grid gap-3 p-4 sm:grid-cols-3">

@@ -30,6 +30,7 @@ Coolify → `varad-shop` → Environment Variables; press **Redeploy** after a c
 | `MONGODB_URI`, `BETTER_AUTH_SECRET`, `NEXT_PUBLIC_SITE_URL` | Yes: pages are prepared from the live catalogue during the build |
 | `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` (`openssl rand -base64 32`) | Yes: keeps open tabs working across a deploy |
 | `MINIMOTH_API_KEY`, `CRON_SECRET`, `UPLOADS_DIR=/uploads` | No |
+| `MINIMOTH_HOOK_URL`, `MINIMOTH_HOOK_TOKEN` (delivery codes by WhatsApp or SMS; without them customers see the code on their order page only) | No |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (optional, new-order notifications; make a pair with `npx tsx scripts/push-keys.ts` in the app's Terminal) | No. New values mean every device has to turn notifications on again |
 | `NEXT_PUBLIC_GA_ID` (optional, Google Analytics `G-…`) | Yes. Only once the published privacy policy mentions Google Analytics |
 
@@ -68,7 +69,7 @@ Coolify → `varad-shop` → Scheduled Tasks runs `node scripts/maintenance.mjs`
 - Private responses send `Cache-Control: private, no-store`; the service worker caches only the offline page.
 - Content-Security-Policy (`next.config.ts`) allows only the shop itself and Google Analytics. Another third-party script needs its address added there. Inline scripts are allowed, because nonces would force every page dynamic.
 - Customers can delete their own account (My account → Settings → Delete my account, password needed). Orders and bills are kept; it is refused while an order, payment check or refund is open.
-- Parcels are handed over against a 4-digit code only the customer and admins see. A partner can deliver without it only by writing who took the parcel; admins see that on the order.
+- Parcels are handed over against a 6-digit code only the customer and admins see. It is on the order page, and goes to the phone on the order by WhatsApp or SMS when the partner picks the parcels up (needs `MINIMOTH_HOOK_URL` and `MINIMOTH_HOOK_TOKEN`). The partner can add a photo; the customer and admins see it, and it is deleted after 180 days. A partner can deliver without it only by writing who took the parcel; admins see that on the order.
 
 ## 7. Backups & recovery
 

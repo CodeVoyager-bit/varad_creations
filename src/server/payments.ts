@@ -13,7 +13,8 @@ async function setPayment(o: OrderDoc, to: PaymentStatus, set: Record<string, un
   if (!canMovePayment(o.paymentStatus, to)) throw new AppError(`Payment cannot move from "${PAYMENT_LABEL[o.paymentStatus]}" to "${PAYMENT_LABEL[to]}".`);
   const now = new Date();
   const r = await C.orders.updateOne(
-    { _id: o._id, paymentStatus: o.paymentStatus },
+    // the pending refund too: a refund can grow while its status stays the same
+    { _id: o._id, paymentStatus: o.paymentStatus, refundPendingPaise: o.refundPendingPaise },
     { $set: { paymentStatus: to, updatedAt: now, ...set }, $push: { timeline: { at: now, event, by: actor.name ?? actor.role } } },
     { session: s },
   );
@@ -47,13 +48,15 @@ export async function submitUpiReference(actor: Actor, id: string, i: { referenc
   const hold = addHours(now, settings.delivery.verificationHoldHours);
   const set: Record<string, unknown> = {
     ...(ref ? { "upi.reference": ref } : {}),
-    "upi.submittedAt": now,
+    // adding a transaction ID later doesn't move the time they said they paid
+    ...(o.paymentStatus === "verification_pending" ? {} : { "upi.submittedAt": now }),
     "upi.clarification": null,
     ...(i.proofFileId ? { "upi.proofFileId": new ObjectId(i.proofFileId) } : {}),
     ...(late ? { exception: `The payment window ended and the order was cancelled, but the customer says they paid ${rupees(o.pricing.totalPaise)}. Check the account.` } : {}),
   };
   // keep stock held while the shop verifies
-  if (o.stock === "reserved" && (!o.reservationExpiresAt || o.reservationExpiresAt < hold)) set.reservationExpiresAt = hold;
+  if (o.stock !== "reserved") set.reservationExpiresAt = null;
+  else if (!o.reservationExpiresAt || o.reservationExpiresAt < hold) set.reservationExpiresAt = hold;
   const to = "verification_pending";
   if (o.paymentStatus === to) {
     await C.orders.updateOne({ _id: o._id, paymentStatus: to }, { $set: { ...set, updatedAt: now } });
@@ -136,8 +139,11 @@ export async function verifyUpiPayment(actor: Actor, id: string, i: { amountPais
       await setPayment(o, "paid", set, "Payment verified", actor, s);
       await ledger(o, verified, s);
     });
-  await audit(actor, "payment.verify", "order", id, `UPI ${reference ?? "(no ref)"} ₹${i.amountPaise / 100}`);
-  if (i.accept && (o.status === "placed" || i.reopen)) await confirmOrder(actor, id);
+  await audit(actor, "payment.verify", "order", id, `UPI ${reference ?? "(no ref)"} ${rupees(i.amountPaise)}`);
+  if (i.accept && (o.status === "placed" || i.reopen))
+    await confirmOrder(actor, id).catch((e) => {
+      throw e instanceof AppError ? new AppError(`The payment is recorded, but the order isn’t confirmed. ${e.message}`) : e;
+    });
 }
 
 export async function requestClarification(actor: Actor, id: string, message: string) {
@@ -148,7 +154,7 @@ export async function requestClarification(actor: Actor, id: string, message: st
   await setPayment(
     o,
     "awaiting_payment",
-    { "upi.clarification": message.slice(0, 300), paymentDeadline: deadline, ...(o.stock === "reserved" ? { reservationExpiresAt: deadline } : {}) },
+    { "upi.clarification": message.slice(0, 300), paymentDeadline: deadline, reservationExpiresAt: deadline },
     "Payment clarification requested",
     actor,
   );
@@ -197,10 +203,10 @@ export async function initiateRefund(actor: Actor, id: string, amountPaise: numb
   const o = await find(id);
   const refundable = o.amountReceivedPaise - o.refundedPaise - o.refundPendingPaise;
   if (!Number.isInteger(amountPaise) || amountPaise <= 0 || amountPaise > refundable)
-    throw new AppError(`Refund must be between ₹0.01 and ₹${(refundable / 100).toFixed(2)}.`);
-  await setPayment(o, "refund_pending", { refundPendingPaise: o.refundPendingPaise + amountPaise }, `Refund of ₹${amountPaise / 100} initiated`, actor);
+    throw new AppError(refundable > 0 ? `Refund must be between ₹0.01 and ${rupees(refundable)}.` : "There is nothing left to refund on this order.");
+  await setPayment(o, "refund_pending", { refundPendingPaise: o.refundPendingPaise + amountPaise }, `Refund of ${rupees(amountPaise)} initiated`, actor);
   await ledger(o, { type: "refund_initiated", amountPaise, note: reason, by: actor.id, byRole: "admin" });
-  await audit(actor, "refund.initiate", "order", id, `₹${amountPaise / 100}: ${reason}`);
+  await audit(actor, "refund.initiate", "order", id, `${rupees(amountPaise)}: ${reason}`);
 }
 
 /** `expectedPaise` is the amount the admin saw (and sent): it must still be what's pending. */
@@ -208,13 +214,13 @@ export async function completeRefund(actor: Actor, id: string, reference: string
   if (!reference.trim()) throw new AppError("Enter the refund transaction reference.");
   const o = await find(id, { paymentStatus: "refund_pending" });
   if (expectedPaise !== undefined && expectedPaise !== o.refundPendingPaise)
-    throw new AppError(`The pending refund is now ₹${(o.refundPendingPaise / 100).toFixed(2)}, not what this page showed. Reload and send the difference before confirming.`);
+    throw new AppError(`The pending refund is now ${rupees(o.refundPendingPaise)}, not what this page showed. Reload and send the difference before confirming.`);
   const refunded = o.refundedPaise + o.refundPendingPaise;
   await setPayment(
     o,
     refunded >= o.amountReceivedPaise ? "refunded" : "partially_refunded",
     { refundedPaise: refunded, refundPendingPaise: 0 },
-    `Refund of ₹${o.refundPendingPaise / 100} completed`,
+    `Refund of ${rupees(o.refundPendingPaise)} completed`,
     actor,
   );
   await ledger(o, { type: "refund_completed", amountPaise: o.refundPendingPaise, reference: reference.trim(), by: actor.id, byRole: "admin" });

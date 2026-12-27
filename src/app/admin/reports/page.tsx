@@ -19,14 +19,14 @@ export default async function Reports({ searchParams }: PageProps<"/admin/report
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-[1.75rem] font-semibold tracking-tight text-ink-900">Reports</h1>
-        <form className="flex flex-wrap items-end gap-2 text-sm">
+        <form className="grid w-full grid-cols-2 gap-2 text-sm md:flex md:w-auto md:items-end">
           <label>
-            From <input type="date" name="from" defaultValue={day(from)} className="h-10 rounded-xl border border-cream-300 bg-white px-2" />
+            From <input type="date" name="from" defaultValue={day(from)} className="mt-1 block h-11 w-full rounded-xl border border-cream-300 bg-white px-2 text-base md:h-10 md:text-sm" />
           </label>
           <label>
-            To <input type="date" name="to" defaultValue={day(to)} className="h-10 rounded-xl border border-cream-300 bg-white px-2" />
+            To <input type="date" name="to" defaultValue={day(to)} className="mt-1 block h-11 w-full rounded-xl border border-cream-300 bg-white px-2 text-base md:h-10 md:text-sm" />
           </label>
-          <button className="h-10 rounded-xl bg-burgundy-600 px-4 font-semibold text-white">Apply</button>
+          <button className="col-span-2 h-11 rounded-xl bg-burgundy-600 px-4 font-semibold text-white md:h-10">Apply</button>
         </form>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
