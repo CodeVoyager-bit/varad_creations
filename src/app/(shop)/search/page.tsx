@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Search", robots: { index: false, fol
 export default function SearchPage(props: PageProps<"/search">) {
   return (
     <PageMotion>
-      <div className="mx-auto max-w-6xl px-4 py-4">
+      <div className="mx-auto max-w-7xl px-4 py-4">
         <Suspense fallback={<PageLoading />}>
           <Results {...props} />
         </Suspense>

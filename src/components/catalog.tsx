@@ -16,7 +16,7 @@ export function PageMotion({ children }: { children: React.ReactNode }) {
 
 export function SectionHeader({ title, eyebrow, href, linkLabel = "See all" }: { title: string; eyebrow?: string; href?: string; linkLabel?: string }) {
   return (
-    <div className="mb-3 flex items-end justify-between gap-3">
+    <div className="mb-2 flex min-h-11 items-center justify-between gap-3">
       <div className="min-w-0">
         {eyebrow && <p className="mb-0.5 text-[13px] font-medium text-ink-500">{eyebrow}</p>}
         <h2 className="font-display text-xl font-bold tracking-[-0.01em] text-ink-900 md:text-[1.375rem]">{title}</h2>
@@ -34,7 +34,7 @@ export function SectionHeader({ title, eyebrow, href, linkLabel = "See all" }: {
 export function ProductRow({ title, eyebrow, href, products, morph }: { title: string; eyebrow?: string; href?: string; products: ShopProduct[]; morph?: boolean }) {
   if (!products.length) return null;
   return (
-    <section className="reveal mx-auto max-w-6xl px-4 py-4">
+    <section className="reveal mx-auto max-w-7xl px-4 pt-3">
       <SectionHeader title={title} eyebrow={eyebrow} href={href} />
       <ul className="scrollbar-none -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0 lg:grid-cols-6 md:[&>li:nth-child(n+9)]:hidden lg:[&>li:nth-child(n+7)]:hidden">
         {inStockFirst(products).slice(0, 12).map((p) => (
@@ -69,8 +69,8 @@ const ART: Record<string, string> = {
 
 /** Uploaded category photo > its bestseller's pack > line icon. */
 export function CategoryArt({ c }: { c: Pick<ShopCategory, "slug" | "name" | "image" | "packImage"> }) {
-  if (c.image) return <Image src={c.image} alt="" fill sizes="120px" className="object-cover" />;
-  if (c.packImage) return <Image src={c.packImage} alt="" fill sizes="120px" className="object-contain p-2 mix-blend-multiply" />;
+  if (c.image) return <Image src={c.image} alt="" fill sizes="(min-width:768px) 170px, 25vw" className="object-cover" />;
+  if (c.packImage) return <Image src={c.packImage} alt="" fill sizes="(min-width:768px) 170px, 25vw" className="object-contain p-2 mix-blend-multiply" />;
   const d = ART[c.slug] ?? "M10 18 24 10l14 8v14l-14 8-14-8zM10 18l14 8 14-8M24 26v14";
   return (
     <svg aria-hidden viewBox="0 0 48 48" className="size-full p-4 text-burgundy-600">
@@ -79,48 +79,49 @@ export function CategoryArt({ c }: { c: Pick<ShopCategory, "slug" | "name" | "im
   );
 }
 
+/** On wide screens the tiles fill the whole row, whatever their number (two rows when there are many). */
+const acrossOf = (list: unknown[]) => ({ "--n": list.length > 10 ? Math.ceil(list.length / 2) : list.length }) as React.CSSProperties;
+
 /** Empty categories are hidden: a tile that leads to "no products" is a dead end. */
 export function CategoryTiles({ categories }: { categories: ShopCategory[] }) {
+  const list = categories.filter((c) => c.productCount !== 0);
   return (
-    <ul className="grid grid-cols-4 gap-x-2.5 gap-y-4 sm:grid-cols-6 lg:grid-cols-8">
-      {categories
-        .filter((c) => c.productCount !== 0)
-        .map((c, i) => (
-          <li key={c.id} className="rise" style={{ "--i": i } as React.CSSProperties}>
-            <Link href={`/c/${c.slug}`} className="group flex flex-col items-center gap-1.5 text-center">
-              <span className="relative grid aspect-square w-full place-items-center overflow-hidden rounded-2xl bg-[var(--color-tile)] transition-[scale,background-color] duration-300 group-hover:bg-saffron-50 group-active:scale-[0.96] *:transition-transform *:duration-500 *:ease-out group-hover:*:-translate-y-1 group-hover:*:scale-110 group-hover:*:-rotate-3 motion-reduce:*:transform-none">
-                <CategoryArt c={c} />
-              </span>
-              <span className="line-clamp-2 max-w-full text-xs font-semibold leading-tight text-ink-900 sm:text-[13px]">{c.name}</span>
-            </Link>
-          </li>
-        ))}
+    <ul style={acrossOf(list)} className="grid grid-cols-4 gap-x-2.5 gap-y-4 md:grid-cols-[repeat(var(--n),minmax(0,1fr))]">
+      {list.map((c, i) => (
+        <li key={c.id} className="rise" style={{ "--i": i } as React.CSSProperties}>
+          <Link href={`/c/${c.slug}`} className="group flex flex-col items-center gap-1.5 text-center">
+            <span className="relative grid aspect-square w-full place-items-center overflow-hidden rounded-2xl bg-[var(--color-tile)] transition-[scale,background-color] duration-300 group-hover:bg-saffron-50 group-active:scale-[0.96] *:transition-transform *:duration-500 *:ease-out group-hover:*:-translate-y-1 group-hover:*:scale-110 group-hover:*:-rotate-3 motion-reduce:*:transform-none">
+              <CategoryArt c={c} />
+            </span>
+            <span className="line-clamp-2 max-w-full text-xs font-semibold leading-tight text-ink-900 sm:text-[13px]">{c.name}</span>
+          </Link>
+        </li>
+      ))}
     </ul>
   );
 }
 
 export function BrandCards({ brands, grid }: { brands: ShopBrand[]; grid?: boolean }) {
+  const list = brands.filter((b) => b.productCount !== 0);
   return (
-    <ul className={grid ? "grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5" : "scrollbar-none -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0 lg:grid-cols-7"}>
-      {brands
-        .filter((b) => b.productCount !== 0)
-        .map((b) => (
-          <li key={b.id} className={grid ? undefined : "w-[7.5rem] shrink-0 md:w-auto"}>
-            <Link href={`/b/${b.slug}`} className="group flex h-full flex-col items-center gap-2 rounded-2xl bg-white p-3 pb-3.5 text-center ring-1 ring-black/[0.06] transition-shadow hover:shadow-[0_12px_32px_-16px_rgb(36_23_15/0.35)]">
-              <span className="relative grid aspect-[4/3] w-full place-items-center">
-                {b.logo ? (
-                  <Image src={b.logo} alt="" fill sizes="140px" className="object-contain p-1" />
-                ) : b.packImage ? (
-                  <Image src={b.packImage} alt="" fill sizes="140px" className="object-contain" />
-                ) : (
-                  <span className="font-display text-3xl font-bold text-burgundy-600">{b.name[0]}</span>
-                )}
-              </span>
-              <span className="line-clamp-1 max-w-full text-[13px] font-bold leading-tight text-ink-900">{b.name}</span>
-              {b.productCount ? <span className="-mt-1.5 text-xs text-ink-500">{b.productCount} product{b.productCount === 1 ? "" : "s"}</span> : null}
-            </Link>
-          </li>
-        ))}
+    <ul style={acrossOf(list)} className={grid ? "grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5" : "scrollbar-none -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0 lg:grid-cols-[repeat(var(--n),minmax(0,1fr))]"}>
+      {list.map((b) => (
+        <li key={b.id} className={grid ? undefined : "w-[7.5rem] shrink-0 md:w-auto"}>
+          <Link href={`/b/${b.slug}`} className="group flex h-full flex-col items-center gap-2 rounded-2xl bg-white p-3 pb-3.5 text-center ring-1 ring-black/[0.06] transition-shadow hover:shadow-[0_12px_32px_-16px_rgb(36_23_15/0.35)]">
+            <span className="relative grid aspect-[4/3] w-full place-items-center">
+              {b.logo ? (
+                <Image src={b.logo} alt="" fill sizes="140px" className="object-contain p-1" />
+              ) : b.packImage ? (
+                <Image src={b.packImage} alt="" fill sizes="140px" className="object-contain" />
+              ) : (
+                <span className="font-display text-3xl font-bold text-burgundy-600">{b.name[0]}</span>
+              )}
+            </span>
+            <span className="line-clamp-1 max-w-full text-[13px] font-bold leading-tight text-ink-900">{b.name}</span>
+            {b.productCount ? <span className="-mt-1.5 text-xs text-ink-500">{b.productCount} product{b.productCount === 1 ? "" : "s"}</span> : null}
+          </Link>
+        </li>
+      ))}
     </ul>
   );
 }

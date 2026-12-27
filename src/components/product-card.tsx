@@ -33,7 +33,7 @@ export function PackArt({ name, brand, className }: { name: string; brand: strin
   );
 }
 
-export function ProductImage({ p, sizes = "(max-width:640px) 45vw, 220px", className }: { p: Pick<ShopProduct, "image" | "name" | "brand">; sizes?: string; className?: string }) {
+export function ProductImage({ p, sizes = "(max-width:640px) 45vw, 250px", className }: { p: Pick<ShopProduct, "image" | "name" | "brand">; sizes?: string; className?: string }) {
   return p.image ? (
     <Image src={p.image} alt={`${p.brand.name} ${p.name} pack`} fill sizes={sizes} className={cx("object-contain", className)} />
   ) : (
@@ -165,13 +165,14 @@ export function ProductCard({ p, morph }: { p: ShopProduct; morph?: boolean }) {
           {off > 0 && <s className="text-xs text-ink-500">{rupees(v0.mrpPaise)}</s>}
         </span>
         <h3 className="mt-1 line-clamp-2 text-[13.5px] font-semibold leading-[1.3] text-ink-900">{p.name}</h3>
+        <span className="mt-0.5 text-xs font-bold uppercase leading-tight tracking-wide text-burgundy-600 wrap-anywhere">{p.brand.name}</span>
         {p.rating && (
           <span className="mt-0.5">
             <RatingBadge rating={p.rating} />
           </span>
         )}
         <span className="mt-auto pt-1.5 text-xs text-ink-500">
-          {multi ? `${p.variants.length} sizes` : v0.label} · {p.brand.name}
+          {multi ? `${p.variants.length} sizes` : v0.label}
         </span>
         {v0.fewLeft && <span className="text-xs font-semibold text-saffron-700">Only {v0.fewLeft} left</span>}
       </Link>

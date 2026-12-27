@@ -142,7 +142,7 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
   const discontinued = p.status === "discontinued";
   return (
     <PageMotion>
-      <div className="mx-auto max-w-6xl px-4 py-4">
+      <div className="mx-auto max-w-7xl px-4 py-4">
         <JsonLd
           data={[
             {

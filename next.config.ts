@@ -42,7 +42,7 @@ const nextConfig: NextConfig = {
     instantInsights: { validationLevel: "manual-warning" },
   },
   images: {
-    localPatterns: [{ pathname: "/uploads/**", search: "" }],
+    localPatterns: [{ pathname: "/uploads/**", search: "" }, { pathname: "/brand/**", search: "" }],
     // only for the old Atlas copy of the data, whose photos still point at Cloudinary
     remotePatterns: [new URL("https://res.cloudinary.com/tqtz6tzq/image/upload/**")],
     minimumCacheTTL: 2678400, // uploads get a new file name when they change

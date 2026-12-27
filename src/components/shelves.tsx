@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { type MouseEvent, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, Suspense, useEffect, useRef } from "react";
 import { rupees } from "@/lib/money";
 import { shownPrice, type ShopCategory, type ShopProduct } from "@/lib/shop-types";
 import { CategoryArt, ProductGrid } from "./catalog";
-import { arrange, brandsOf, SORTS, type Sort } from "./product-browser";
-import { cx, EmptyState, Icon, Select } from "./ui";
+import { useFilters } from "./product-browser";
+import { cx, EmptyState, Icon } from "./ui";
 
 type Props = { categories: ShopCategory[]; active?: ShopCategory; products: ShopProduct[] };
 
@@ -47,18 +47,11 @@ function RailLink({ href, on, art, children, onClick }: { href: string; on: bool
 function View({ categories, active, products, sub: want }: Props & { sub: string | null }) {
   const tabs = useRef<HTMLUListElement>(null);
   const rail = useRef<HTMLUListElement>(null);
-  const [filtering, setFiltering] = useState(false);
-  const [sort, setSort] = useState<Sort>("relevance");
-  const [onlyInStock, setOnlyInStock] = useState(false);
-  const [picked, setPicked] = useState<string[]>([]);
 
   const shelves = active?.subs ?? [];
   const sub = shelves.find((s) => s.slug === want);
   const here = sub ? products.filter((p) => p.subs?.includes(sub.slug)) : products;
-  const brands = brandsOf(here);
-  const brandsOn = picked.filter((b) => brands.some(([slug]) => slug === b)); // one chosen on another shelf may not be here
-  const list = arrange(here, { sort, onlyInStock, facet: "brand", picked: brandsOn });
-  const filters = Number(sort !== "relevance") + Number(onlyInStock) + brandsOn.length;
+  const { list, button, panel } = useFilters(here, "brand");
   const prices = list.map(shownPrice);
   const range = prices.length ? [...new Set([Math.min(...prices), Math.max(...prices)])].map((p) => rupees(p)).join("–") : "";
 
@@ -78,7 +71,7 @@ function View({ categories, active, products, sub: want }: Props & { sub: string
   const next = nextSub ? { name: nextSub.name, href: subHref(active.slug, nextSub.slug), onClick: show(subHref(active.slug, nextSub.slug)) } : nextCat && { name: nextCat.name, href: `/c/${nextCat.slug}` };
 
   return (
-    <div className="mx-auto max-w-6xl pt-3 md:px-4 md:pt-5">
+    <div className="mx-auto max-w-7xl pt-3 md:px-4 md:pt-5">
       <nav aria-label="Categories">
         <ul ref={tabs} className="scrollbar-none flex gap-2 overflow-x-auto px-3 pb-3 md:px-0 md:pb-5">
           {[undefined, ...categories].map((c) => {
@@ -104,10 +97,10 @@ function View({ categories, active, products, sub: want }: Props & { sub: string
       </nav>
 
       <div className="grid grid-cols-[4.75rem_minmax(0,1fr)] items-start gap-x-2.5 pr-2.5 md:grid-cols-[13.5rem_minmax(0,1fr)] md:gap-x-6 md:pr-0">
-        <nav aria-label={active ? `${active.name} subcategories` : "Subcategories"} className="sticky top-[calc(8rem+var(--safe-top))] md:top-24">
+        <nav aria-label={active ? `${active.name} subcategories` : "Subcategories"} className="sticky top-[calc(4.25rem+var(--safe-top))] md:top-24">
           <ul
             ref={rail}
-            className="scrollbar-none max-h-[calc(100dvh-15.75rem-var(--safe-top)-var(--safe-bottom))] overflow-y-auto rounded-r-2xl bg-white py-1 shadow-[var(--shadow-card)] md:max-h-[calc(100dvh-11rem)] md:rounded-2xl md:p-2 max-md:[body:has([data-cart-bar])_&]:max-h-[calc(100dvh-20rem-var(--safe-top)-var(--safe-bottom))]"
+            className="scrollbar-none max-h-[calc(100dvh-14.75rem-var(--safe-top)-var(--safe-bottom))] overflow-y-auto rounded-r-2xl bg-white py-1 shadow-[var(--shadow-card)] md:max-h-[calc(100dvh-11rem)] md:rounded-2xl md:p-2 max-md:[body:has([data-cart-bar])_&]:max-h-[calc(100dvh-19rem-var(--safe-top)-var(--safe-bottom))]"
           >
             {active ? (
               <>
@@ -153,63 +146,11 @@ function View({ categories, active, products, sub: want }: Props & { sub: string
                 {range && <span className="whitespace-nowrap"> · {range}</span>}
               </p>
             </div>
-            {here.length > 1 && (
-              <button
-                type="button"
-                aria-expanded={filtering}
-                aria-controls="shelf-filters"
-                onClick={() => setFiltering(!filtering)}
-                className={cx("flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold", filters ? "border-burgundy-600 bg-burgundy-50 text-burgundy-700" : "border-cream-300 bg-white text-ink-900")}
-              >
-                <Icon name="filter" className="size-4" /> Filter{filters > 0 && ` (${filters})`}
-              </button>
-            )}
+            {button}
           </div>
           {active?.description && !sub && <p className="mt-1 hidden max-w-2xl text-sm text-ink-500 md:block">{active.description}</p>}
 
-          <div id="shelf-filters" hidden={!filtering} className="mt-2 space-y-3 rounded-2xl bg-white p-3 shadow-[var(--shadow-card)]">
-            <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort products">
-              {SORTS.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-            <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-ink-700">
-              <input type="checkbox" checked={onlyInStock} onChange={(e) => setOnlyInStock(e.target.checked)} className="size-5 accent-burgundy-600" /> In stock only
-            </label>
-            {brands.length > 1 && (
-              <div role="group" aria-label="Brand" className="flex flex-wrap gap-2">
-                {brands.map(([slug, name]) => {
-                  const on = brandsOn.includes(slug);
-                  return (
-                    <button
-                      key={slug}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => setPicked(on ? picked.filter((x) => x !== slug) : [...picked, slug])}
-                      className={cx("min-h-11 max-w-full cursor-pointer rounded-full border px-3.5 text-sm font-semibold", on ? "border-burgundy-600 bg-burgundy-600 text-white" : "border-cream-300 bg-white text-ink-700")}
-                    >
-                      {name}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            {filters > 0 && (
-              <button
-                type="button"
-                className="min-h-11 cursor-pointer text-sm font-semibold text-burgundy-700 underline"
-                onClick={() => {
-                  setSort("relevance");
-                  setOnlyInStock(false);
-                  setPicked([]);
-                }}
-              >
-                Clear filters
-              </button>
-            )}
-          </div>
+          {panel}
 
           <div className="mt-3">
             {list.length ? (

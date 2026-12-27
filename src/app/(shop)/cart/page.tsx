@@ -10,7 +10,7 @@ export default async function CartPage() {
   const { products } = await getCatalog();
   return (
     <PageMotion>
-      <div className="mx-auto max-w-6xl px-4 py-4">
+      <div className="mx-auto max-w-7xl px-4 py-4">
         <h1 className="mb-3 font-display text-2xl font-extrabold tracking-[-0.02em] text-ink-900">Your cart</h1>
         <CartView suggestions={products.filter((p) => p.status === "active" && inStock(p)).map(toCard)} />
       </div>

@@ -163,7 +163,7 @@ export function Spinner({ className = "size-4 text-burgundy-600", label }: { cla
 /** Shown the instant a page is tapped, while the real one is fetched: a spinner and a sketch of the page. */
 export function PageLoading() {
   return (
-    <div className="mx-auto max-w-6xl space-y-4 p-4" aria-busy>
+    <div className="mx-auto max-w-7xl space-y-4 p-4" aria-busy>
       <p className="flex items-center gap-2 text-sm font-medium text-ink-500">
         <Spinner className="size-4 text-burgundy-600" label="Loading…" />
       </p>

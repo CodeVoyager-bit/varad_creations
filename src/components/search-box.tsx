@@ -132,7 +132,7 @@ export function SearchBox({ className = "flex" }: { className?: string }) {
 
       {show && (
         // mousedown would blur the input before the click lands
-        <div onMouseDown={(e) => e.preventDefault()} className="absolute inset-x-0 top-full z-40 mt-2 animate-[rise_200ms_cubic-bezier(.2,.8,.2,1)] overflow-hidden rounded-2xl bg-white shadow-[0_24px_48px_-20px_rgb(36_23_15/0.4)] ring-1 ring-black/[0.06]">
+        <div onMouseDown={(e) => e.preventDefault()} className="absolute inset-x-0 top-full z-40 mt-2 max-md:-right-10 animate-[rise_200ms_cubic-bezier(.2,.8,.2,1)] overflow-hidden rounded-2xl bg-white shadow-[0_24px_48px_-20px_rgb(36_23_15/0.4)] ring-1 ring-black/[0.06]">
           {!q ? (
             <div className="p-3">
               <p className="px-1 pb-2 text-xs font-semibold text-ink-500">Popular searches</p>

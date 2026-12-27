@@ -3,8 +3,9 @@ import Link from "next/link";
 import { BrandCards, CategoryTiles, JsonLd, PageMotion, ProductRow, SectionHeader } from "@/components/catalog";
 import { LocationPill } from "@/components/shop-chrome";
 import { InstallApp, PickedRow } from "@/components/shopper-extras";
-import { Icon } from "@/components/ui";
+import { cx, Icon } from "@/components/ui";
 import { rupees } from "@/lib/money";
+import { withoutRepeats } from "@/lib/shop-types";
 import { siteUrl } from "@/lib/site";
 import { getCatalog, getOffers, getSettings, getStorefront, toCard } from "@/server/storefront";
 
@@ -28,8 +29,15 @@ export default async function HomePage() {
     sub: c.description ?? `${own(c).length} picks from ${new Set(own(c).map((p) => p.brand.slug)).size} brands`,
     packs: packsOf(c.slug),
   }));
+  // the "upvas" collection is the coloured block, not a row
+  const collections = front.collections.filter((c) => c.active);
+  const rowsOf = collections.filter((c) => c.tag !== "upvas");
+  const upvas = collections.length > rowsOf.length && categories.find((c) => c.slug === "fasting" && c.productCount);
+  // what is picked in Admin comes first; a category's shelf shows what is left of it
+  const [bestsellers, ...rest] = withoutRepeats([cards.filter((p) => p.bestseller), ...rowsOf.map((c) => cards.filter((p) => p.tags.includes(c.tag))), cards.filter((p) => p.featured), ...shelves.map(own)]);
+  const handpicked = rest[rowsOf.length];
   // each product sits on exactly one shelf here, its main category's, so shelves can carry the photo morph
-  const shelf = (c: (typeof shelves)[number]) => <ProductRow key={c.id} morph title={c.name} href={`/c/${c.slug}`} products={own(c)} />;
+  const shelfRows = shelves.map((c, i) => <ProductRow key={c.id} morph title={c.name} href={`/c/${c.slug}`} products={rest[rowsOf.length + 1 + i]} />);
 
   return (
     <PageMotion>
@@ -51,30 +59,26 @@ export default async function HomePage() {
       />
       {front.announcement && <p className="bg-saffron-100 px-4 py-2 text-center text-sm font-medium text-saffron-700">{front.announcement}</p>}
 
-      <section aria-label="Highlights" className="mx-auto max-w-6xl pt-3 md:px-4 md:pt-5">
+      <section aria-label="Highlights" className="mx-auto max-w-7xl pt-3 md:px-4 md:pt-5">
         <ul className="scrollbar-none flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 md:px-0 lg:grid lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_minmax(0,1fr)] lg:overflow-visible">
-          <li className="rise w-[88%] shrink-0 snap-start md:w-[60%] lg:w-auto">
-            <Promo
-              heading
+          <li className="rise w-[92%] shrink-0 snap-start md:w-[60%] lg:w-auto">
+            <Hero
               href={banner?.href ?? (hero ? `/c/${hero.slug}` : "/products")}
-              title={banner?.title ?? "Indori namkeen, delivered home"}
+              title={banner?.title ?? "Indori favourites, delivered home."}
               sub={banner?.subtitle ?? `Sealed packs from Indore's favourite makers, delivered across ${s.service.areasLabel}.`}
-              cta="Shop now"
-              tone="bg-[#ffe6b3]"
               image={banner?.image}
-              packs={packsOf(hero?.slug)}
             />
           </li>
           {promos.map((p, i) => (
             <li key={p.href} className="rise w-[88%] shrink-0 snap-start md:w-[45%] lg:w-auto" style={{ "--i": i + 1 } as React.CSSProperties}>
-              <Promo {...p} cta="Explore" tone={["bg-[#dcefd6]", "bg-[#f9dde3]"][i]} />
+              <Promo {...p} cta="Explore" tone={["bg-[#ddd1fa]", "bg-[#d3eac2]"][i]} />
             </li>
           ))}
         </ul>
       </section>
 
-      <section aria-label="Delivery" className="mx-auto max-w-6xl px-4 pt-3">
-        <div className="lg:hidden">
+      <section aria-label="Delivery" className="mx-auto max-w-7xl px-4 pt-3">
+        <div className="hidden md:block lg:hidden">
           <LocationPill areasLabel={s.service.areasLabel} windowHours={s.delivery.windowHours} />
         </div>
         <ul className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
@@ -94,17 +98,19 @@ export default async function HomePage() {
 
       <InstallApp name={s.businessName} />
 
-      <section className="reveal mx-auto max-w-6xl px-4 pt-6">
+      <section className="reveal mx-auto max-w-7xl px-4 pt-3">
         <SectionHeader title="Shop by category" href="/categories" />
         <CategoryTiles categories={categories} />
       </section>
 
       <PickedRow products={cards} />
 
-      <ProductRow title="Bestsellers" href="/products" products={cards.filter((p) => p.bestseller)} />
+      <ProductRow title="Bestsellers" href="/products" products={bestsellers} />
+
+      {upvas && <UpvasBlock href={`/c/${upvas.slug}`} />}
 
       {offers.length > 0 && (
-        <section className="reveal mx-auto max-w-6xl px-4 py-4">
+        <section className="reveal mx-auto max-w-7xl px-4 py-4">
           <SectionHeader title="Offers for you" />
           <ul className="scrollbar-none -mx-4 flex gap-3 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-3 md:px-0">
             {offers.map((o) => (
@@ -125,24 +131,22 @@ export default async function HomePage() {
         </section>
       )}
 
-      {shelves.slice(0, 2).map(shelf)}
+      {shelfRows.slice(0, 2)}
 
-      <section className="reveal mx-auto max-w-6xl px-4 py-4">
+      <section className="reveal mx-auto max-w-7xl px-4 py-4">
         <SectionHeader title="Shop by brand" href="/brands" />
         <BrandCards brands={brands} />
       </section>
 
-      {front.collections
-        .filter((c) => c.active)
-        .map((c) => (
-          <ProductRow key={c.id} title={c.title} products={cards.filter((p) => p.tags.includes(c.tag))} />
-        ))}
+      {rowsOf.map((c, i) => (
+        <ProductRow key={c.id} title={c.title} products={rest[i]} />
+      ))}
 
-      {shelves.slice(2).map(shelf)}
+      {shelfRows.slice(2)}
 
-      <ProductRow title="Handpicked for you" href="/products" products={cards.filter((p) => p.featured)} />
+      <ProductRow title="Handpicked for you" href="/products" products={handpicked} />
 
-      <section className="reveal mx-auto max-w-6xl px-4 py-6">
+      <section className="reveal mx-auto max-w-7xl px-4 py-6">
         <div className="grid grid-cols-1 gap-4 rounded-3xl bg-white p-5 ring-1 ring-black/[0.06] md:grid-cols-3 md:p-6">
           {[
             { icon: "shield" as const, title: "Sealed, branded packs", body: "Packaged products from the brands you know — never loose or repacked." },
@@ -177,17 +181,70 @@ export default async function HomePage() {
   );
 }
 
+/** Packs cut out by hand (public/brand/packs): shop photos keep a white corner that shows on a strong colour. Replace the files when a pack is no longer sold. */
+function Packs({ packs, preload }: { packs: { file: string; className: string }[]; preload?: boolean }) {
+  return packs.map((p, i) => (
+    <span key={p.file} aria-hidden className={cx("float absolute", p.className)} style={{ animationDelay: `${i * -1.3}s` }}>
+      <Image src={`/brand/packs/${p.file}.webp`} alt="" fill preload={preload} sizes="(min-width:1024px) 190px, 130px" className="object-contain drop-shadow-[0_10px_12px_rgb(36_23_15/0.25)] transition-transform duration-500 ease-out group-hover:-translate-y-1.5 motion-reduce:transform-none" />
+    </span>
+  ));
+}
+
+const PILL = "relative z-10 mt-auto inline-flex h-10 w-fit items-center gap-1 rounded-full pl-4 pr-3 text-sm font-semibold text-white transition-transform group-active:scale-[0.97] motion-reduce:transform-none";
+const Go = () => <Icon name="chevron" className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />;
+
+function Hero({ href, title, sub, image }: { href: string; title: string; sub: string; image?: string }) {
+  return (
+    <Link href={href} className="group relative isolate flex h-full min-h-[15.625rem] flex-col overflow-hidden rounded-3xl bg-[#ffd25e] p-4.5 xl:min-h-[16.875rem] xl:p-7">
+      {image && <Image src={image} alt="" fill preload sizes="(max-width:768px) 90vw, 560px" className="-z-10 object-cover opacity-25" />}
+      <h1 className="relative z-10 max-w-[17rem] font-display text-[1.6875rem] font-extrabold leading-[1.02] tracking-[-0.025em] text-ink-900 xl:max-w-[22rem] xl:text-[2.25rem]">{title}</h1>
+      <p className="mb-3 mt-2.5 line-clamp-4 hidden max-w-[12rem] text-[15px] leading-snug text-ink-700 xl:block">{sub}</p>
+      <span className={cx(PILL, "bg-ink-900")}>
+        Shop now <Go />
+      </span>
+      <Packs
+        preload
+        packs={[
+          { file: "banana-chips", className: "bottom-14 right-28 h-28 w-[5.25rem] -rotate-12 xl:-bottom-5 xl:right-44 xl:h-36 xl:w-[6.5rem]" },
+          { file: "khari", className: "-right-4 bottom-10 h-28 w-[6.5rem] rotate-[11deg] xl:bottom-14 xl:h-[9.5rem] xl:w-36" },
+          { file: "aloo-bhujiya", className: "-bottom-3 right-11 h-36 w-[6.75rem] rotate-1 xl:-bottom-5 xl:right-[4.25rem] xl:h-[11.5rem] xl:w-[8.625rem]" },
+        ]}
+      />
+    </Link>
+  );
+}
+
+/** Breaks up the product rows. It leads to the Fasting category and is switched off with the "upvas" collection in Admin. */
+function UpvasBlock({ href }: { href: string }) {
+  return (
+    <section aria-label="Upvas" className="reveal mx-auto max-w-7xl px-4 pt-4">
+      <Link href={href} className="group relative isolate flex min-h-[10.75rem] flex-col overflow-hidden rounded-3xl bg-[#fbcfd6] p-4.5 text-[#3a1018] md:min-h-[12rem] md:p-7">
+        <h2 className="relative z-10 max-w-[9rem] font-display text-[1.375rem] font-extrabold leading-[1.05] tracking-[-0.02em] md:max-w-[14rem] md:text-[2rem]">Upvas ka farali stock</h2>
+        <p className="relative z-10 mb-3 mt-1.5 text-[13px] md:text-[15px]">Chivda, chips and aata</p>
+        <span className={cx(PILL, "bg-[#3a1018]")}>
+          See fasting packs <Go />
+        </span>
+        <Packs
+          packs={[
+            { file: "farali-1", className: "-right-3.5 bottom-9 h-[7.875rem] w-24 rotate-[11deg] md:bottom-3.5 md:right-10 md:h-44 md:w-36" },
+            { file: "farali-2", className: "-bottom-1 right-[3.25rem] h-[7.875rem] w-24 -rotate-[9deg] md:bottom-2 md:right-64 md:h-44 md:w-36" },
+            { file: "farali-3", className: "-bottom-6 right-2 h-[7.875rem] w-24 rotate-2 md:-bottom-3.5 md:right-36 md:h-44 md:w-36" },
+          ]}
+        />
+      </Link>
+    </section>
+  );
+}
+
 /** Promo card: real pack shots (white backgrounds multiply into the tint) beside a short headline. */
-function Promo({ href, title, sub, cta, tone, packs, image, heading }: { href: string; title: string; sub: string; cta: string; tone: string; packs: string[]; image?: string; heading?: boolean }) {
-  const H = heading ? "h1" : "p";
+function Promo({ href, title, sub, cta, tone, packs }: { href: string; title: string; sub: string; cta: string; tone: string; packs: string[] }) {
   return (
     <Link href={href} className={`group relative isolate flex h-full min-h-[12.5rem] overflow-hidden rounded-3xl p-5 md:min-h-52 ${tone}`}>
-      {image && <Image src={image} alt="" fill priority={heading} sizes="(max-width:768px) 90vw, 520px" className="-z-10 object-cover opacity-25" />}
       <span className="relative z-10 flex max-w-[54%] flex-col">
-        <H className="font-display text-[1.25rem] font-extrabold leading-[1.08] tracking-[-0.02em] text-ink-900 md:text-[1.625rem]">{title}</H>
+        <span className="font-display text-[1.25rem] font-extrabold leading-[1.08] tracking-[-0.02em] text-ink-900 md:text-[1.625rem]">{title}</span>
         <span className="mb-3 mt-1.5 line-clamp-2 text-[13px] leading-snug text-ink-700 md:line-clamp-3">{sub}</span>
-        <span className="mt-auto inline-flex h-9 w-fit items-center gap-1 rounded-full bg-ink-900 pl-4 pr-3 text-[13px] font-semibold text-white transition-transform group-active:scale-[0.97] motion-reduce:transform-none">
-          {cta} <Icon name="chevron" className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+        <span className={cx(PILL, "bg-ink-900")}>
+          {cta} <Go />
         </span>
       </span>
       <span aria-hidden className="absolute -right-10 -top-10 -z-10 size-48 rounded-full bg-white/45 blur-2xl" />
@@ -198,7 +255,7 @@ function Promo({ href, title, sub, cta, tone, packs, image, heading }: { href: s
             className="float absolute aspect-square mix-blend-multiply transition-[translate,scale] duration-500 ease-out group-hover:-translate-y-1.5 group-hover:scale-105 motion-reduce:transform-none"
             style={i ? { width: "58%", left: "2%", top: "8%", rotate: "-10deg", zIndex: 0, animationDelay: "-2.6s" } : { width: "76%", right: "2%", bottom: "4%", rotate: "5deg", zIndex: 1 }}
           >
-            <Image src={src} alt="" fill priority={heading} sizes="200px" className="object-contain" />
+            <Image src={src} alt="" fill sizes="200px" className="object-contain" />
           </span>
         ))}
       </span>

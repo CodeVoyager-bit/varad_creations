@@ -50,7 +50,7 @@ html {
   -webkit-tap-highlight-color: transparent;
   text-size-adjust: 100%;
   /* keep focused/anchored content clear of the sticky header */
-  scroll-padding-top: 8.5rem;
+  scroll-padding-top: 5rem;
 }
 
 h1,

@@ -1,12 +1,12 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { notifyWhenBack } from "@/app/actions/customer";
 import { percentOff, rupees } from "@/lib/money";
 import { shownPack, type ShopProduct } from "@/lib/shop-types";
 import Link from "next/link";
 import { cart, qtyOf, useCart } from "./cart-store";
 import { flyToCart } from "./fly-to-cart";
-import { Stepper } from "./product-card";
+import { ProductImage, Stepper } from "./product-card";
 import { PushSwitch } from "./push-switch";
 import { Badge, cx, Icon, offline } from "./ui";
 
@@ -62,7 +62,10 @@ export function BuyBox({ p, discontinued, whatsapp }: { p: ShopProduct; disconti
             <span aria-hidden className={cx("size-2 rounded-full", v.inStock ? "bg-leaf-600" : "bg-danger-600")} />
             {v.inStock ? (v.fewLeft ? `In stock — only ${v.fewLeft} left` : "In stock") : "Out of stock"}
           </p>
-          <AddToCart p={p} v={v} />
+          <div className="hidden md:block">
+            <AddToCart p={p} v={v} />
+          </div>
+          {v.inStock && <BuyBar p={p} v={v} />}
           {!v.inStock && <NotifyMe key={v.id} variantId={v.id} slug={p.slug} />}
           {!v.inStock && whatsapp && (
             <a
@@ -113,8 +116,34 @@ function NotifyMe({ variantId, slug }: { variantId: string; slug: string }) {
   );
 }
 
+/** Phones: Add to cart stays above the bottom nav however far the page is scrolled, in the place of the shop's cart bar. */
+function BuyBar({ p, v }: { p: ShopProduct; v: ShopProduct["variants"][number] }) {
+  // on <body>, so it goes away with this page (a page kept in the background runs the clean-up too)
+  useEffect(() => {
+    document.body.dataset.buyBar = "";
+    return () => void delete document.body.dataset.buyBar;
+  }, []);
+  const added = qtyOf(useCart(), v.id) > 0;
+  return (
+    <div className="no-print fixed inset-x-0 bottom-[calc(3.5rem+var(--safe-bottom))] z-20 flex h-16 items-center gap-3 border-t border-black/[0.06] bg-white px-4 shadow-[0_-8px_20px_-14px_rgb(36_23_15/0.35)] md:hidden">
+      <span className="relative size-11 shrink-0 overflow-hidden rounded-xl bg-[var(--color-tile)]">
+        <ProductImage p={p} sizes="44px" className={p.image && "p-1 mix-blend-multiply"} />
+      </span>
+      {!added && (
+        <p className="min-w-0 flex-1 text-sm leading-tight">
+          <b className="block truncate text-ink-900">{p.name}</b>
+          <span className="block truncate tabular-nums text-ink-700">
+            {rupees(v.pricePaise)} · {v.label}
+          </span>
+        </p>
+      )}
+      <AddToCart p={p} v={v} bar />
+    </div>
+  );
+}
+
 /** Product page: one clear primary action; once added, a stepper and a path to the cart. */
-function AddToCart({ p, v }: { p: ShopProduct; v: ShopProduct["variants"][number] }) {
+function AddToCart({ p, v, bar }: { p: ShopProduct; v: ShopProduct["variants"][number]; bar?: boolean }) {
   const qty = qtyOf(useCart(), v.id);
   if (!v.inStock) return null;
   if (!qty)
@@ -124,15 +153,18 @@ function AddToCart({ p, v }: { p: ShopProduct; v: ShopProduct["variants"][number
           cart.setQty({ variantId: v.id, name: p.name, brand: p.brand.name, label: v.label, pricePaise: v.pricePaise, mrpPaise: v.mrpPaise, image: p.image, slug: p.slug }, 1);
           flyToCart(document.querySelector("[data-gallery] img"));
         }}
-        className="flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-burgundy-600 text-base font-semibold text-white transition-[transform,background-color] hover:bg-burgundy-700 active:scale-[0.99] motion-reduce:active:scale-100 sm:max-w-sm"
+        className={cx(
+          "flex cursor-pointer items-center justify-center bg-burgundy-600 font-semibold text-white transition-[transform,background-color] hover:bg-burgundy-700 active:scale-[0.99] motion-reduce:active:scale-100",
+          bar ? "h-12 shrink-0 rounded-xl px-5" : "h-14 w-full rounded-2xl text-base sm:max-w-sm",
+        )}
       >
-        Add to cart · {rupees(v.pricePaise)}
+        Add to cart{!bar && ` · ${rupees(v.pricePaise)}`}
       </button>
     );
   return (
-    <div className="flex animate-[pop_260ms_cubic-bezier(.3,1.5,.5,1)] items-center gap-3">
+    <div className={cx("flex animate-[pop_260ms_cubic-bezier(.3,1.5,.5,1)] items-center", bar ? "flex-1 gap-2.5" : "gap-3")}>
       <Stepper product={p} variant={v} />
-      <Link href="/cart" className="inline-flex h-11 items-center rounded-xl px-4 font-semibold text-burgundy-700 ring-1 ring-burgundy-600/30 hover:bg-burgundy-50">
+      <Link href="/cart" className={cx("inline-flex h-11 items-center whitespace-nowrap rounded-xl font-semibold text-burgundy-700 ring-1 ring-burgundy-600/30 hover:bg-burgundy-50", bar ? "flex-1 justify-center" : "px-4")}>
         View cart
       </Link>
     </div>

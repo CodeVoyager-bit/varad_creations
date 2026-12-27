@@ -44,7 +44,8 @@ export function LocationPill({ areasLabel, windowHours }: { areasLabel: string; 
       <button onClick={() => ref.current?.showModal()} className="-mx-1 inline-flex min-h-11 max-w-[calc(100%+0.5rem)] cursor-pointer items-center gap-1.5 rounded-lg px-1 text-sm text-ink-700 hover:bg-cream-200" aria-haspopup="dialog">
         <Icon name="pin" className="size-4 shrink-0 text-burgundy-600" />
         <span className="truncate">
-          Deliver to <b className="font-semibold text-ink-900">{state.pincode ? `${state.area ?? ""} ${state.pincode}`.trim() : areasLabel}</b>
+          <span className="max-md:sr-only">Deliver to </span>
+          <b className="font-semibold text-ink-900">{state.pincode ? `${state.area ?? ""} ${state.pincode}`.trim() : areasLabel}</b>
         </span>
         <Icon name="down" className="size-4 shrink-0" />
       </button>
@@ -165,7 +166,7 @@ export function DesktopNav() {
 export function AccountMenu() {
   const path = usePathname();
   const { pending, user } = useAccount();
-  if (pending) return <span aria-hidden className="block h-9 w-9 animate-pulse rounded-full bg-cream-200 md:w-24 md:rounded-lg" />;
+  if (pending) return <span aria-hidden className="block h-9 w-24 animate-pulse rounded-lg bg-cream-200" />;
   if (!user)
     return (
       <Link href={signInHref(path)} className="inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-burgundy-600/30 bg-white px-3 text-sm font-semibold text-burgundy-700 hover:bg-burgundy-50">
@@ -199,7 +200,7 @@ export function CartBar() {
   const n = countOf(s);
   if (!n || HIDE_BAR.some((p) => path.startsWith(p)) || path.startsWith("/orders/")) return null;
   return (
-    <div data-cart-bar style={{ viewTransitionName: "cart-bar" }} className="no-print fixed inset-x-0 bottom-[calc(3.5rem+var(--safe-bottom))] z-20 animate-[bar-in_420ms_cubic-bezier(.2,.9,.3,1.15)] px-3 pb-2 md:bottom-4 md:left-auto md:right-4 md:w-96">
+    <div data-cart-bar style={{ viewTransitionName: "cart-bar" }} className="no-print fixed inset-x-0 bottom-[calc(3.5rem+var(--safe-bottom))] z-20 max-md:in-data-buy-bar:hidden animate-[bar-in_420ms_cubic-bezier(.2,.9,.3,1.15)] px-3 pb-2 md:bottom-4 md:left-auto md:right-4 md:w-96">
       <Link href="/cart" className="flex h-14 items-center justify-between rounded-2xl bg-burgundy-600 px-4 text-white shadow-lg shadow-burgundy-800/30 transition-transform active:scale-[0.98]">
         <span className="flex items-center gap-3 font-semibold">
           <Icon name="cart" className="size-5" />

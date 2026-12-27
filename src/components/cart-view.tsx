@@ -174,7 +174,9 @@ export function CartView({ suggestions = [] }: { suggestions?: ShopProduct[] }) 
 
   const issues = new Map(q?.lines.filter((l) => l.issue).map((l) => [l.variantId, { kind: l.issue!, available: l.available }]));
   // signed out, a coupon can fail only because we don't know who they are yet, so never block sign-in on it
-  const blocked = !q || issues.size > 0 || (q.signedIn && q.quote.coupon && !q.quote.coupon.ok);
+  const badCoupon = q?.signedIn && q.quote.coupon && !q.quote.coupon.ok ? q.quote.coupon : null;
+  const blocked = !q || issues.size > 0 || !!badCoupon;
+  const why = error ? "Couldn’t load the latest prices." : issues.size ? "Some items are sold out or short. Update them above to continue." : badCoupon ? `Coupon ${s.coupon}: ${badCoupon.reason}` : null;
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_360px] md:items-start">
       <div className="min-w-0 space-y-3">
@@ -233,10 +235,31 @@ export function CartView({ suggestions = [] }: { suggestions?: ShopProduct[] }) 
             <div className="h-28 animate-pulse rounded-xl bg-cream-100" />
           )}
         </section>
-        <ButtonLink href={q?.signedIn ? "/checkout" : "/login?next=/checkout"} size="lg" block aria-disabled={blocked} className={cx(blocked && "pointer-events-none opacity-50")}>
-          {q?.signedIn ? "Proceed to checkout" : "Sign in to checkout"}
-        </ButtonLink>
-        {!q?.signedIn && <p className="text-center text-xs text-ink-500">Your cart is saved on this device while you sign in.</p>}
+        {/* always in reach on phones, above the bottom nav */}
+        <div className="fixed inset-x-0 bottom-[calc(3.5rem+var(--safe-bottom))] z-20 border-t border-cream-300 bg-white px-4 py-2 max-md:mb-0 md:static md:border-0 md:bg-transparent md:p-0">
+          {why && (
+            <p role="status" className={cx("pb-2 text-sm font-medium text-danger-600", error && "md:hidden")}>
+              {why}{" "}
+              {(error || (badCoupon && !issues.size)) && (
+                <button type="button" className="cursor-pointer font-semibold underline" onClick={error ? retry : () => cart.setCoupon(undefined)}>
+                  {error ? "Retry" : "Remove it"}
+                </button>
+              )}
+            </p>
+          )}
+          <div className="flex items-center gap-4">
+            {q && (
+              <p className="shrink-0 leading-tight md:hidden">
+                <span className="block text-xs text-ink-500">To pay</span>
+                <b className="text-lg tabular-nums text-ink-900">{rupees(q.quote.totalPaise)}</b>
+              </p>
+            )}
+            <ButtonLink href={q?.signedIn ? "/checkout" : "/login?next=/checkout"} size="lg" block aria-disabled={blocked} className={cx("min-w-0", blocked && "pointer-events-none opacity-50")}>
+              {!q ? "Checkout" : q.signedIn ? "Proceed to checkout" : "Sign in to checkout"}
+            </ButtonLink>
+          </div>
+        </div>
+        {q && !q.signedIn && <p className="text-center text-xs text-ink-500">Your cart is saved on this device while you sign in.</p>}
       </aside>
     </div>
   );

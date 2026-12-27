@@ -19,26 +19,28 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2">
         Skip to content
       </a>
-      <header style={{ viewTransitionName: "site-header" }} className="header-elevate no-print sticky top-0 z-30 border-b border-black/[0.06] bg-white/95 pt-[var(--safe-top)] backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 pb-2 pt-2.5 md:py-3 lg:gap-5">
+      {/* on phones the first row (2.75rem) scrolls away with the page and only the search and cart stay */}
+      <header style={{ viewTransitionName: "site-header" }} className="header-elevate no-print sticky top-0 z-30 border-b border-black/[0.06] bg-white/95 pt-[var(--safe-top)] backdrop-blur-md max-md:-top-11 max-md:has-[[data-first-row]_:focus-visible]:top-0">
+        <div data-first-row className="mx-auto flex max-w-7xl items-center gap-3 px-4 max-md:h-11 max-md:pt-1.5 md:py-3 lg:gap-5">
           <Logo name={s.businessName} logoUrl={s.logoUrl} />
-          <div className="hidden min-w-0 max-w-56 lg:block">
+          <div className="min-w-0 max-w-56 max-md:ml-auto md:max-lg:hidden">
             <LocationPill areasLabel={s.service.areasLabel} windowHours={s.delivery.windowHours} />
           </div>
           <SearchBox className="hidden flex-1 md:flex" />
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto hidden items-center gap-1 md:flex">
             <DesktopNav />
-            <Suspense fallback={<span aria-hidden className="block h-9 w-9 rounded-full bg-cream-200 md:w-24 md:rounded-lg" />}>
+            <Suspense fallback={<span aria-hidden className="block h-9 w-24 rounded-lg bg-cream-200" />}>
               <AccountMenu />
             </Suspense>
-            <Link href="/saved" aria-label="Saved items" className="hidden size-11 place-items-center rounded-full text-ink-900 hover:bg-cream-200 md:grid">
+            <Link href="/saved" aria-label="Saved items" className="grid size-11 place-items-center rounded-full text-ink-900 hover:bg-cream-200">
               <Icon name="heart" className="size-6" />
             </Link>
             <CartButton />
           </div>
         </div>
-        <div className="mx-auto max-w-6xl px-4 pb-3 md:hidden">
-          <SearchBox />
+        <div className="flex items-center gap-1 py-1.5 pl-4 pr-2 md:hidden">
+          <SearchBox className="flex min-w-0 flex-1" />
+          <CartButton />
         </div>
       </header>
       {paused && (

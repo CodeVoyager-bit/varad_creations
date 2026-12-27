@@ -109,7 +109,7 @@ export function InstallApp({ name }: { name: string }) {
     setClosed(true);
   };
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-4">
+    <div className="mx-auto max-w-7xl px-4 pt-4">
       <div role="region" aria-label="Install the app" className="flex animate-[rise_400ms_cubic-bezier(.2,.8,.2,1)] items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-black/[0.06]">
         <Mark tile className="size-11 shrink-0" />
         <p className="min-w-0 flex-1 text-sm leading-snug">

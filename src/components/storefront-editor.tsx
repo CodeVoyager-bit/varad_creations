@@ -33,7 +33,7 @@ export function StorefrontEditor({ initial }: { initial: StorefrontContent }) {
             <Field label="Title">
               <Input value={b.title} onChange={(e) => setBanner(i, { title: e.target.value })} />
             </Field>
-            <Field label="Subtitle">
+            <Field label="Subtitle (shown on computers)">
               <Input value={b.subtitle ?? ""} onChange={(e) => setBanner(i, { subtitle: e.target.value })} />
             </Field>
             <Field label="Link">
@@ -77,7 +77,7 @@ export function StorefrontEditor({ initial }: { initial: StorefrontContent }) {
       </Card>
       <Card className="space-y-3 p-4">
         <h2 className="font-semibold">Homepage collections</h2>
-        <p className="text-xs text-ink-500">Each collection shows active products carrying its tag (set tags on the product page). Use these for seasonal collections.</p>
+        <p className="text-xs text-ink-500">Each collection shows active products carrying its tag (set tags on the product page). Use these for seasonal collections. The “upvas” tag is different: it switches the pink Upvas block on or off.</p>
         {c.collections.map((col, i) => (
           <div key={col.id} className="grid grid-cols-1 gap-2 rounded-xl border border-cream-200 p-3 sm:grid-cols-4">
             <Field label="Title">

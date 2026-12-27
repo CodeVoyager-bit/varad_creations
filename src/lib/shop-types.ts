@@ -75,6 +75,16 @@ export type ShopBrand = ShopCategory & { logo?: string };
 export const inStock = (p: ShopProduct) => p.variants.some((v) => v.inStock);
 /** Sold-out products go to the end; otherwise the order stays. */
 export const inStockFirst = (products: ShopProduct[]) => [...products].sort((a, b) => Number(inStock(b)) - Number(inStock(a)));
+/** Rows in order of importance, each without what the rows before it show, unless that would leave it nearly empty. */
+export function withoutRepeats(rows: ShopProduct[][], enough = 4): ShopProduct[][] {
+  const shown = new Set<string>();
+  return rows.map((row) => {
+    const left = row.filter((p) => !shown.has(p.id));
+    const kept = left.length < enough ? row : left;
+    kept.forEach((p) => shown.add(p.id));
+    return kept;
+  });
+}
 /** The pack a card shows and a product page opens with: the first one that can be bought. */
 export const shownPack = (p: ShopProduct) => p.variants.find((v) => v.inStock) ?? p.variants[0];
 /** Its price, so lists sorted by price read in order. */

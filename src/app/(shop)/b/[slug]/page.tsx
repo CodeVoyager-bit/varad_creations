@@ -37,7 +37,7 @@ export default async function BrandPage({ params }: PageProps<"/b/[slug]">) {
   const { cat, products } = await load((await params).slug);
   return (
     <PageMotion>
-      <div className="mx-auto max-w-6xl px-4 py-4">
+      <div className="mx-auto max-w-7xl px-4 py-4">
         <JsonLd
           data={{
             "@context": "https://schema.org",
