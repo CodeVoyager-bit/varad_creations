@@ -10,5 +10,6 @@ it("one row: viewed, then bought, then others with their categories first, nothi
   expect(ids(["b", "a"], ["a", "b"], shop)).toBe("b a e c h i j d"); // e is featured, d is another category; f is a bestseller and g is sold out
   expect(ids(["gone"], ["d"], shop).split(" ")).toHaveLength(8);
   expect(ids([], [], shop)).toBe("");
+  expect(ids(["g", "a"], [], shop)).toBe("a c h i j e b d g"); // a sold-out one goes last and takes no place from the others
   expect(pickedFor(shop.map((x) => x.id), [], shop)).toHaveLength(10); // a long history is not cut short here
 });

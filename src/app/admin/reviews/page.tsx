@@ -56,7 +56,7 @@ export default async function Reviews({ searchParams }: { searchParams: Promise<
                     </p>
                     <p className="mt-0.5 text-sm text-ink-700">
                       {p ? (
-                        <Link href={`/p/${p.slug}`} target="_blank" className="font-semibold text-burgundy-700 hover:underline">
+                        <Link href={`/p/${p.slug}`} className="font-semibold text-burgundy-700 hover:underline">
                           {p.name}
                         </Link>
                       ) : (

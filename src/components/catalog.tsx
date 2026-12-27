@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ViewTransition } from "react";
-import type { ShopBrand, ShopCategory, ShopProduct } from "@/lib/shop-types";
+import { inStockFirst, type ShopBrand, type ShopCategory, type ShopProduct } from "@/lib/shop-types";
 import { ProductCard } from "./product-card";
 import { Icon } from "./ui";
 
@@ -37,7 +37,7 @@ export function ProductRow({ title, eyebrow, href, products, morph }: { title: s
     <section className="reveal mx-auto max-w-6xl px-4 py-4">
       <SectionHeader title={title} eyebrow={eyebrow} href={href} />
       <ul className="scrollbar-none -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0 lg:grid-cols-6 md:[&>li:nth-child(n+9)]:hidden lg:[&>li:nth-child(n+7)]:hidden">
-        {products.slice(0, 12).map((p) => (
+        {inStockFirst(products).slice(0, 12).map((p) => (
           <li key={p.id} className="w-[42%] shrink-0 snap-start sm:w-[29%] md:w-auto">
             <ProductCard p={p} morph={morph} />
           </li>

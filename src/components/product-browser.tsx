@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { inStock, shownPrice, type ShopProduct } from "@/lib/shop-types";
+import { inStock, inStockFirst, shownPrice, type ShopProduct } from "@/lib/shop-types";
 import { ProductGrid } from "./catalog";
 import { cx, EmptyState, Select } from "./ui";
 
@@ -22,10 +22,7 @@ const by: Record<Sort, (a: ShopProduct, b: ShopProduct) => number> = {
 
 /** Filtered and sorted; what is in stock comes first, without hiding the rest. */
 export const arrange = (products: ShopProduct[], { sort, onlyInStock, facet, picked }: { sort: Sort; onlyInStock: boolean; facet?: Facet; picked: string[] }) =>
-  products
-    .filter((p) => (!onlyInStock || inStock(p)) && (!facet || !picked.length || picked.includes(p[facet].slug)))
-    .sort(by[sort])
-    .sort((a, b) => Number(inStock(b)) - Number(inStock(a)));
+  inStockFirst(products.filter((p) => (!onlyInStock || inStock(p)) && (!facet || !picked.length || picked.includes(p[facet].slug))).sort(by[sort]));
 
 const facetsOf = (products: ShopProduct[], facet: Facet) => [...new Map(products.map((p) => [p[facet].slug, p[facet].name]))].sort((a, b) => a[1].localeCompare(b[1]));
 export const brandsOf = (products: ShopProduct[]) => facetsOf(products, "brand");

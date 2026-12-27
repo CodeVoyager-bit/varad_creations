@@ -68,6 +68,8 @@ export interface ShopCategory {
 export type ShopBrand = ShopCategory & { logo?: string };
 
 export const inStock = (p: ShopProduct) => p.variants.some((v) => v.inStock);
+/** Sold-out products go to the end; otherwise the order stays. */
+export const inStockFirst = (products: ShopProduct[]) => [...products].sort((a, b) => Number(inStock(b)) - Number(inStock(a)));
 /** The pack a card shows and a product page opens with: the first one that can be bought. */
 export const shownPack = (p: ShopProduct) => p.variants.find((v) => v.inStock) ?? p.variants[0];
 /** Its price, so lists sorted by price read in order. */
@@ -90,5 +92,5 @@ export function pickedFor(viewed: string[], bought: string[], products: ShopProd
   const liked = new Set(known.map((p) => p.category.slug));
   const rank = (p: ShopProduct) => (liked.has(p.category.slug) ? 2 : 0) + Number(p.featured);
   const more = products.filter((p) => !p.bestseller && inStock(p) && !known.includes(p)).sort((a, b) => rank(b) - rank(a));
-  return [...known, ...more.slice(0, Math.max(0, fill - known.length))];
+  return inStockFirst([...known, ...more.slice(0, Math.max(0, fill - known.filter(inStock).length))]);
 }

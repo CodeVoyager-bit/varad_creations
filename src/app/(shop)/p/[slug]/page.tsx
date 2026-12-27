@@ -189,7 +189,7 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
           ]}
         />
         <Breadcrumbs items={[{ name: "Home", href: "/" }, { name: p.category.name, href: `/c/${p.category.slug}` }, { name: p.name }]} />
-        <div className="grid gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-10">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-10">
           <Gallery id={p.id} images={p.images} labels={p.labelImages} videos={p.videos} name={p.name} brand={p.brand.name} />
           <div className="space-y-5">
             <div>

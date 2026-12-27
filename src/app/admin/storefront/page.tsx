@@ -49,7 +49,7 @@ export default async function Storefront() {
             <ActionButton action={publishContent.bind(null, "storefront")} variant="success" confirm={{ title: "Publish this draft?", body: "Customers will see it on the home page straight away.", yes: "Publish" }}>
               Publish to homepage
             </ActionButton>
-            <Link href="/" target="_blank" className="text-sm underline">
+            <Link href="/" className="text-sm underline">
               Open live homepage
             </Link>
           </div>

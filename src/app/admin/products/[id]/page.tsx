@@ -140,9 +140,10 @@ export default async function EditProduct({ params, searchParams }: PageProps<"/
           <h1 className="text-[1.75rem] font-semibold leading-tight tracking-tight text-ink-900">{p.name}</h1>
           <p className="flex flex-wrap items-center gap-2 text-sm text-ink-500">
             <Badge tone={p.status === "active" ? "good" : p.status === "draft" ? "neutral" : "bad"}>{p.status === "active" ? "On sale" : p.status === "draft" ? "Draft" : "Discontinued"}</Badge>
-            <a href={`/p/${p.slug}`} target="_blank" rel="noopener" className="font-semibold text-burgundy-700 underline">
+            {/* no new window for the shop's own pages: the installed app would show it with a browser bar on top */}
+            <Link href={`/p/${p.slug}`} className="font-semibold text-burgundy-700 underline">
               See it in the shop
-            </a>
+            </Link>
           </p>
         </div>
       </header>
