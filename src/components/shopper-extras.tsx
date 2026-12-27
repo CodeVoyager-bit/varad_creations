@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { buyAgainProductIds, reorderLines } from "@/app/actions/customer";
 import { authClient } from "@/lib/auth-client";
-import type { ShopProduct } from "@/lib/shop-types";
+import { pickedFor, type ShopProduct } from "@/lib/shop-types";
 import { cart, qtyOf, useHydrated } from "./cart-store";
 import { ProductGrid, ProductRow } from "./catalog";
 import { recent, useRecent, useSaved } from "./device-lists";
@@ -139,26 +139,23 @@ export function InstallApp({ name }: { name: string }) {
   );
 }
 
-/** Product page: remember it for the "Recently viewed" row. */
+/** Product page: remember it for the home page's row. */
 export function TrackView({ id }: { id: string }) {
   useEffect(() => recent.push(id), [id]);
   return null;
 }
 
-/** Signed-in customers: products from their recent orders, ready to add again. */
-export function BuyAgainRow({ products }: { products: ShopProduct[] }) {
-  const signedIn = !!authClient.useSession().data?.user;
-  const [ids, setIds] = useState<string[]>([]);
+/** Home page: one row of what this customer looked at and bought, filled up with similar products. */
+export function PickedRow({ products }: { products: ShopProduct[] }) {
+  const { data, isPending } = authClient.useSession();
+  const signedIn = !!data?.user;
+  const viewed = useRecent();
+  const [ids, setIds] = useState<string[] | null>(null);
   useEffect(() => {
-    if (signedIn) buyAgainProductIds().then(setIds, () => {});
+    if (signedIn) buyAgainProductIds().then(setIds, () => setIds([]));
   }, [signedIn]);
-  const list = signedIn ? byIds(ids, products) : [];
-  return list.length ? <ProductRow title="Buy again" products={list} /> : null;
-}
-
-export function RecentRow({ products }: { products: ShopProduct[] }) {
-  const list = byIds(useRecent(), products);
-  return list.length >= 2 ? <ProductRow title="Recently viewed" products={list} /> : null;
+  if (isPending || (signedIn && !ids)) return null; // shown once, so no product moves under a finger
+  return <ProductRow title="Recently viewed & more" products={pickedFor(viewed, (signedIn && ids) || [], products)} />;
 }
 
 export function SavedView({ products }: { products: ShopProduct[] }) {

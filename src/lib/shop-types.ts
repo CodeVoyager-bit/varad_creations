@@ -79,3 +79,16 @@ export interface ShopReview {
   text?: string;
   createdAt: string;
 }
+
+/**
+ * One row for a returning customer: what they looked at, then what they bought, then others (their categories
+ * first) until it is full at every width: 4 or 6 across. Nothing twice; bestsellers have their own row below.
+ */
+export function pickedFor(viewed: string[], bought: string[], products: ShopProduct[], fill = 8): ShopProduct[] {
+  const known = [...new Set([...viewed, ...bought])].map((id) => products.find((p) => p.id === id)).filter((p): p is ShopProduct => !!p);
+  if (!known.length) return [];
+  const liked = new Set(known.map((p) => p.category.slug));
+  const rank = (p: ShopProduct) => (liked.has(p.category.slug) ? 2 : 0) + Number(p.featured);
+  const more = products.filter((p) => !p.bestseller && inStock(p) && !known.includes(p)).sort((a, b) => rank(b) - rank(a));
+  return [...known, ...more.slice(0, Math.max(0, fill - known.length))];
+}
