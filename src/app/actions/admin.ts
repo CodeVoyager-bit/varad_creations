@@ -8,8 +8,8 @@ import { fromIstInput } from "@/lib/ist";
 import { rupees, toPaise } from "@/lib/money";
 import { actorOf, requireAdmin } from "@/lib/session";
 import type { BatchStatus, CouponDoc, PolicyContent, StorefrontContent } from "@/lib/types";
-import { autoSku, quickAddProduct, removeProductVideo, saveBrand, saveCategory, saveProduct, saveRedirect, saveVariant, setProductImages } from "@/server/catalog-admin";
-import { AppError, audit } from "@/server/core";
+import { autoSku, MAX_PHOTOS, quickAddProduct, removeProductVideo, saveBrand, saveCategory, saveProduct, saveRedirect, saveVariant, setProductImages } from "@/server/catalog-admin";
+import { AppError, audit, normalizePhone } from "@/server/core";
 import { createBatch, markDelivered, markFailed, reissueInvite, revokeBatch } from "@/server/delivery";
 import { adjustStock, moveBatch, receiveStock } from "@/server/inventory";
 import { pushBackInStock, pushOrderUpdate, pushSupportReply } from "@/server/push";
@@ -29,11 +29,33 @@ export type AdminResult<D = Record<string, string>> = { ok: true; message?: stri
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const opt = (fd: FormData, k: string) => str(fd, k) || undefined;
-const int = (fd: FormData, k: string, d = 0) => (str(fd, k) === "" ? d : Math.trunc(Number(str(fd, k))));
+/** A whole number; anything else is refused, because Number("abc") would be stored as "not a number". */
+const int = (fd: FormData, k: string, d = 0) => {
+  const v = str(fd, k);
+  if (v && !/^[+-]?\d{1,9}$/.test(v)) throw new AppError(`“${v.slice(0, 30)}” isn't a whole number.`);
+  return v ? Number(v) : d;
+};
+/** The same, for limits and times that make no sense below 1. */
+const count = (fd: FormData, k: string, d = 0) => {
+  const n = int(fd, k, d);
+  if (n < 1) throw new AppError(`Enter 1 or more instead of “${n}”.`);
+  return n;
+};
 const bool = (fd: FormData, k: string) => fd.get(k) === "on" || fd.get(k) === "true";
 const money = (fd: FormData, k: string) => toPaise(str(fd, k) || "0");
 const optMoney = (fd: FormData, k: string) => (str(fd, k) ? toPaise(str(fd, k)) : null);
-const optDate = (fd: FormData, k: string) => (str(fd, k) ? new Date(str(fd, k)) : null);
+const optDate = (fd: FormData, k: string) => {
+  const d = str(fd, k) ? new Date(str(fd, k)) : null;
+  if (d && isNaN(+d)) throw new AppError("That isn't a real date.");
+  return d;
+};
+/** A link as people copy it, often without the https://. */
+const link = (fd: FormData, k: string, what: string) => {
+  const v = opt(fd, k);
+  const url = v && (/^https?:\/\//i.test(v) ? v : `https://${v}`);
+  if (url && !(URL.canParse(url) && new URL(url).hostname.includes("."))) throw new AppError(`${what}: paste the whole link, starting with https://`);
+  return url;
+};
 
 /** Every admin action: server-side role + session-age check, then expected errors become messages. */
 async function admin<D = Record<string, string>>(fn: (a: ReturnType<typeof actorOf>) => Promise<string | void | { message?: string; data?: D }>): Promise<AdminResult<D>> {
@@ -50,6 +72,11 @@ async function admin<D = Record<string, string>>(fn: (a: ReturnType<typeof actor
   }
 }
 
+/** A new name can change a page's address and leave a redirect behind. */
+const catalogChanged = () => {
+  updateTag(TAGS.catalog);
+  updateTag(TAGS.redirects);
+};
 const stockChanged = () => {
   updateTag(TAGS.catalog);
   after(pushBackInStock);
@@ -106,7 +133,7 @@ export const orderNote = async (id: string, fd: FormData) => admin(async (a) => 
 export const reschedule = async (id: string, fd: FormData) =>
   admin(async (a) => {
     const d = optDate(fd, "date");
-    if (!d || isNaN(+d)) throw new AppError("Pick a date.");
+    if (!d) throw new AppError("Pick a date.");
     await rescheduleOrder(a, id, d, opt(fd, "note"));
     tell("rescheduled", id);
   });
@@ -160,7 +187,7 @@ export const saveCategoryA = async (fd: FormData) =>
     const file = fd.get("image");
     const image = file instanceof File && file.size ? await savePublicImage(file, "categories") : undefined;
     await saveCategory(a, { id: opt(fd, "id"), name: str(fd, "name"), slug: opt(fd, "slug"), description: opt(fd, "description"), kind: str(fd, "kind") === "nonfood" ? "nonfood" : "food", visible: bool(fd, "visible"), sortOrder: int(fd, "sortOrder"), image, seo: seoOf(fd) });
-    updateTag(TAGS.catalog);
+    catalogChanged();
     return "Category saved.";
   });
 
@@ -169,7 +196,7 @@ export const saveBrandA = async (fd: FormData) =>
     const file = fd.get("logo");
     const logo = file instanceof File && file.size ? await savePublicImage(file, "brands") : undefined;
     await saveBrand(a, { id: opt(fd, "id"), name: str(fd, "name"), slug: opt(fd, "slug"), description: opt(fd, "description"), visible: bool(fd, "visible"), sortOrder: int(fd, "sortOrder"), logo, seo: seoOf(fd) });
-    updateTag(TAGS.catalog);
+    catalogChanged();
     return "Brand saved.";
   });
 
@@ -201,7 +228,7 @@ export async function saveProductA(fd: FormData) {
       nonFood: pick(NONFOOD_KEYS, "nonFood"),
       seo: seoOf(fd),
     });
-    updateTag(TAGS.catalog);
+    catalogChanged();
     return "Product saved.";
   });
   if (r.ok && !str(fd, "id")) redirect(`/admin/products/${newId}`);
@@ -241,7 +268,10 @@ export const uploadProductImage = async (id: string, field: "images" | "labelIma
     const p = await C.products.findOne({ _id: new ObjectId(id) });
     if (!p) throw new AppError("Product not found.");
     const urls = [...p[field]];
-    for (const f of fd.getAll("files")) if (f instanceof File && f.size) urls.push(await savePublicImage(f, "products"));
+    const files = fd.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
+    const room = MAX_PHOTOS - urls.length;
+    if (files.length > room) throw new AppError(room > 0 ? `Only ${room} more fit${room === 1 ? "s" : ""} here: a product can have ${MAX_PHOTOS} photos.` : `A product can have ${MAX_PHOTOS} photos here. Remove one first.`);
+    for (const f of files) urls.push(await savePublicImage(f, "products"));
     await setProductImages(a, id, field, urls);
     updateTag(TAGS.catalog);
   });
@@ -344,7 +374,7 @@ export const saveCouponA = async (fd: FormData) =>
     if (type === "percent" && (value < 1 || value > 100)) throw new AppError("Percent must be 1–100.");
     if (type === "fixed" && value <= 0) throw new AppError("Discount must be more than ₹0.");
     const ids = (k: string) => fd.getAll(k).map(String).filter(ObjectId.isValid).map((x) => new ObjectId(x));
-    const limit = (k: string) => (str(fd, k) ? int(fd, k) : null);
+    const limit = (k: string) => (str(fd, k) ? count(fd, k) : null);
     const doc: Partial<CouponDoc> = {
       code,
       description: opt(fd, "description"),
@@ -364,6 +394,7 @@ export const saveCouponA = async (fd: FormData) =>
       active: bool(fd, "active"),
       updatedAt: new Date(),
     };
+    if (doc.startsAt && doc.endsAt && doc.endsAt <= doc.startsAt) throw new AppError("The coupon must end after it starts.");
     const id = opt(fd, "id");
     const before = id ? await C.coupons.findOne({ _id: new ObjectId(id) }) : null;
     if (await C.coupons.findOne({ code, ...(id ? { _id: { $ne: new ObjectId(id) } } : {}) })) throw new AppError("Another coupon already uses this code.");
@@ -428,12 +459,19 @@ export const saveSettingsA = async (fd: FormData) =>
     const delivery = {
       feePaise: money(fd, "deliveryFee"),
       freeAbovePaise: money(fd, "freeAbove"),
-      windowHours: int(fd, "windowHours", 48),
-      upiPaymentMinutes: int(fd, "upiPaymentMinutes", 30),
-      verificationHoldHours: int(fd, "verificationHoldHours", 12),
-      codAcceptHours: int(fd, "codAcceptHours", 24),
+      windowHours: count(fd, "windowHours", 48),
+      upiPaymentMinutes: count(fd, "upiPaymentMinutes", 30),
+      verificationHoldHours: count(fd, "verificationHoldHours", 12),
+      codAcceptHours: count(fd, "codAcceptHours", 24),
     };
-    if (delivery.upiPaymentMinutes < 10 || delivery.verificationHoldHours < 1 || delivery.codAcceptHours < 1) throw new AppError("Payment/stock-hold windows are too short.");
+    if (delivery.upiPaymentMinutes < 10) throw new AppError("Give customers at least 10 minutes to pay by UPI.");
+    // left empty it would become 0, a spot in the sea far from every address
+    const num = (k: string) => (str(fd, k) ? Number(str(fd, k)) : NaN);
+    const [lat, lng, radiusKm] = [num("centerLat"), num("centerLng"), num("radiusKm")];
+    if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)) throw new AppError("Service centre: enter its latitude and longitude, for example 18.5089 and 73.9260.");
+    if (!(radiusKm > 0 && radiusKm < 1000)) throw new AppError("Service radius: enter the distance in km, for example 35.");
+    const whatsapp = (normalizePhone(str(fd, "whatsapp")) ?? str(fd, "whatsapp")).replace(/\D/g, "");
+    if (whatsapp.length < 11) throw new AppError("WhatsApp number: enter it with the country code, for example 91 98765 43210.");
     const next = {
       ...before,
       businessName: str(fd, "businessName") || before.businessName,
@@ -442,23 +480,22 @@ export const saveSettingsA = async (fd: FormData) =>
       legalName: opt(fd, "legalName"),
       address: { line1: str(fd, "line1"), line2: opt(fd, "line2"), city: str(fd, "city"), state: str(fd, "state"), pincode: str(fd, "pincode") },
       phone: str(fd, "phone"),
-      whatsapp: str(fd, "whatsapp").replace(/\D/g, ""),
+      whatsapp,
       email: opt(fd, "email"),
-      instagram: opt(fd, "instagram"),
-      whatsappCatalog: opt(fd, "whatsappCatalog"),
-      mapsUrl: opt(fd, "mapsUrl"),
+      instagram: link(fd, "instagram", "Instagram"),
+      whatsappCatalog: link(fd, "whatsappCatalog", "WhatsApp catalogue"),
+      mapsUrl: link(fd, "mapsUrl", "Google Maps"),
       openingHours: opt(fd, "openingHours"),
       gstin: opt(fd, "gstin")?.toUpperCase(),
       fssaiLicence: opt(fd, "fssaiLicence"),
       grievance: { name: opt(fd, "grievanceName"), designation: opt(fd, "grievanceDesignation"), phone: opt(fd, "grievancePhone"), email: opt(fd, "grievanceEmail") },
       upi: { vpa: opt(fd, "upiVpa"), payeeName: opt(fd, "upiPayee") },
       delivery,
-      service: { areasLabel: str(fd, "areasLabel") || "Pune and PCMC", pincodes: [...new Set(pins)].sort(), center: { lat: Number(str(fd, "centerLat")), lng: Number(str(fd, "centerLng")) }, radiusKm: Number(str(fd, "radiusKm")) || 35 },
-      policy: { issueReportHours: str(fd, "issueReportHours") ? int(fd, "issueReportHours") : undefined, refundProcessingDays: str(fd, "refundProcessingDays") ? int(fd, "refundProcessingDays") : undefined },
+      service: { areasLabel: str(fd, "areasLabel") || "Pune and PCMC", pincodes: [...new Set(pins)].sort(), center: { lat, lng }, radiusKm },
+      policy: { issueReportHours: str(fd, "issueReportHours") ? count(fd, "issueReportHours") : undefined, refundProcessingDays: str(fd, "refundProcessingDays") ? count(fd, "refundProcessingDays") : undefined },
       seo: { title: str(fd, "seoTitle") || before.seo.title, description: str(fd, "seoDescription") || before.seo.description },
       updatedAt: new Date(),
     };
-    if (!Number.isFinite(next.service.center.lat) || !Number.isFinite(next.service.center.lng)) throw new AppError("Service centre coordinates are invalid.");
     if (next.upi.vpa && !/^[\w.-]{2,256}@[a-zA-Z][\w.-]{1,63}$/.test(next.upi.vpa)) throw new AppError("UPI ID looks invalid (expected name@bank).");
     await C.settings.replaceOne({ _id: "business" }, next, { upsert: true });
     await audit(a, "settings.update", "settings", "business", undefined, before, next);

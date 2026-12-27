@@ -7,7 +7,7 @@ import { Badge, Button, Card, EmptyState, Field, fmtDate, Input, Notice } from "
 import { C } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import type { Role } from "@/lib/types";
-import { escapeRegex } from "@/server/core";
+import { personMatch } from "@/server/core";
 import { ROLE_NAME } from "@/server/team";
 
 export const metadata = { title: "Team" };
@@ -42,15 +42,14 @@ export default async function Team({ searchParams }: PageProps<"/admin/team">) {
   const params = await searchParams;
   const q = String(params.q ?? "").trim().slice(0, 40);
   const doneId = String(params.done ?? "");
-  const rx = q ? new RegExp(escapeRegex(q), "i") : null;
-  const match = rx ? { $or: [{ name: rx }, { phoneNumber: rx }] } : {};
-  const [team, people, done] = await Promise.all([
+  const match = q ? personMatch(q) : {};
+  const [team, already, people, done] = await Promise.all([
     C.users.find({ $or: [{ role: "admin" }, { role: "delivery", partnerType: { $ne: "temporary" } }] }).sort({ role: 1, createdAt: 1 }).toArray(),
+    q ? C.users.find({ role: { $in: ["admin", "delivery"] }, partnerType: { $ne: "temporary" }, ...match }).toArray() : [],
     // people who already have an account and no team role yet; the newest until you search
     C.users.find({ role: "customer", disabled: { $ne: true }, ...match }).sort({ createdAt: -1 }).limit(q ? 25 : 8).toArray(),
     ObjectId.isValid(doneId) ? C.users.findOne({ _id: new ObjectId(doneId) }, { projection: { name: 1, role: 1 } }) : null,
   ]);
-  const already = rx ? team.filter((u) => rx.test(u.name) || rx.test(u.phoneNumber ?? "")) : [];
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div>

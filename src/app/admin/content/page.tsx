@@ -84,8 +84,8 @@ export default async function Content({ searchParams }: PageProps<"/admin/conten
         <h2 className="font-semibold">Redirects</h2>
         <p className="text-xs text-ink-500">Renaming a product, brand or category slug adds a permanent redirect automatically. Add others for changed product/brand/category URLs here.</p>
         <ActionForm draft="redirect" action={saveRedirectA} resetOnSuccess className="flex flex-wrap gap-2">
-          <Input name="from" placeholder="/p/old-slug" required className="max-w-xs" />
-          <Input name="to" placeholder="/p/new-slug" required className="max-w-xs" />
+          <Input name="from" aria-label="Old address" placeholder="/p/old-slug" required className="max-w-xs" />
+          <Input name="to" aria-label="New address" placeholder="/p/new-slug" required className="max-w-xs" />
           <Button size="sm">Add redirect</Button>
         </ActionForm>
         <ul className="divide-y divide-cream-100 text-sm">

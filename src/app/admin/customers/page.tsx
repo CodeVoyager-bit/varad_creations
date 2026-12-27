@@ -6,7 +6,7 @@ import { Badge, EmptyState, fmtDate } from "@/components/ui";
 import { C } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import type { AuthUserDoc } from "@/lib/db";
-import { escapeRegex } from "@/server/core";
+import { personMatch } from "@/server/core";
 
 export const metadata = { title: "Customers" };
 
@@ -16,9 +16,8 @@ export default async function Customers({ searchParams }: PageProps<"/admin/cust
   await requireAdmin();
   const sp = await searchParams;
   const q = String(sp.q ?? "").trim().slice(0, 40);
-  const rx = q ? new RegExp(escapeRegex(q), "i") : null;
   // admins and delivery partners shop here too; only one-day partners, who never signed up, are left out
-  const filter: Filter<AuthUserDoc> = { role: { $in: ["customer", "admin", "delivery"] }, partnerType: { $ne: "temporary" }, ...(rx ? { $or: [{ name: rx }, { phoneNumber: rx }] } : {}) };
+  const filter: Filter<AuthUserDoc> = { role: { $in: ["customer", "admin", "delivery"] }, partnerType: { $ne: "temporary" }, ...(q ? personMatch(q) : {}) };
   const [users, total] = await Promise.all([C.users.find(filter).sort({ createdAt: -1 }).limit(listSize(sp, PAGE)).toArray(), C.users.countDocuments(filter)]);
   const counts = await C.orders.aggregate<{ _id: string; n: number }>([{ $match: { userId: { $in: users.map((u) => String(u._id)) } } }, { $group: { _id: "$userId", n: { $sum: 1 } } }]).toArray();
   return (

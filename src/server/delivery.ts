@@ -55,8 +55,9 @@ export async function createBatch(actor: Actor, i: { orderIds: string[]; partner
       throw new AppError("This temporary partner already has an active batch.");
     const fields = { partnerType: "temporary" as const, accessExpiresAt, activeBatchId: batchId.toHexString() };
     if (existing) {
-      await C.users.updateOne({ _id: existing._id }, { $set: { ...fields, name: i.partner.name.trim() || existing.name, disabled: false, updatedAt: new Date() } });
-      partner = { id: existing._id.toHexString(), name: existing.name, phone };
+      const name = i.partner.name.trim() || existing.name;
+      await C.users.updateOne({ _id: existing._id }, { $set: { ...fields, name, disabled: false, updatedAt: new Date() } });
+      partner = { id: existing._id.toHexString(), name, phone };
     } else {
       const u = await createPhoneUser({ name: i.partner.name || "Delivery partner", phone, role: "delivery", partnerType: "temporary", extra: fields });
       partner = { id: u.id, name: u.name, phone };
@@ -196,7 +197,8 @@ export async function pickUpBatch(u: PartnerUser & { name?: string }, batchId: s
     })),
   );
   await C.deliveryBatches.updateOne({ _id: b._id, status: "assigned" }, { $set: { status: "in_progress" } });
-  return b.orderIds;
+  // only what left the shop with this tap: a second one, or an order cancelled meanwhile, tells nobody anything
+  return (await C.orders.find({ _id: { $in: b.orderIds }, status: "out_for_delivery", updatedAt: now }, { projection: { _id: 1 } }).toArray()).map((o) => o._id);
 }
 
 /** Closed by the shop for a partner who couldn't: the parcel and the cash are still that partner's. */

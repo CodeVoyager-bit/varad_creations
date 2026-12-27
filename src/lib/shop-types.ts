@@ -58,7 +58,10 @@ export interface ShopCategory {
 export type ShopBrand = ShopCategory & { logo?: string };
 
 export const inStock = (p: ShopProduct) => p.variants.some((v) => v.inStock);
-export const fromPrice = (p: ShopProduct) => Math.min(...p.variants.map((v) => v.pricePaise));
+/** The pack a card shows and a product page opens with: the first one that can be bought. */
+export const shownPack = (p: ShopProduct) => p.variants.find((v) => v.inStock) ?? p.variants[0];
+/** Its price, so lists sorted by price read in order. */
+export const shownPrice = (p: ShopProduct) => shownPack(p).pricePaise;
 
 export interface ShopReview {
   name: string;

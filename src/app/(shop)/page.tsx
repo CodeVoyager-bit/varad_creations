@@ -74,7 +74,7 @@ export default async function HomePage() {
 
       <section aria-label="Delivery" className="mx-auto max-w-6xl px-4 pt-3">
         <div className="lg:hidden">
-          <LocationPill areasLabel={s.service.areasLabel} />
+          <LocationPill areasLabel={s.service.areasLabel} windowHours={s.delivery.windowHours} />
         </div>
         <ul className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
           {[

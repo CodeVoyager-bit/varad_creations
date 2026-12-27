@@ -117,7 +117,7 @@ export function BrandCards({ brands, grid }: { brands: ShopBrand[]; grid?: boole
                 )}
               </span>
               <span className="line-clamp-1 text-[13px] font-bold leading-tight text-ink-900">{b.name}</span>
-              {b.productCount ? <span className="-mt-1.5 text-xs text-ink-500">{b.productCount} products</span> : null}
+              {b.productCount ? <span className="-mt-1.5 text-xs text-ink-500">{b.productCount} product{b.productCount === 1 ? "" : "s"}</span> : null}
             </Link>
           </li>
         ))}

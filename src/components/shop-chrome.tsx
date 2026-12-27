@@ -8,7 +8,7 @@ import { rupees } from "@/lib/money";
 import { cart, countOf, estimateOf, useCart } from "./cart-store";
 import { cx, Icon, Input, offline } from "./ui";
 
-export function LocationPill({ areasLabel }: { areasLabel: string }) {
+export function LocationPill({ areasLabel, windowHours }: { areasLabel: string; windowHours: number }) {
   const state = useCart();
   const ref = useRef<HTMLDialogElement>(null);
   const [pin, setPin] = useState("");
@@ -34,7 +34,7 @@ export function LocationPill({ areasLabel }: { areasLabel: string }) {
           setMsg({ ok: r.serviceable, text: r.serviceable ? `We deliver to ${r.suggestion.locality || r.suggestion.city} (${r.suggestion.pincode}).` : r.message! });
           if (r.serviceable) cart.setLocation(r.suggestion.pincode, r.suggestion.locality || r.suggestion.city);
         }),
-      () => setMsg({ ok: false, text: "Location permission was denied. No problem — enter your pincode." }),
+      (err) => setMsg({ ok: false, text: err.code === err.PERMISSION_DENIED ? "Location permission was denied. No problem — enter your pincode." : "Couldn’t find your location. Enter your pincode instead." }),
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
     );
   };
@@ -53,7 +53,7 @@ export function LocationPill({ areasLabel }: { areasLabel: string }) {
           <div className="flex items-start justify-between">
             <div>
               <h2 className="font-display text-xl font-semibold">Where should we deliver?</h2>
-              <p className="text-sm text-ink-500">We deliver across {areasLabel}, within 48 hours of order confirmation.</p>
+              <p className="text-sm text-ink-500">We deliver across {areasLabel}, within {windowHours} hours of order confirmation.</p>
             </div>
             <button onClick={() => ref.current?.close()} className="grid size-11 cursor-pointer place-items-center rounded-full bg-cream-200 hover:bg-cream-300" aria-label="Close">
               <Icon name="close" className="size-4" />

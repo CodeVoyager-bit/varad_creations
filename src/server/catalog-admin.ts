@@ -67,7 +67,7 @@ export interface ProductInput {
 
 export async function saveProduct(actor: Actor, i: ProductInput) {
   if (!i.name.trim()) throw new AppError("Product name is required.");
-  const [brand, cat] = await Promise.all([C.brands.findOne({ _id: new ObjectId(i.brandId) }), C.categories.findOne({ _id: new ObjectId(i.categoryId) })]);
+  const [brand, cat] = [i.brandId, i.categoryId].every((x) => ObjectId.isValid(x)) ? await Promise.all([C.brands.findOne({ _id: new ObjectId(i.brandId) }), C.categories.findOne({ _id: new ObjectId(i.categoryId) })]) : [];
   if (!brand || !cat) throw new AppError("Choose a brand and category.");
   const id = i.id ? new ObjectId(i.id) : new ObjectId();
   const before = i.id ? await C.products.findOne({ _id: id }) : null;
@@ -96,8 +96,10 @@ export async function saveProduct(actor: Actor, i: ProductInput) {
   return id.toHexString();
 }
 
+export const MAX_PHOTOS = 12;
+
 export async function setProductImages(actor: Actor, id: string, field: "images" | "labelImages", urls: string[]) {
-  await C.products.updateOne({ _id: new ObjectId(id) }, { $set: { [field]: urls.slice(0, 12), updatedAt: new Date() } });
+  await C.products.updateOne({ _id: new ObjectId(id) }, { $set: { [field]: urls.slice(0, MAX_PHOTOS), updatedAt: new Date() } });
   await audit(actor, "product.images", "product", id, `${field}: ${urls.length}`);
 }
 
@@ -148,6 +150,7 @@ export interface VariantInput {
 export async function saveVariant(actor: Actor, i: VariantInput) {
   if (!i.label.trim() || !i.sku.trim()) throw new AppError("Pack size label and SKU are required.");
   if (!Number.isInteger(i.mrpPaise) || !Number.isInteger(i.pricePaise) || i.pricePaise <= 0) throw new AppError("Enter valid prices.");
+  if (i.netQty !== undefined && !(i.netQty > 0 && Number.isFinite(i.netQty))) throw new AppError("Enter the pack size as a number, for example 250.");
   // Legal Metrology: never sell a pre-packaged commodity above its MRP
   if (i.pricePaise > i.mrpPaise) throw new AppError("Selling price can't be higher than the MRP printed on the pack.");
   const id = i.id ? new ObjectId(i.id) : new ObjectId();

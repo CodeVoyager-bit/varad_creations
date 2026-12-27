@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
-import { signOut } from "@/lib/auth-client";
+import { leave } from "./account-nav";
 import { cx, Icon } from "./ui";
 
 type IconName = Parameters<typeof Icon>[0]["name"];
@@ -70,10 +70,7 @@ const useActive = () => {
   return (h: string) => (h === "/admin" ? path === h : path.startsWith(h));
 };
 
-async function leaveAdmin() {
-  await signOut();
-  window.location.replace("/login"); // a full load, so nothing private stays behind the Back button
-}
+const leaveAdmin = () => leave("/login");
 
 /** Desktop: one sidebar with headed groups. */
 export function AdminSidebar() {

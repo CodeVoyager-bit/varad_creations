@@ -6,6 +6,7 @@ import { completeRegistration, startRegistration } from "@/app/actions/auth";
 import { authClient } from "@/lib/auth-client";
 import { clearDrafts, draftsBelongTo, useDraft } from "@/lib/draft";
 import { safeNext } from "@/lib/safe-next";
+import { tenDigits } from "@/lib/typed";
 import { Button, Field, Input, Notice, offline } from "./ui";
 
 /** What to tell someone when the sign-in service said no. */
@@ -34,11 +35,10 @@ function PhoneInput({ value, onChange, autoFocus }: { value: string; onChange: (
           type="tel"
           inputMode="numeric"
           autoComplete="tel-national"
-          maxLength={10}
           required
           autoFocus={autoFocus}
           value={value}
-          onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 10))}
+          onChange={(e) => onChange(tenDigits(e.target.value))}
           className="rounded-l-none"
           placeholder="98XXXXXXXX"
           name="phone"

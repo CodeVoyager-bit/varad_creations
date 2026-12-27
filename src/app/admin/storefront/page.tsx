@@ -28,7 +28,7 @@ export default async function Storefront() {
         {draft.announcement && <p className="rounded-lg bg-saffron-100 px-3 py-2 text-center text-sm text-saffron-700">{draft.announcement}</p>}
         {banner ? (
           <div className="rounded-2xl bg-gradient-to-br from-burgundy-700 to-burgundy-800 p-5 text-white">
-            <p className="text-[1.75rem] font-semibold tracking-tight text-ink-900">{banner.title}</p>
+            <p className="text-[1.75rem] font-semibold tracking-tight">{banner.title}</p>
             <p className="text-sm text-burgundy-100">{banner.subtitle}</p>
             <p className="mt-1 text-xs opacity-70">→ {banner.href ?? "/products"}</p>
           </div>

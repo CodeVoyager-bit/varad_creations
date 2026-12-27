@@ -78,4 +78,11 @@ export function slugify(s: string) {
     .slice(0, 80);
 }
 
+/** Finds people by part of the name, or of the number however it is written ("98765 43210", "+91-98765…"). */
+export const personMatch = (q: string) => {
+  const rx = new RegExp(escapeRegex(q), "i");
+  const digits = q.replace(/\D/g, "").replace(/^0+/, "");
+  return { $or: [{ name: rx }, ...(digits && !/[a-z]/i.test(q) ? [{ phoneNumber: new RegExp(digits) }] : [])] };
+};
+
 export const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -1,15 +1,9 @@
 "use client";
-import { signOut } from "@/lib/auth-client";
+import { leave } from "./account-nav";
 
 export function SignOutButton() {
   return (
-    <button
-      className="font-semibold text-burgundy-700"
-      onClick={async () => {
-        await signOut();
-        window.location.replace("/login"); // a full load, so nothing private stays behind the Back button
-      }}
-    >
+    <button type="button" className="font-semibold text-burgundy-700" onClick={() => leave("/login")}>
       Sign out
     </button>
   );

@@ -1,3 +1,4 @@
+import type { Filter } from "mongodb";
 import Link from "next/link";
 import { resolveAlert } from "@/app/actions/admin";
 import { ActionButton } from "@/components/admin-ui";
@@ -8,6 +9,7 @@ import { C, plain } from "@/lib/db";
 import { rupees } from "@/lib/money";
 import { requireAdmin } from "@/lib/session";
 import { launchGaps } from "@/lib/settings-defaults";
+import type { OrderDoc } from "@/lib/types";
 import { nowMs } from "@/server/core";
 import { processReservationExpiries } from "@/server/orders";
 import { loadSettings } from "@/server/settings";
@@ -16,6 +18,7 @@ export const metadata = { title: "Overview" };
 
 const DAY = 86400_000;
 const OPEN = { $nin: ["delivered", "cancelled"] as ("delivered" | "cancelled")[] };
+const units = (items: { qty: number }[]) => items.reduce((a, i) => a + i.qty, 0) + (items.length === 1 && items[0].qty === 1 ? " item" : " items");
 const istDay = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 async function received(from: Date, to: Date) {
@@ -54,14 +57,18 @@ export default async function Overview() {
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const days14 = Array.from({ length: 14 }, (_, i) => istDay(now - (13 - i) * DAY));
 
-  const [verify, toAccept, packing, ready, outNow, delayed, exceptions, supportOpen, lowStock, expiring, alerts, unpaid, unsettled, week, prevWeek, todayIn, daily, recent, settings] = await Promise.all([
-    C.orders.countDocuments({ paymentStatus: "verification_pending" }),
-    C.orders.countDocuments({ status: "placed", paymentStatus: { $in: ["paid", "cod_due"] } }),
+  const toVerify: Filter<OrderDoc> = { paymentStatus: "verification_pending" };
+  const waitsForYes: Filter<OrderDoc> = { status: "placed", paymentStatus: { $in: ["paid", "cod_due"] } };
+  const exception: Filter<OrderDoc> = { exception: { $type: "string" }, status: { $ne: "delivered" } };
+  const [needs, verify, toAccept, packing, ready, outNow, delayed, exceptions, supportOpen, lowStock, expiring, alerts, unpaid, unsettled, week, prevWeek, todayIn, daily, recent, settings] = await Promise.all([
+    C.orders.countDocuments({ $or: [toVerify, waitsForYes, exception] }), // an order can be in two of these
+    C.orders.countDocuments(toVerify),
+    C.orders.countDocuments(waitsForYes),
     C.orders.countDocuments({ status: { $in: ["confirmed", "packing"] } }),
     C.orders.countDocuments({ status: { $in: ["ready_for_dispatch", "rescheduled"] }, "delivery.batchId": null }),
     C.orders.countDocuments({ status: "out_for_delivery" }),
     C.orders.countDocuments({ status: OPEN, expectedBy: { $lt: new Date(now) } }),
-    C.orders.countDocuments({ exception: { $type: "string" }, status: { $ne: "delivered" } }),
+    C.orders.countDocuments(exception),
     C.support.countDocuments({ status: "open" }),
     C.variants.find({ active: true, $expr: { $lte: ["$available", "$lowStockThreshold"] } }).sort({ available: 1 }).limit(5).toArray(),
     C.batches.countDocuments({ status: "sellable", qty: { $gt: 0 }, expiryDate: { $lt: in45 } }),
@@ -83,7 +90,6 @@ export default async function Overview() {
   const [handovers, reviewsToCheck, waiting] = await Promise.all([C.cashHandovers.countDocuments({ confirmedAt: { $exists: false } }), C.reviews.countDocuments({ status: "pending" }), C.restockRequests.countDocuments({ notifiedAt: { $exists: false } })]);
   const lowNames = await C.products.find({ _id: { $in: lowStock.map((v) => v.productId) } }, { projection: { name: 1 } }).toArray();
   const gaps = launchGaps(settings);
-  const needs = verify + toAccept + exceptions;
   const delta = prevWeek ? Math.round(((week - prevWeek) / prevWeek) * 100) : null;
   const days: Day[] = days14.map((key) => {
     const d = daily.find((x) => x._id === key);
@@ -186,7 +192,7 @@ export default async function Overview() {
             <span className="relative block text-sm font-medium text-white/90">Needs you now</span>
             <b className="relative mt-3 block text-5xl font-semibold leading-none tabular-nums">{needs}</b>
             <span className="relative mt-3 block text-xs leading-relaxed text-white/90">
-              {verify} to verify · {toAccept} to accept · {exceptions} exceptions
+              {verify} to verify · {toAccept} to accept · {exceptions} exception{exceptions === 1 ? "" : "s"}
             </span>
           </Link>
           <Tile href="/admin/orders?tab=packing" label="To pack" value={packing} icon="box" hint="confirmed & packing" />
@@ -273,18 +279,18 @@ export default async function Overview() {
             <ul className="divide-y divide-cream-200">
               {plain(recent).map((o) => (
                 <li key={o._id}>
-                  <Link href={`/admin/orders/${o._id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 hover:bg-cream-50 sm:flex-nowrap">
+                  <Link href={`/admin/orders/${o._id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 hover:bg-cream-50">
                     <span className="grid size-10 shrink-0 place-items-center rounded-full bg-cream-100 text-xs font-bold text-ink-700">{o.address.name.trim().slice(0, 2).toUpperCase()}</span>
-                    <span className="min-w-0 flex-1">
+                    <span className="min-w-40 flex-1">
                       <b className="block text-sm text-ink-900">
                         #{o.number} · {o.address.name}
                       </b>
                       <span className="block truncate text-xs text-ink-500">
-                        {fmtDate(o.createdAt)} · {o.items.reduce((a, i) => a + i.qty, 0)} items · {o.paymentMethod.toUpperCase()}
+                        {fmtDate(o.createdAt)} · {units(o.items)} · {o.paymentMethod.toUpperCase()}
                       </span>
                     </span>
                     <StatusBadges o={o} />
-                    <b className="w-20 text-right text-sm tabular-nums">{rupees(o.pricing.totalPaise)}</b>
+                    <b className="ml-auto w-20 text-right text-sm tabular-nums">{rupees(o.pricing.totalPaise)}</b>
                   </Link>
                 </li>
               ))}

@@ -31,6 +31,9 @@ async function run<T extends object>(fn: () => Promise<T>): Promise<ActionResult
   }
 }
 
+/** The first problem in plain words; zod's own text for "too long" isn't. */
+const whatIsWrong = ({ issues: [i] }: z.ZodError) => (i.code === "too_big" ? `Please shorten the ${String(i.path[0])}: up to ${i.maximum} letters.` : i.message);
+
 const addressSchema = z.object({
   id: z.string().optional(),
   label: z.string().trim().max(30).default("Home"),
@@ -41,7 +44,7 @@ const addressSchema = z.object({
   street: z.string().trim().min(2, "Enter street / locality").max(160),
   landmark: z.string().trim().max(120).optional(),
   pincode: z.string().trim().regex(/^\d{6}$/, "Enter a 6-digit pincode"),
-  city: z.string().trim().min(2).max(60),
+  city: z.string().trim().min(2, "Enter the city").max(60),
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
   instructions: z.string().trim().max(200).optional(),
@@ -53,7 +56,7 @@ export async function saveAddress(input: AddressInput) {
   const user = await requireUser("/account");
   return run(async () => {
     const parsed = addressSchema.safeParse(input);
-    if (!parsed.success) throw new AppError(parsed.error.issues[0].message);
+    if (!parsed.success) throw new AppError(whatIsWrong(parsed.error));
     const a = parsed.data;
     const phone = normalizePhone(a.phone);
     if (!phone) throw new AppError("Enter a valid 10-digit mobile number for delivery.");
@@ -66,14 +69,16 @@ export async function saveAddress(input: AddressInput) {
       delete doc.lat;
       delete doc.lng;
     }
-    if (doc.isDefault) await C.addresses.updateMany({ userId: user.id }, { $set: { isDefault: false } });
+    const onlyDefault = (id: ObjectId) => doc.isDefault && C.addresses.updateMany({ userId: user.id, _id: { $ne: id } }, { $set: { isDefault: false } });
     if (a.id) {
       const r = await C.addresses.updateOne({ _id: new ObjectId(a.id), userId: user.id }, { $set: doc, ...(noPin ? { $unset: { lat: "", lng: "" } } : {}) });
       if (!r.matchedCount) throw new AppError("Address not found.");
+      await onlyDefault(new ObjectId(a.id));
       return { id: a.id };
     }
     if ((await C.addresses.countDocuments({ userId: user.id })) >= 10) throw new AppError("You can save up to 10 addresses.");
     const r = await C.addresses.insertOne({ ...doc, _id: new ObjectId(), createdAt: new Date() });
+    await onlyDefault(r.insertedId);
     return { id: r.insertedId.toHexString() };
   });
 }
@@ -201,7 +206,7 @@ export async function createSupportRequest(input: z.input<typeof supportSchema>)
   const user = await requireUser();
   return run(async () => {
     const p = supportSchema.safeParse(input);
-    if (!p.success) throw new AppError(p.error.issues[0].message);
+    if (!p.success) throw new AppError(whatIsWrong(p.error));
     if (!(await rateLimit(`support:${user.id}`, 10, 3600))) throw new AppError("Too many requests. Please call or WhatsApp us.");
     const order = p.data.orderId && ObjectId.isValid(p.data.orderId) ? await C.orders.findOne({ _id: new ObjectId(p.data.orderId), userId: user.id }) : null;
     const ticket = `VC-T${String(await nextSeq("ticket")).padStart(5, "0")}`;

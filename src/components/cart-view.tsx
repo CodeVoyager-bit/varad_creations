@@ -5,7 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import { quoteCart, type CartQuote } from "@/app/actions/public";
 import { useDraft } from "@/lib/draft";
 import { rupees } from "@/lib/money";
-import { fromPrice, type ShopProduct } from "@/lib/shop-types";
+import { shownPrice, type ShopProduct } from "@/lib/shop-types";
 import { cart, MAX_QTY, useCart, useHydrated, type CartLine, type CartState } from "./cart-store";
 import { PackArt, ProductCard } from "./product-card";
 import { Button, ButtonLink, cx, EmptyState, Icon, Input, Notice } from "./ui";
@@ -39,6 +39,13 @@ export function useQuote() {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, tick]);
+  // keep the prices shown beside each item in step with the server's, on the cart and at checkout
+  useEffect(() => {
+    q?.lines.forEach((sv) => {
+      const local = cart.get().lines.find((l) => l.variantId === sv.variantId);
+      if (local && local.pricePaise !== sv.unitPricePaise) cart.setQty({ ...local, pricePaise: sv.unitPricePaise, mrpPaise: sv.mrpPaise }, local.qty);
+    });
+  }, [q]);
   return { s, q: s.lines.length ? q : null, pending, error, retry: () => setTick((x) => x + 1) };
 }
 
@@ -137,7 +144,7 @@ function Suggestions({ products, s, left }: { products: ShopProduct[]; s: CartSt
   const inCart = new Set(s.lines.map((l) => l.variantId));
   const pool = products.filter((p) => !p.variants.some((v) => inCart.has(v.id)));
   const list = left
-    ? [...pool.filter((p) => fromPrice(p) >= left).sort((a, b) => fromPrice(a) - fromPrice(b)), ...pool.filter((p) => fromPrice(p) < left).sort((a, b) => fromPrice(b) - fromPrice(a))]
+    ? [...pool.filter((p) => shownPrice(p) >= left).sort((a, b) => shownPrice(a) - shownPrice(b)), ...pool.filter((p) => shownPrice(p) < left).sort((a, b) => shownPrice(b) - shownPrice(a))]
     : [...pool].sort((a, b) => Number(b.bestseller) - Number(a.bestseller));
   if (!list.length) return null;
   return (
@@ -160,13 +167,6 @@ export function CartView({ suggestions = [] }: { suggestions?: ShopProduct[] }) 
   const { s, q, pending, error, retry } = useQuote();
   const [code, setCode] = useState("");
   useDraft("cart-coupon", code, setCode, "");
-  // keep display snapshots in sync with server prices
-  useEffect(() => {
-    q?.lines.forEach((sv) => {
-      const local = cart.get().lines.find((l) => l.variantId === sv.variantId);
-      if (local && local.pricePaise !== sv.unitPricePaise) cart.setQty({ ...local, pricePaise: sv.unitPricePaise, mrpPaise: sv.mrpPaise }, local.qty);
-    });
-  }, [q]);
   const hydrated = useHydrated();
   if (!hydrated) return <div className="h-64" />;
   if (!s.lines.length)

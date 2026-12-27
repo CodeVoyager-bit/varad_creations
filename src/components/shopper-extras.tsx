@@ -13,13 +13,13 @@ import { ButtonLink, cx, EmptyState, Icon, offline } from "./ui";
 
 const byIds = (ids: string[], products: ShopProduct[]) => ids.map((id) => products.find((p) => p.id === id)).filter((p): p is ShopProduct => !!p);
 
-/** Keeps an in-progress order page current, without interrupting someone typing in a form. */
+/** Keeps an in-progress order page current, without interrupting someone filling in a form or answering a question. */
 export function AutoRefresh({ every = 30_000 }: { every?: number }) {
   const router = useRouter();
   useEffect(() => {
     const t = setInterval(() => {
-      const el = document.activeElement;
-      if (navigator.onLine && document.visibilityState === "visible" && !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) router.refresh();
+      const busy = document.activeElement?.matches("input, textarea, select") || document.querySelector("dialog[open]");
+      if (navigator.onLine && document.visibilityState === "visible" && !busy) router.refresh();
     }, every);
     return () => clearInterval(t);
   }, [router, every]);

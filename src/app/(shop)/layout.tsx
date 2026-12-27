@@ -23,7 +23,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 pb-2 pt-2.5 md:gap-5 md:py-3">
           <Logo name={s.businessName} logoUrl={s.logoUrl} />
           <div className="hidden min-w-0 max-w-56 lg:block">
-            <LocationPill areasLabel={s.service.areasLabel} />
+            <LocationPill areasLabel={s.service.areasLabel} windowHours={s.delivery.windowHours} />
           </div>
           <SearchBox className="hidden flex-1 md:flex" />
           <div className="ml-auto flex items-center gap-1">

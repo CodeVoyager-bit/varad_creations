@@ -43,7 +43,7 @@ export async function deliver(orderId: string, fd: FormData) {
     const method = String(fd.get("method") ?? "");
     const amount = String(fd.get("amount") ?? "");
     // enough for typing slips, far too few to guess the customer's code
-    if (!(await rateLimit(`deliver:${orderId}`, 12, 3600))) throw new AppError("Too many tries. Please call the shop.");
+    if (!(await rateLimit(`deliver:${u.id}:${orderId}`, 12, 3600))) throw new AppError("Too many tries. Please call the shop.");
     await markDelivered(actor(u), u, orderId, {
       confirm: fd.get("confirm") === "on",
       code: String(fd.get("code") ?? ""),

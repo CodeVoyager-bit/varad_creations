@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useState } from "react";
 import { rupees } from "@/lib/money";
+import { searchKey, searchWords } from "@/lib/typed";
 import { cx, Icon } from "./ui";
 
 interface Hit {
@@ -22,8 +23,8 @@ const HINTS = ["ratlami sev", "khari", "poha masala", "bhujia", "chivda"];
 let index: Promise<Hit[]> | null = null;
 const loadIndex = () =>
   (index ??= fetch("/search-index")
-    .then((r) => (r.ok ? r.json() : []))
-    .catch(() => ((index = null), [])));
+    .then((r) => (r.ok ? r.json() : Promise.reject()))
+    .catch(() => ((index = null), []))); // tried again at the next key press
 
 /** Bold the first matching term in a product name. */
 function Mark({ text, term }: { text: string; term?: string }) {
@@ -46,16 +47,16 @@ export function SearchBox({ className = "flex" }: { className?: string }) {
   const router = useRouter();
   const id = useId();
   const [q, setQ] = useState("");
-  const [items, setItems] = useState<Hit[]>([]);
+  const [items, setItems] = useState<Hit[] | null>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const terms = searchWords(q);
   const hits = useMemo(
     () =>
       terms.length
-        ? items
+        ? (items ?? [])
             .filter((h) => terms.every((t) => h.keys.includes(t)))
-            .sort((a, b) => Number(b.inStock) - Number(a.inStock) || Number(b.name.toLowerCase().includes(terms[0])) - Number(a.name.toLowerCase().includes(terms[0])))
+            .sort((a, b) => Number(b.inStock) - Number(a.inStock) || Number(searchKey(b.name).includes(terms[0])) - Number(searchKey(a.name).includes(terms[0])))
             .slice(0, 6)
         : [],
     // terms is derived from q
@@ -181,7 +182,8 @@ export function SearchBox({ className = "flex" }: { className?: string }) {
                   </li>
                 ))}
               </ul>
-              {!hits.length && <p className="px-4 py-3 text-sm text-ink-500">{items.length ? "No products match yet — try another word." : "Loading suggestions…"}</p>}
+              {/* an empty list means it couldn't be fetched; the full search below still works */}
+              {!hits.length && items?.length !== 0 && <p className="px-4 py-3 text-sm text-ink-500">{items ? "No products match yet — try another word." : "Loading suggestions…"}</p>}
               <button type="submit" className="flex w-full cursor-pointer items-center gap-2 border-t border-cream-200 px-4 py-3 text-left text-sm font-semibold text-burgundy-700 hover:bg-cream-100">
                 <Icon name="search" className="size-4" />
                 See all results for “{q.trim()}”

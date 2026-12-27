@@ -3,13 +3,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTransition } from "react";
 import { signOut } from "@/lib/auth-client";
-import { cx, Icon } from "./ui";
+import { ask } from "./confirm-box";
+import { cx, Icon, offline } from "./ui";
 
 /** Next keeps recent pages mounted, so leaving an account needs a full load or its details stay for the next person. */
-export async function leave() {
-  await signOut();
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  window.location.assign("/");
+export async function leave(to = "/") {
+  const failed = await signOut().then(() => null, offline);
+  if (!failed) return window.location.replace(to);
+  if (await ask({ title: "You’re still signed in", body: failed.error, yes: "Try again" })) await leave(to);
 }
 
 const MENU = [
@@ -27,7 +28,7 @@ const row = "flex min-h-14 w-full cursor-pointer items-center gap-3 px-4 py-2 te
 export function AccountNav({ hub }: { hub?: boolean }) {
   const path = usePathname();
   const [leaving, start] = useTransition();
-  const out = { type: "button" as const, disabled: leaving, onClick: () => start(leave) };
+  const out = { type: "button" as const, disabled: leaving, onClick: () => start(() => leave()) };
 
   if (hub)
     return (

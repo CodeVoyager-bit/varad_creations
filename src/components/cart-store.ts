@@ -32,12 +32,19 @@ let state: CartState = EMPTY;
 let loaded = false;
 const subs = new Set<() => void>();
 
+/** Stored text can be old or damaged; a line that isn't whole would break every page that counts the cart. */
+export function parseCart(raw: string | null): CartState {
+  const c = raw && (JSON.parse(raw) as CartState | null);
+  if (!c || !Array.isArray(c.lines)) return EMPTY;
+  const whole = (l: CartLine | null) => !!l && [l.variantId, l.name, l.brand, l.label, l.slug].every((x) => typeof x === "string") && [l.pricePaise, l.mrpPaise].every(Number.isFinite) && Number.isInteger(l.qty) && l.qty > 0;
+  return { ...c, lines: c.lines.filter(whole) };
+}
+
 function load() {
   if (loaded || typeof window === "undefined") return;
   loaded = true;
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) state = { ...EMPTY, ...JSON.parse(raw) };
+    state = parseCart(localStorage.getItem(KEY));
   } catch {
     /* private mode / blocked storage: cart stays in memory */
   }
@@ -54,7 +61,7 @@ function save(next: CartState) {
 
 if (typeof window !== "undefined")
   window.addEventListener("storage", (e) => {
-    if (e.key !== KEY) return;
+    if (e.key && e.key !== KEY) return; // no key: everything was cleared
     loaded = false;
     load();
     subs.forEach((f) => f());

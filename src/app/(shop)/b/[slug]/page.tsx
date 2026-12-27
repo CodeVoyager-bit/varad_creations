@@ -3,7 +3,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { Breadcrumbs, JsonLd, PageMotion } from "@/components/catalog";
 import { ProductBrowser } from "@/components/product-browser";
 import { siteUrl } from "@/lib/site";
-import { getCatalog, getRedirect, toCard } from "@/server/storefront";
+import { getCatalog, getRedirect, getSettings, toCard } from "@/server/storefront";
 
 // fully static so unknown slugs get a real 404 (or 308 to a renamed brand)
 export const ensureStatic = "navigation";
@@ -25,10 +25,10 @@ async function load(slug: string) {
 }
 
 export async function generateMetadata({ params }: PageProps<"/b/[slug]">): Promise<Metadata> {
-  const { cat } = await load((await params).slug);
+  const [{ cat }, { delivery }] = await Promise.all([load((await params).slug), getSettings()]);
   return {
     title: cat.seo?.title ?? `${cat.name} — buy online in Pune & PCMC`,
-    description: cat.seo?.description ?? cat.description ?? `${cat.name} snacks and namkeen delivered across Pune and PCMC within 48 hours of order confirmation.`,
+    description: cat.seo?.description ?? cat.description ?? `${cat.name} snacks and namkeen delivered across Pune and PCMC within ${delivery.windowHours} hours of order confirmation.`,
     alternates: { canonical: `/b/${cat.slug}` },
   };
 }

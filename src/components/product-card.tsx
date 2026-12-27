@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState, ViewTransition } from "react";
 import { rupees, percentOff } from "@/lib/money";
-import { inStock, type ShopProduct, type ShopVariant } from "@/lib/shop-types";
+import { inStock, shownPack, type ShopProduct, type ShopVariant } from "@/lib/shop-types";
 import { cart, MAX_QTY, qtyOf, useCart } from "./cart-store";
 import { flyToCart } from "./fly-to-cart";
 import { RatingBadge } from "./reviews";
@@ -122,7 +122,7 @@ export function PackMorph({ id, on = true, children }: { id: string; on?: boolea
 export function ProductCard({ p, morph }: { p: ShopProduct; morph?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const state = useCart();
-  const v0 = p.variants.find((v) => v.inStock) ?? p.variants[0];
+  const v0 = shownPack(p);
   const multi = p.variants.length > 1;
   const inCart = p.variants.reduce((a, v) => a + qtyOf(state, v.id), 0);
   const off = percentOff(v0.mrpPaise, v0.pricePaise);

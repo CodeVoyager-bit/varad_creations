@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ProductBrowser } from "@/components/product-browser";
 import { EmptyState, PageLoading } from "@/components/ui";
+import { searchKey, searchWords } from "@/lib/typed";
 import { getCatalog, toCard } from "@/server/storefront";
 import { PageMotion } from "@/components/catalog";
 
@@ -20,21 +21,19 @@ export default function SearchPage(props: PageProps<"/search">) {
   );
 }
 
-const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\w\s]/g, " ");
-
 async function Results({ searchParams }: PageProps<"/search">) {
   const raw = (await searchParams).q;
   const q = (Array.isArray(raw) ? raw[0] : raw ?? "").trim().slice(0, 80);
   const { products, brands, categories } = await getCatalog();
-  const terms = norm(q).split(/\s+/).filter(Boolean);
+  const terms = searchWords(q);
   const hits = terms.length
     ? products.filter((p) => {
-        const hay = norm(`${p.name} ${p.brand.name} ${p.category.name} ${p.tags.join(" ")}`);
+        const hay = searchKey(`${p.name} ${p.brand.name} ${p.category.name} ${p.tags.join(" ")}`);
         return p.status === "active" && terms.every((t) => hay.includes(t));
       })
     : [];
-  const brandHits = terms.length ? brands.filter((b) => terms.every((t) => norm(b.name).includes(t))) : [];
-  const catHits = terms.length ? categories.filter((c) => terms.every((t) => norm(c.name).includes(t))) : [];
+  const brandHits = terms.length ? brands.filter((b) => b.productCount && terms.every((t) => searchKey(b.name).includes(t))) : [];
+  const catHits = terms.length ? categories.filter((c) => c.productCount && terms.every((t) => searchKey(c.name).includes(t))) : [];
   return (
     <PageMotion>
       <>

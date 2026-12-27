@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { notifyWhenBack } from "@/app/actions/customer";
 import { percentOff, rupees } from "@/lib/money";
-import type { ShopProduct } from "@/lib/shop-types";
+import { shownPack, type ShopProduct } from "@/lib/shop-types";
 import Link from "next/link";
 import { cart, qtyOf, useCart } from "./cart-store";
 import { flyToCart } from "./fly-to-cart";
@@ -11,8 +11,10 @@ import { PushSwitch } from "./push-switch";
 import { Badge, cx, Icon, offline } from "./ui";
 
 export function BuyBox({ p, discontinued, whatsapp }: { p: ShopProduct; discontinued: boolean; whatsapp?: string }) {
-  const [vid, setVid] = useState((p.variants.find((v) => v.inStock) ?? p.variants[0]).id);
-  const v = p.variants.find((x) => x.id === vid)!;
+  const [picked, setVid] = useState(shownPack(p).id);
+  // the picked pack may be taken off sale while this page is open
+  const v = p.variants.find((x) => x.id === picked) ?? shownPack(p);
+  const vid = v.id;
   const off = percentOff(v.mrpPaise, v.pricePaise);
   return (
     <div className="space-y-4">

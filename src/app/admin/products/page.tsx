@@ -7,7 +7,7 @@ import { Badge, ButtonLink, cx, EmptyState, Icon, inputClass } from "@/component
 import { C } from "@/lib/db";
 import { rupees } from "@/lib/money";
 import { requireAdmin } from "@/lib/session";
-import { escapeRegex } from "@/server/core";
+import { searchKey, searchWords } from "@/lib/typed";
 
 export const metadata = { title: "Products" };
 
@@ -25,16 +25,20 @@ export default async function Products({ searchParams }: PageProps<"/admin/produ
   const q = String(sp.q ?? "").trim().slice(0, 60);
   const show = FILTERS.find(([k]) => k === sp.show)?.[0] ?? "all";
   const cat = ObjectId.isValid(String(sp.cat)) ? String(sp.cat) : "";
-  // ponytail: every match is read, because the counts on the tabs need stock and photos; page it in the database past a few thousand products
-  const found = await C.products
-    .find({ ...(q ? { searchText: new RegExp(escapeRegex(q.toLowerCase())) } : {}), ...(cat ? { categoryId: new ObjectId(cat) } : {}) }, { projection: { name: 1, images: 1, status: 1, categoryId: 1, brandId: 1 } })
-    .sort({ updatedAt: -1 })
-    .toArray();
-  const [variants, brands, cats] = await Promise.all([
-    C.variants.find({ productId: { $in: found.map((p) => p._id) } }).toArray(),
+  // ponytail: every product in the category is read, because the counts on the tabs need stock and photos; page it in the database past a few thousand products
+  const [all, brands, cats] = await Promise.all([
+    C.products.find(cat ? { categoryId: new ObjectId(cat) } : {}, { projection: { name: 1, images: 1, status: 1, categoryId: 1, brandId: 1, tags: 1 } }).sort({ updatedAt: -1 }).toArray(),
     C.brands.find({}).toArray(),
     C.categories.find({}).sort({ sortOrder: 1, name: 1 }).toArray(),
   ]);
+  // by the names brands and categories have today, the same way customers search
+  const nameOf = (list: { _id: ObjectId; name: string }[], id: ObjectId) => list.find((x) => x._id.equals(id))?.name ?? "";
+  const words = searchWords(q);
+  const found = all.filter((p) => {
+    const text = searchKey(`${p.name} ${nameOf(brands, p.brandId)} ${nameOf(cats, p.categoryId)} ${p.tags.join(" ")}`);
+    return words.every((w) => text.includes(w));
+  });
+  const variants = await C.variants.find({ productId: { $in: found.map((p) => p._id) } }).toArray();
   // what stops a product selling well, in plain words
   const rows = found.map((p) => {
     const vs = variants.filter((v) => v.productId.equals(p._id));

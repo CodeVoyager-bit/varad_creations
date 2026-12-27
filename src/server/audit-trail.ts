@@ -3,7 +3,7 @@ import { fmtDate } from "@/components/ui";
 import { C } from "@/lib/db";
 import { rupees } from "@/lib/money";
 import type { AuditDoc } from "@/lib/types";
-import { escapeRegex } from "./core";
+import { escapeRegex, personMatch } from "./core";
 
 /** The activity log in the shop's words. tests/activity-log.test.ts fails when a new action has none. */
 export const AUDIT_WORDS: Record<string, string> = {
@@ -125,7 +125,7 @@ async function matching(q: string): Promise<Filter<AuditDoc>> {
   const rx = new RegExp(escapeRegex(q), "i");
   const only = { projection: { _id: 1 } } as const;
   const [users, orders, products] = await Promise.all([
-    C.users.find({ $or: [{ name: rx }, { phoneNumber: rx }] }, only).limit(50).toArray(),
+    C.users.find(personMatch(q), only).limit(50).toArray(),
     /^#?\w*\d/.test(q) ? C.orders.find({ number: new RegExp(escapeRegex(q.replace(/^#/, "")), "i") }, only).limit(50).toArray() : [],
     C.products.find({ searchText: new RegExp(escapeRegex(q.toLowerCase())) }, only).limit(200).toArray(),
   ]);

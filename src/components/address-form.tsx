@@ -3,6 +3,7 @@ import { useState, useTransition } from "react";
 import { locate } from "@/app/actions/public";
 import { saveAddress, type AddressInput } from "@/app/actions/customer";
 import { useDraft } from "@/lib/draft";
+import { tenDigits } from "@/lib/typed";
 import { Button, Field, Icon, Input, KeptNote, Notice, offline, Textarea } from "./ui";
 
 export interface SavedAddress extends AddressInput {
@@ -78,28 +79,28 @@ export function AddressForm({ initial, defaultName, defaultPhone, onSaved, onCan
       )}
       <div className="grid grid-cols-2 gap-3">
         <Field label="Recipient name" className="col-span-2 sm:col-span-1">
-          <Input required autoComplete="name" value={a.name} onChange={set("name")} />
+          <Input required minLength={2} maxLength={80} autoComplete="name" value={a.name} onChange={set("name")} />
         </Field>
         <Field label="Mobile number" className="col-span-2 sm:col-span-1">
-          <Input required type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={a.phone} onChange={(e) => setA({ ...a, phone: e.target.value.replace(/\D/g, "") })} />
+          <Input required type="tel" inputMode="numeric" autoComplete="tel-national" value={a.phone} onChange={(e) => setA({ ...a, phone: tenDigits(e.target.value) })} />
         </Field>
         <Field label="Flat / house no." className="col-span-2 sm:col-span-1">
-          <Input required autoComplete="address-line1" value={a.flat} onChange={set("flat")} />
+          <Input required maxLength={80} autoComplete="address-line1" value={a.flat} onChange={set("flat")} />
         </Field>
         <Field label="Building / society" className="col-span-2 sm:col-span-1">
-          <Input required value={a.building} onChange={set("building")} />
+          <Input required minLength={2} maxLength={120} value={a.building} onChange={set("building")} />
         </Field>
         <Field label="Street / locality" className="col-span-2">
-          <Input required autoComplete="address-line2" value={a.street} onChange={set("street")} />
+          <Input required minLength={2} maxLength={160} autoComplete="address-line2" value={a.street} onChange={set("street")} />
         </Field>
         <Field label="Landmark (optional)" className="col-span-2">
-          <Input value={a.landmark ?? ""} onChange={set("landmark")} />
+          <Input maxLength={120} value={a.landmark ?? ""} onChange={set("landmark")} />
         </Field>
         <Field label="Pincode">
           <Input required inputMode="numeric" autoComplete="postal-code" maxLength={6} value={a.pincode} onChange={(e) => setA({ ...a, pincode: e.target.value.replace(/\D/g, "") })} />
         </Field>
         <Field label="City">
-          <Input required autoComplete="address-level2" value={a.city} onChange={set("city")} />
+          <Input required minLength={2} maxLength={60} autoComplete="address-level2" value={a.city} onChange={set("city")} />
         </Field>
         <Field label="Delivery instructions (optional)" className="col-span-2">
           <Textarea rows={2} maxLength={200} value={a.instructions ?? ""} onChange={set("instructions")} placeholder="e.g. Call before arriving…" />

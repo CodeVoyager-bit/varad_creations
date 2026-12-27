@@ -24,7 +24,7 @@ export function StorefrontEditor({ initial }: { initial: StorefrontContent }) {
       {typed.kept && <KeptNote startOver={typed.startOver} />}
       <Card className="space-y-3 p-4">
         <h2 className="font-semibold">Announcement strip (optional)</h2>
-        <Input value={c.announcement ?? ""} onChange={(e) => setC({ ...c, announcement: e.target.value || undefined })} placeholder="e.g. Diwali orders: place by 28 Oct for delivery before the festival" />
+        <Input aria-label="Announcement" value={c.announcement ?? ""} onChange={(e) => setC({ ...c, announcement: e.target.value || undefined })} placeholder="e.g. Diwali orders: place by 28 Oct for delivery before the festival" />
       </Card>
       <Card className="space-y-3 p-4">
         <h2 className="font-semibold">Banners (the first active one is shown)</h2>
@@ -62,10 +62,10 @@ export function StorefrontEditor({ initial }: { initial: StorefrontContent }) {
               )}
             </div>
             <div className="flex items-center gap-4 text-sm">
-              <label className="flex items-center gap-2">
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 pr-2">
                 <input type="checkbox" checked={b.active} onChange={(e) => setBanner(i, { active: e.target.checked })} className="accent-burgundy-600" /> Active
               </label>
-              <button type="button" className="text-danger-600" onClick={() => setC({ ...c, banners: c.banners.filter((_, k) => k !== i) })}>
+              <button type="button" className="min-h-11 cursor-pointer px-2 text-danger-600" onClick={() => setC({ ...c, banners: c.banners.filter((_, k) => k !== i) })}>
                 Delete
               </button>
             </div>
@@ -89,11 +89,11 @@ export function StorefrontEditor({ initial }: { initial: StorefrontContent }) {
             <Field label="Product tag">
               <Input value={col.tag} onChange={(e) => setCol(i, { tag: e.target.value.trim().toLowerCase() })} />
             </Field>
-            <div className="flex items-end gap-4 pb-3 text-sm">
-              <label className="flex items-center gap-2">
+            <div className="flex items-end gap-4 text-sm">
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 pr-2">
                 <input type="checkbox" checked={col.active} onChange={(e) => setCol(i, { active: e.target.checked })} className="accent-burgundy-600" /> Active
               </label>
-              <button type="button" className="text-danger-600" onClick={() => setC({ ...c, collections: c.collections.filter((_, k) => k !== i) })}>
+              <button type="button" className="min-h-11 cursor-pointer px-2 text-danger-600" onClick={() => setC({ ...c, collections: c.collections.filter((_, k) => k !== i) })}>
                 Delete
               </button>
             </div>

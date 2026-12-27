@@ -39,7 +39,7 @@ export function BatchCreator({ action, orders, partners }: { action: (fd: FormDa
               <Input name="tempName" required />
             </Field>
             <Field label="Mobile (10 digits)">
-              <Input name="tempPhone" inputMode="numeric" maxLength={10} required />
+              <Input name="tempPhone" type="tel" inputMode="numeric" maxLength={16} required />
             </Field>
             <Field label="Access for (hours)" hint="Ends earlier if the batch completes.">
               <Input name="accessHours" type="number" min={1} max={24} defaultValue={8} />

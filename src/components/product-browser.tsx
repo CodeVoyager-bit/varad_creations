@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { fromPrice, inStock, type ShopProduct } from "@/lib/shop-types";
+import { inStock, shownPrice, type ShopProduct } from "@/lib/shop-types";
 import { ProductGrid } from "./catalog";
 import { cx, EmptyState, Select } from "./ui";
 
@@ -22,8 +22,8 @@ export function ProductBrowser({ products, facet }: { products: ShopProduct[]; f
     let l = products.filter((p) => (!onlyInStock || inStock(p)) && (!facet || !picked.length || picked.includes(p[facet].slug)));
     const by: Record<Sort, ((a: ShopProduct, b: ShopProduct) => number) | null> = {
       relevance: (a, b) => Number(b.bestseller) - Number(a.bestseller) || Number(b.featured) - Number(a.featured),
-      price_asc: (a, b) => fromPrice(a) - fromPrice(b),
-      price_desc: (a, b) => fromPrice(b) - fromPrice(a),
+      price_asc: (a, b) => shownPrice(a) - shownPrice(b),
+      price_desc: (a, b) => shownPrice(b) - shownPrice(a),
       name: (a, b) => a.name.localeCompare(b.name),
     };
     if (by[sort]) l = [...l].sort(by[sort]!);
