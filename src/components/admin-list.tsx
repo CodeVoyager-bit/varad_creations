@@ -47,9 +47,9 @@ export function ItemRow({ group, image, title, summary, hidden, children }: { gr
 export function MoreOptions({ label = "More options", children }: { label?: string; children: React.ReactNode }) {
   return (
     <details className="rounded-2xl border border-cream-300">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-sm font-semibold text-ink-700 [&::-webkit-details-marker]:hidden">
-        {label}
-        <Icon name="down" className="size-4" />
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-semibold text-ink-700 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">{label}</span>
+        <Icon name="down" className="size-4 shrink-0" />
       </summary>
       <div className="grid grid-cols-1 gap-3 border-t border-cream-200 p-3 sm:grid-cols-2">{children}</div>
     </details>

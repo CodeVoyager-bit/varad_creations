@@ -9,7 +9,7 @@ import { SaveButton } from "@/components/save-button";
 import { ShareButton, TrackView } from "@/components/shopper-extras";
 import { Badge, Icon } from "@/components/ui";
 import { rupees } from "@/lib/money";
-import type { ShopProductDetail } from "@/lib/shop-types";
+import { isIn, type ShopProductDetail } from "@/lib/shop-types";
 import { siteUrl } from "@/lib/site";
 import { getCatalog, getRedirect, getReviews, getSettings, toCard } from "@/server/storefront";
 
@@ -29,7 +29,7 @@ async function load(slug: string) {
     if (to) permanentRedirect(to);
     notFound();
   }
-  return { p, related: products.filter((x) => x.id !== p.id && x.status === "active" && (x.category.slug === p.category.slug || x.brand.slug === p.brand.slug)).slice(0, 10) };
+  return { p, related: products.filter((x) => x.id !== p.id && x.status === "active" && (p.places.some((a) => isIn(x, a.category.slug)) || x.brand.slug === p.brand.slug)).slice(0, 10) };
 }
 
 export async function generateMetadata({ params }: PageProps<"/p/[slug]">): Promise<Metadata> {

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { JsonLd, PageMotion } from "@/components/catalog";
 import { Shelves } from "@/components/shelves";
+import { isIn } from "@/lib/shop-types";
 import { siteUrl } from "@/lib/site";
 import { getCatalog, getRedirect, getSettings, toCard } from "@/server/storefront";
 
@@ -21,7 +22,7 @@ async function load(slug: string) {
     if (to) permanentRedirect(to);
     notFound();
   }
-  return { cat, categories: categories.filter((c) => c.productCount || c === cat), products: products.filter((p) => p.category.slug === slug && p.status === "active").map(toCard) };
+  return { cat, categories: categories.filter((c) => c.productCount || c === cat), products: products.filter((p) => isIn(p, slug) && p.status === "active").map((p) => ({ ...toCard(p), subs: p.places.filter((a) => a.category.slug === slug).map((a) => a.sub.slug) })) };
 }
 
 export async function generateMetadata({ params }: PageProps<"/c/[slug]">): Promise<Metadata> {

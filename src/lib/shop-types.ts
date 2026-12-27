@@ -20,9 +20,10 @@ export interface ShopProduct {
   slug: string;
   name: string;
   brand: { name: string; slug: string };
+  /** its main one */
   category: { name: string; slug: string };
-  /** its shelf inside the category (lib/subcategories.ts) */
-  sub: { name: string; slug: string };
+  /** on a category page: its shelves there (lib/subcategories.ts) */
+  subs?: string[];
   image?: string;
   bestseller: boolean;
   featured: boolean;
@@ -33,6 +34,8 @@ export interface ShopProduct {
 }
 
 export interface ShopProductDetail extends ShopProduct {
+  /** everywhere it is shown, the main place first */
+  places: { category: { name: string; slug: string }; sub: { name: string; slug: string } }[];
   kind: "food" | "nonfood";
   description: string;
   images: string[];
@@ -45,6 +48,8 @@ export interface ShopProductDetail extends ShopProduct {
   seo?: { title?: string; description?: string };
   updatedAt: string;
 }
+
+export const isIn = (p: Pick<ShopProductDetail, "places">, category: string) => p.places.some((a) => a.category.slug === category);
 
 export interface ShopSub {
   slug: string;

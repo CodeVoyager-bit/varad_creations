@@ -5,6 +5,7 @@ import { ObjectId } from "mongodb";
 import { deleteProductA, editProductImages, saveProductA, saveVariantA, uploadProductImage } from "@/app/actions/admin";
 import { ActionButton, ActionForm, UploadForm } from "@/components/admin-ui";
 import { AddPanel, MoreOptions } from "@/components/admin-list";
+import { ChipSelect } from "@/components/chip-select";
 import { ImagePicker } from "@/components/image-picker";
 import { ProductVideos } from "@/components/product-videos";
 import { Badge, Button, ButtonLink, Card, Choice, Field, Icon, Input, Notice, Textarea } from "@/components/ui";
@@ -12,7 +13,7 @@ import { C } from "@/lib/db";
 import { rupees } from "@/lib/money";
 import { shelfNames, shelfOf } from "@/lib/subcategories";
 import { requireAdmin } from "@/lib/session";
-import type { ProductDoc, VariantDoc } from "@/lib/types";
+import type { CategoryDoc, ProductDoc, VariantDoc } from "@/lib/types";
 import { everOrdered, MAX_VIDEOS } from "@/server/catalog-admin";
 import { MAX_VIDEO_BYTES, VIDEOS_ON } from "@/server/storage";
 
@@ -115,7 +116,18 @@ export default async function EditProduct({ params, searchParams }: PageProps<"/
   ];
   const cat = cats.find((c) => c._id.equals(p.categoryId));
   const auto = shelfOf(cat?.slug ?? "", p.name).name;
-  const shelves = [...new Set([...shelfNames(cat?.slug ?? ""), ...(await C.products.distinct("subcategory", { categoryId: p.categoryId }))])].filter(Boolean);
+  const named = await C.products.find({ $or: [{ subcategory: { $gt: "" } }, { "alsoIn.0": { $exists: true } }] }, { projection: { categoryId: 1, subcategory: 1, alsoIn: 1 } }).toArray();
+  /** ours and those typed on any product */
+  const shelvesIn = (c?: CategoryDoc) =>
+    c ? [...new Set([...shelfNames(c.slug), ...named.flatMap((x) => [x, ...(x.alsoIn ?? [])]).flatMap((a) => (a.categoryId.equals(c._id) && a.subcategory ? [shelfOf(c.slug, "", a.subcategory).name] : []))])] : [];
+  const shelves = shelvesIn(cat);
+  const main = `${p.categoryId}:${shelfOf(cat?.slug ?? "", p.name, p.subcategory).name}`;
+  const places = cats.map((c) => {
+    const options = (shelvesIn(c).length ? shelvesIn(c) : [""]).map((name) => ({ value: `${c._id}:${name}`, label: name || `All ${c.name}` })).filter((o) => o.value !== main && o.value !== `${p.categoryId}:`);
+    const chosen = (p.alsoIn ?? []).filter((a) => a.categoryId.equals(c._id)).map((a) => `${c._id}:${a.subcategory && shelfOf(c.slug, "", a.subcategory).name}`);
+    return { c, options, chosen: options.filter((o) => chosen.includes(o.value)) };
+  });
+  const also = places.flatMap(({ c, chosen }) => chosen.map((o) => `${c.name} · ${o.label}`));
   const checks: [done: boolean, text: string, to: string][] = [
     [p.images.length > 0, "Photo added", "#photos"],
     [variants.some((v) => v.active), "Pack size and price set", "#price"],
@@ -250,8 +262,8 @@ export default async function EditProduct({ params, searchParams }: PageProps<"/
               <Input name="name" defaultValue={p.name} required autoComplete="off" />
             </Field>
             <Choice label="Brand *" name="brandId" required defaultValue={String(p.brandId)} options={brands.map((b) => [String(b._id), b.name] as const)} />
-            <Choice label="Category *" name="categoryId" required defaultValue={String(p.categoryId)} options={cats.map((c) => [String(c._id), c.visible ? c.name : `${c.name} (hidden)`] as const)} />
-            <Field label="Subcategory" hint={`Where it sits inside the category. Empty: the shop goes by the name (${auto}).`}>
+            <Choice label="Main category *" name="categoryId" required defaultValue={String(p.categoryId)} options={cats.map((c) => [String(c._id), c.visible ? c.name : `${c.name} (hidden)`] as const)} />
+            <Field label="Subcategory" hint={`Where it sits inside the main category. Empty: the shop goes by the name (${auto}).`}>
               <Input name="subcategory" list="shelves" defaultValue={p.subcategory} maxLength={30} placeholder={auto} autoComplete="off" />
               <datalist id="shelves">
                 {shelves.map((name) => (
@@ -259,6 +271,10 @@ export default async function EditProduct({ params, searchParams }: PageProps<"/
                 ))}
               </datalist>
             </Field>
+            <MoreOptions label={also.length ? `Also shown in ${also.join(", ")}` : "Also show it in other categories"}>
+              <p className="text-sm text-ink-500 sm:col-span-2">Tap every other place where customers should find it. A coupon for one of these categories counts for it too.</p>
+              {places.map(({ c, options, chosen }) => options.length > 0 && <ChipSelect key={String(c._id)} name="alsoIn" label={c.visible ? c.name : `${c.name} (hidden)`} emptyMeans="" options={options} defaultValue={chosen.map((o) => o.value)} />)}
+            </MoreOptions>
             <Choice label="Is it for sale?" name="status" defaultValue={p.status} options={[["draft", "Draft (hidden)"], ["active", "On sale"], ["discontinued", "Discontinued"]]} hint="Discontinued keeps the page but stops sales." />
             <Field label="Description">
               <Textarea name="description" defaultValue={p.description} rows={3} />

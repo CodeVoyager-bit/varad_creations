@@ -49,6 +49,8 @@ function mergeLines(input: CartLineInput[]) {
   return [...m].map(([variantId, qty]) => ({ variantId, qty }));
 }
 
+const alsoIn = (p?: Pick<ProductDoc, "alsoIn"> | null) => p?.alsoIn?.map((a) => a.categoryId.toHexString());
+
 /** Server-side price + availability for a cart. Lines with an issue are shown but not priced. */
 export async function buildQuote(input: CartLineInput[], opts: { userId?: string; couponCode?: string; session?: ClientSession } = {}) {
   const s = opts.session;
@@ -58,7 +60,7 @@ export async function buildQuote(input: CartLineInput[], opts: { userId?: string
   // a cart line needs a product's name, photo and parents, not its description, nutrition or SEO text
   const products = await C.products
     .find({ _id: { $in: variants.map((v) => v.productId) } }, { session: s })
-    .project<Pick<ProductDoc, "_id" | "slug" | "name" | "status" | "images" | "brandId" | "categoryId">>({ slug: 1, name: 1, status: 1, images: { $slice: 1 }, brandId: 1, categoryId: 1 })
+    .project<Pick<ProductDoc, "_id" | "slug" | "name" | "status" | "images" | "brandId" | "categoryId" | "alsoIn">>({ slug: 1, name: 1, status: 1, images: { $slice: 1 }, brandId: 1, categoryId: 1, alsoIn: 1 })
     .toArray();
   const brandQ = () => C.brands.find({ _id: { $in: products.map((p) => p.brandId) } }, { session: s }).toArray();
   const catQ = () => C.categories.find({ _id: { $in: products.map((p) => p.categoryId) } }, { session: s }).toArray();
@@ -100,7 +102,7 @@ export async function buildQuote(input: CartLineInput[], opts: { userId?: string
     if (!view.issue)
       priced.push({
         view,
-        line: { variantId: view.variantId, productId: view.productId, categoryId: p.categoryId.toHexString(), brandId: p.brandId.toHexString(), unitPricePaise: v.pricePaise, qty: w.qty },
+        line: { variantId: view.variantId, productId: view.productId, categoryId: p.categoryId.toHexString(), alsoIn: alsoIn(p), brandId: p.brandId.toHexString(), unitPricePaise: v.pricePaise, qty: w.qty },
       });
   }
 
@@ -499,7 +501,7 @@ export async function proposeSubstitution(actor: Actor, id: string, changes: { i
   const lines: QuoteLine[] = [];
   for (const i of kept) {
     const p = await C.products.findOne({ _id: i.productId });
-    lines.push({ variantId: i.variantId.toHexString(), productId: i.productId.toHexString(), categoryId: String(p?.categoryId), brandId: String(p?.brandId), unitPricePaise: i.unitPricePaise, qty: i.qty });
+    lines.push({ variantId: i.variantId.toHexString(), productId: i.productId.toHexString(), categoryId: String(p?.categoryId), alsoIn: alsoIn(p), brandId: String(p?.brandId), unitPricePaise: i.unitPricePaise, qty: i.qty });
   }
   const coupon = o.pricing.couponId ? await C.coupons.findOne({ _id: o.pricing.couponId }) : null;
   // the coupon was already redeemed for this order, so only its amount rules are re-applied; not its minimum:

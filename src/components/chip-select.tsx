@@ -59,7 +59,7 @@ export function ChipSelect({
               <input type="checkbox" name={name} value={o.value} checked={on} onChange={() => toggle(o.value)} className="peer sr-only" />
               <span
                 className={cx(
-                  "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-saffron-500 peer-focus-visible:ring-offset-1",
+                  "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-saffron-500 peer-focus-visible:ring-offset-1",
                   on ? "border-ink-900 bg-ink-900 text-white" : "border-cream-300 bg-white text-ink-700 hover:border-ink-500",
                 )}
               >

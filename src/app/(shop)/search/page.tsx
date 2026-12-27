@@ -28,7 +28,7 @@ async function Results({ searchParams }: PageProps<"/search">) {
   const terms = searchWords(q);
   const hits = terms.length
     ? products.filter((p) => {
-        const hay = searchKey(`${p.name} ${p.brand.name} ${p.category.name} ${p.tags.join(" ")}`);
+        const hay = searchKey(`${p.name} ${p.brand.name} ${p.places.map((a) => a.category.name).join(" ")} ${p.tags.join(" ")}`);
         return p.status === "active" && terms.every((t) => hay.includes(t));
       })
     : [];

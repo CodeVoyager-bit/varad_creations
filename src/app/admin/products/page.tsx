@@ -27,7 +27,7 @@ export default async function Products({ searchParams }: PageProps<"/admin/produ
   const cat = ObjectId.isValid(String(sp.cat)) ? String(sp.cat) : "";
   // ponytail: every product in the category is read, because the counts on the tabs need stock and photos; page it in the database past a few thousand products
   const [all, brands, cats] = await Promise.all([
-    C.products.find(cat ? { categoryId: new ObjectId(cat) } : {}, { projection: { name: 1, images: 1, status: 1, categoryId: 1, brandId: 1, tags: 1 } }).sort({ updatedAt: -1 }).toArray(),
+    C.products.find(cat ? { $or: [{ categoryId: new ObjectId(cat) }, { "alsoIn.categoryId": new ObjectId(cat) }] } : {}, { projection: { name: 1, images: 1, status: 1, categoryId: 1, alsoIn: 1, brandId: 1, tags: 1 } }).sort({ updatedAt: -1 }).toArray(),
     C.brands.find({}).toArray(),
     C.categories.find({}).sort({ sortOrder: 1, name: 1 }).toArray(),
   ]);
@@ -35,7 +35,7 @@ export default async function Products({ searchParams }: PageProps<"/admin/produ
   const nameOf = (list: { _id: ObjectId; name: string }[], id: ObjectId) => list.find((x) => x._id.equals(id))?.name ?? "";
   const words = searchWords(q);
   const found = all.filter((p) => {
-    const text = searchKey(`${p.name} ${nameOf(brands, p.brandId)} ${nameOf(cats, p.categoryId)} ${p.tags.join(" ")}`);
+    const text = searchKey(`${p.name} ${nameOf(brands, p.brandId)} ${[p, ...(p.alsoIn ?? [])].map((a) => nameOf(cats, a.categoryId)).join(" ")} ${p.tags.join(" ")}`);
     return words.every((w) => text.includes(w));
   });
   const variants = await C.variants.find({ productId: { $in: found.map((p) => p._id) } }).toArray();

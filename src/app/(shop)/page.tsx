@@ -19,16 +19,17 @@ export default async function HomePage() {
   const ranked = [...live].sort((x, y) => Number(y.bestseller) - Number(x.bestseller) || Number(y.featured) - Number(x.featured));
   const packsOf = (slug?: string) => ranked.filter((p) => p.image && (!slug || p.category.slug === slug)).map((p) => p.image!);
   // shelves with enough products to fill a row, largest first
-  const shelves = categories.filter((c) => (c.productCount ?? 0) >= 4).sort((x, y) => (y.productCount ?? 0) - (x.productCount ?? 0));
+  const own = (c: { slug: string }) => cards.filter((p) => p.category.slug === c.slug);
+  const shelves = categories.filter((c) => own(c).length >= 4).sort((x, y) => own(y).length - own(x).length);
   const hero = shelves[0];
   const promos = shelves.slice(1, 3).map((c) => ({
     href: `/c/${c.slug}`,
     title: `${c.name} favourites`,
-    sub: c.description ?? `${c.productCount} picks from ${new Set(live.filter((p) => p.category.slug === c.slug).map((p) => p.brand.slug)).size} brands`,
+    sub: c.description ?? `${own(c).length} picks from ${new Set(own(c).map((p) => p.brand.slug)).size} brands`,
     packs: packsOf(c.slug),
   }));
-  // each product sits on exactly one category shelf, so shelves can carry the photo morph
-  const shelf = (c: (typeof shelves)[number]) => <ProductRow key={c.id} morph title={c.name} href={`/c/${c.slug}`} products={cards.filter((p) => p.category.slug === c.slug)} />;
+  // each product sits on exactly one shelf here, its main category's, so shelves can carry the photo morph
+  const shelf = (c: (typeof shelves)[number]) => <ProductRow key={c.id} morph title={c.name} href={`/c/${c.slug}`} products={own(c)} />;
 
   return (
     <PageMotion>

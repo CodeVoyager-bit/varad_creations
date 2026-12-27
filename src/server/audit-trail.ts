@@ -102,7 +102,7 @@ function say(key: string, v: unknown, names: Map<string, string>): string {
   if (typeof v === "number") return key.endsWith("Paise") ? rupees(v) : v.toLocaleString("en-IN");
   if (v instanceof Date) return fmtDate(v);
   if (v instanceof ObjectId) return names.get(String(v)) ?? "something since removed";
-  if (Array.isArray(v)) return key === "images" || key === "labelImages" ? `${v.length} photo${v.length === 1 ? "" : "s"}` : v.length ? v.map((x) => (isRecord(x) ? String(x.title ?? x.label ?? x.name ?? "an entry") : say(key, x, names))).join(", ") : "none";
+  if (Array.isArray(v)) return key === "images" || key === "labelImages" ? `${v.length} photo${v.length === 1 ? "" : "s"}` : v.length ? v.map((x) => (isRecord(x) ? String(x.title ?? x.label ?? x.name ?? ([names.get(String(x.categoryId)), x.subcategory].filter(Boolean).join(" · ") || "an entry")) : say(key, x, names))).join(", ") : "none";
   const s = String(v);
   return s.length > 160 ? `${s.slice(0, 160)}…` : s;
 }

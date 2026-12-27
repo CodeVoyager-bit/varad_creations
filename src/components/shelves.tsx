@@ -54,7 +54,7 @@ function View({ categories, active, products, sub: want }: Props & { sub: string
 
   const shelves = active?.subs ?? [];
   const sub = shelves.find((s) => s.slug === want);
-  const here = sub ? products.filter((p) => p.sub.slug === sub.slug) : products;
+  const here = sub ? products.filter((p) => p.subs?.includes(sub.slug)) : products;
   const brands = brandsOf(here);
   const brandsOn = picked.filter((b) => brands.some(([slug]) => slug === b)); // one chosen on another shelf may not be here
   const list = arrange(here, { sort, onlyInStock, facet: "brand", picked: brandsOn });

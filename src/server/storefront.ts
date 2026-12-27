@@ -3,7 +3,7 @@ import { ObjectId } from "mongodb";
 import { cacheLife, cacheTag } from "next/cache";
 import { C } from "@/lib/db";
 import { shelfOf, shelvesOf } from "@/lib/subcategories";
-import type { ShopBrand, ShopCategory, ShopProduct, ShopProductDetail, ShopReview } from "@/lib/shop-types";
+import { isIn, type ShopBrand, type ShopCategory, type ShopProduct, type ShopProductDetail, type ShopReview } from "@/lib/shop-types";
 import type { PolicyContent, StorefrontContent, VariantDoc } from "@/lib/types";
 import { rupees } from "@/lib/money";
 import { loadSettings } from "./settings";
@@ -81,7 +81,12 @@ export async function getCatalog() {
       name: p.name,
       brand: { name: brand.name, slug: brand.slug },
       category: { name: cat.name, slug: cat.slug },
-      sub: shelfOf(cat.slug, p.name, p.subcategory),
+      places: [{ categoryId: p.categoryId, subcategory: p.subcategory }, ...(p.alsoIn ?? [])]
+        .flatMap((a) => {
+          const c = catById.get(a.categoryId.toHexString()); // none: an extra category that is hidden
+          return c ? [{ category: { name: c.name, slug: c.slug }, sub: shelfOf(c.slug, p.name, a.subcategory) }] : [];
+        })
+        .filter((a, i, all) => all.findIndex((b) => b.category.slug === a.category.slug && b.sub.slug === a.sub.slug) === i),
       image: p.images[0],
       images: p.images,
       labelImages: p.labelImages,
@@ -113,10 +118,10 @@ export async function getCatalog() {
   // give tiles a real pack shot (bestsellers first) until dedicated images are uploaded
   const ranked = [...details].filter((p) => p.status === "active").sort((a, b) => Number(b.bestseller) - Number(a.bestseller) || Number(b.featured) - Number(a.featured));
   for (const c of categories) {
-    const mine = ranked.filter((p) => p.category.slug === c.slug);
+    const mine = ranked.filter((p) => isIn(p, c.slug));
     c.productCount = mine.length;
     c.packImage = mine.find((p) => p.image)?.image;
-    c.subs = shelvesOf(c.slug, mine);
+    c.subs = shelvesOf(c.slug, mine.flatMap((p) => p.places.filter((a) => a.category.slug === c.slug).map(({ sub }) => ({ sub, image: p.image }))));
   }
   for (const b of shopBrands) {
     const mine = ranked.filter((p) => p.brand.slug === b.slug);
@@ -155,7 +160,6 @@ export const toCard = (p: ShopProductDetail): ShopProduct => ({
   name: p.name,
   brand: p.brand,
   category: p.category,
-  sub: p.sub,
   image: p.image,
   bestseller: p.bestseller,
   featured: p.featured,

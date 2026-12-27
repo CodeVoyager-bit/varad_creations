@@ -14,7 +14,7 @@ export async function GET() {
       image: p.image ?? null,
       fromPaise: shownPrice(p),
       inStock: inStock(p),
-      keys: searchKey(`${p.name} ${p.brand.name} ${p.category.name} ${p.tags.join(" ")}`),
+      keys: searchKey(`${p.name} ${p.brand.name} ${p.places.map((a) => a.category.name).join(" ")} ${p.tags.join(" ")}`),
     }));
   return Response.json(items, { headers: { "Cache-Control": "public, max-age=300, stale-while-revalidate=3600" } });
 }

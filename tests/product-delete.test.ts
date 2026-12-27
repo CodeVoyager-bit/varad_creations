@@ -56,7 +56,7 @@ it("takes everything of a product nobody ordered, and nothing of another one", a
 
   // forms still open in another tab can't bring it back
   const was = (await C.products.findOne({ _id: other._id }))!;
-  await expect(saveProduct(admin, { ...was, id: p.id, brandId: String(was.brandId), categoryId: String(was.categoryId) })).rejects.toThrow("deleted");
+  await expect(saveProduct(admin, { ...was, alsoIn: undefined, id: p.id, brandId: String(was.brandId), categoryId: String(was.categoryId) })).rejects.toThrow("deleted");
   await expect(saveVariant(admin, { productId: p.id, label: "1 kg", sku: "NEW", mrpPaise: 100, pricePaise: 100, lowStockThreshold: 5, active: true, sortOrder: 1 })).rejects.toThrow("deleted");
   await expect(deleteProduct(admin, p.id)).rejects.toThrow("already deleted");
   await expect(deleteProduct(admin, "nonsense")).rejects.toThrow("already deleted");

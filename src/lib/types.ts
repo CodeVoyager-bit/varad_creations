@@ -81,6 +81,8 @@ export interface ProductDoc {
   categoryId: ObjectId;
   /** The shelf inside the category; empty = worked out from the name (lib/subcategories.ts). */
   subcategory?: string;
+  /** Other places it is shown too. categoryId stays its main one: page address, home page, on or off. */
+  alsoIn?: { categoryId: ObjectId; subcategory: string }[];
   kind: "food" | "nonfood";
   description: string;
   images: string[];

@@ -55,6 +55,8 @@ export interface ProductInput {
   categoryId: string;
   /** left out = as it was */
   subcategory?: string;
+  /** other places to show it; left out = as it was */
+  alsoIn?: { categoryId: string; subcategory: string }[];
   kind: "food" | "nonfood";
   description: string;
   status: ProductDoc["status"];
@@ -74,6 +76,9 @@ export async function saveProduct(actor: Actor, i: ProductInput) {
   const id = i.id ? new ObjectId(i.id) : new ObjectId();
   const before = i.id ? await C.products.findOne({ _id: id }) : null;
   if (i.id && !before) throw new AppError("This product was deleted."); // an old tab must not bring it back
+  const wanted = i.alsoIn?.filter((a) => ObjectId.isValid(a.categoryId)).slice(0, 20);
+  const there = wanted?.length ? await C.categories.distinct("_id", { _id: { $in: wanted.map((a) => new ObjectId(a.categoryId)) } }) : [];
+  const also = wanted?.filter((a) => there.some((x) => x.equals(a.categoryId))).map((a) => ({ categoryId: new ObjectId(a.categoryId), subcategory: a.subcategory.trim().slice(0, 30) }));
   const slug = await uniqueSlug("products", i.slug || `${brand.name} ${i.name}`, id);
   const doc: Partial<ProductDoc> = {
     name: i.name.trim(),
@@ -81,6 +86,7 @@ export async function saveProduct(actor: Actor, i: ProductInput) {
     brandId: brand._id,
     categoryId: cat._id,
     ...(i.subcategory !== undefined && { subcategory: i.subcategory.trim().slice(0, 30) }),
+    ...(also && { alsoIn: also }),
     kind: i.kind,
     description: i.description,
     status: i.status,

@@ -217,6 +217,10 @@ export async function saveProductA(fd: FormData) {
       brandId: str(fd, "brandId"),
       categoryId: str(fd, "categoryId"),
       subcategory: str(fd, "subcategory"),
+      alsoIn: fd.getAll("alsoIn").map((v) => {
+        const [categoryId, ...name] = String(v).split(":");
+        return { categoryId, subcategory: name.join(":") };
+      }),
       kind: str(fd, "kind") === "nonfood" ? "nonfood" : "food",
       description: str(fd, "description"),
       status: (["draft", "active", "discontinued"].includes(str(fd, "status")) ? str(fd, "status") : "draft") as "draft",

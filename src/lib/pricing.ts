@@ -17,6 +17,8 @@ export interface QuoteLine {
   variantId: string;
   productId: string;
   categoryId: string;
+  /** other categories it is shown in */
+  alsoIn?: string[];
   brandId: string;
   unitPricePaise: number;
   qty: number;
@@ -76,7 +78,7 @@ function isEligible(line: QuoteLine, c: CouponRule) {
   if (!any) return true;
   return (
     c.eligibleProductIds.includes(line.productId) ||
-    c.eligibleCategoryIds.includes(line.categoryId) ||
+    [line.categoryId, ...(line.alsoIn ?? [])].some((id) => c.eligibleCategoryIds.includes(id)) ||
     c.eligibleBrandIds.includes(line.brandId)
   );
 }

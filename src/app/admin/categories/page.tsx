@@ -51,14 +51,14 @@ export default async function Categories({ searchParams }: { searchParams: Promi
   const adding = (await searchParams).add === "1";
   const [cats, counts] = await Promise.all([
     C.categories.find({}).sort({ sortOrder: 1, name: 1 }).toArray(),
-    C.products.aggregate<{ _id: unknown; n: number }>([{ $group: { _id: "$categoryId", n: { $sum: 1 } } }]).toArray(),
+    C.products.aggregate<{ _id: unknown; n: number }>([{ $project: { c: { $setUnion: [["$categoryId"], { $ifNull: ["$alsoIn.categoryId", []] }] } } }, { $unwind: "$c" }, { $group: { _id: "$c", n: { $sum: 1 } } }]).toArray(),
   ]);
   const count = (id: unknown) => counts.find((x) => String(x._id) === String(id))?.n ?? 0;
   return (
     <div className="mx-auto max-w-2xl space-y-3">
       <div>
         <h1 className="text-[1.75rem] font-semibold tracking-tight text-ink-900">Categories</h1>
-        <p className="text-sm text-ink-500">The shelves customers browse. Hiding a category also hides every product in it.</p>
+        <p className="text-sm text-ink-500">The shelves customers browse. Hiding a category also hides every product that has it as main category.</p>
       </div>
       <AddPanel label="Add category" open={adding}>
         <CategoryForm position={cats.length} />
