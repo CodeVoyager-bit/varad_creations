@@ -7,12 +7,13 @@ const privateNoStore = [
 
 // Pages are prerendered, so inline scripts can't carry a nonce; this still stops scripts, frames, forms and
 // uploads of data from or to any other site. Google's hosts are for Analytics.
+// analytics.google.com is listed by itself because *. doesn't cover it. Google's ad hosts stay out: the privacy policy says so.
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' https://*.googletagmanager.com${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.google-analytics.com https://*.googletagmanager.com",
-  "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
+  "connect-src 'self' https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://*.googletagmanager.com",
   "media-src 'self' blob:", // product videos; blob: is Admin looking at a picked file before it is sent
   "object-src 'none'",
   "base-uri 'self'",
