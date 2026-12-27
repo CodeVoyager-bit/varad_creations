@@ -14,7 +14,13 @@ const real: Record<string, Record<string, string[]>> = {
   bakery: { Khari: ["Real Khari Premium Pack"], "Toast & rusk": ["Brown Toast", "Rusk"], Cookies: ["Nankhat Cookies"] },
   fasting: { "Chivda & snacks": ["Farali Bhel", "Kali Mirch Dana", "Batata Spicy Chivda"], Chips: ["Yellow Banana Chips"], Flours: ["Fasting Special Rajgira Aata", "Faliyari Bhajni"] },
   masala: { "Poha & jeeravan": ["Jeerawan Masala", "Munimji Poha-Chiwda Masala"], "Chat & sandwich": ["Chat Masala Sprinkler"], "Drink masala": ["Chhach Masala", "Jal-Jeera Mix Masala"], "Pickle masala": ["Achar Masala"] },
-  "mixes-staples": { "Atta & besan": ["Bedmi Puri Mix Atta", "Besan Sada (Gram Flour)"], "Instant mixes": ["Khaman Mix"], "Poha & daliya": ["Gehu Daliya"], Papad: ["Gol Matol Sada Papad"] },
+  "mixes-staples": {
+    "Atta & besan": ["Bedmi Puri Mix Atta", "Besan Sada (Gram Flour)", "5G Gehu Atat"],
+    "Instant mixes": ["Khaman Mix", "Dahiwada mixx", "Mendu Wada , sambhar wada", "Rava Dosa Mix"],
+    "Poha, rava & daliya": ["Gehu Daliya", "Maka thuli , daliya", "Gehu fada, kitchada", "Rawa", "Suji", "Sabudana"],
+    Papad: ["Gol Matol Sada Papad", "Sabudana Papad"],
+    Badi: ["Moong Badi, Mangodi"],
+  },
 };
 
 describe("subcategories", () => {

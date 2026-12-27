@@ -41,10 +41,11 @@ const SHELVES: Record<string, [name: string, match: RegExp][]> = {
     ["Pickle masala", /achar|pickle/],
   ],
   "mixes-staples": [
-    ["Atta & besan", /\ba+t+a\b|besan|flour/],
-    ["Instant mixes", /mix/],
-    ["Poha & daliya", /poha|daliya/],
+    ["Atta & besan", /\ba+t+at?\b|besan|flour/], // "atat" is a slip that is easy to make
+    ["Instant mixes", /mix|wada|vada/],
     ["Papad", /papad/],
+    ["Poha, rava & daliya", /poha|dal[iy]+a|thuli|fada|\bra[wv]a\b|suji|sooji|sabudana/],
+    ["Badi", /\b[bvw]adi\b|mangodi/],
   ],
   papad: [
     ["Moong papad", /moong/],
