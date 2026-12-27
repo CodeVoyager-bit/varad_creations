@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ObjectId } from "mongodb";
-import { editProductImages, saveProductA, saveVariantA, uploadProductImage } from "@/app/actions/admin";
+import { deleteProductA, editProductImages, saveProductA, saveVariantA, uploadProductImage } from "@/app/actions/admin";
 import { ActionButton, ActionForm, UploadForm } from "@/components/admin-ui";
 import { AddPanel, MoreOptions } from "@/components/admin-list";
 import { ImagePicker } from "@/components/image-picker";
@@ -12,7 +12,7 @@ import { C } from "@/lib/db";
 import { rupees } from "@/lib/money";
 import { requireAdmin } from "@/lib/session";
 import type { ProductDoc, VariantDoc } from "@/lib/types";
-import { MAX_VIDEOS } from "@/server/catalog-admin";
+import { everOrdered, MAX_VIDEOS } from "@/server/catalog-admin";
 import { MAX_VIDEO_BYTES, VIDEOS_ON } from "@/server/storage";
 
 export const metadata = { title: "Edit product" };
@@ -82,6 +82,8 @@ export default async function EditProduct({ params, searchParams }: PageProps<"/
     C.categories.find({}).sort({ sortOrder: 1 }).toArray(),
     C.variants.find({ productId: new ObjectId(id) }).sort({ sortOrder: 1 }).toArray(),
   ]);
+  const ordered = await everOrdered(variants.map((v) => v._id));
+  const stock = variants.reduce((n, v) => n + v.available, 0);
   const f = p.food ?? {};
   const n = p.nonFood ?? {};
   const food: [keyof typeof f, string, boolean][] = [
@@ -295,6 +297,22 @@ export default async function EditProduct({ params, searchParams }: PageProps<"/
           </Card>
           <Button size="lg">Save changes</Button>
         </ActionForm>
+      </Part>
+
+      <Part
+        id="delete"
+        title="Delete this product"
+        hint={ordered ? "Customers have ordered it, so it stays on record. To stop selling it, choose Discontinued or Draft under “Is it for sale?” above." : "For a product added by mistake. Possible only while nobody has ordered it."}
+      >
+        {!ordered && (
+          <ActionButton
+            variant="danger"
+            action={deleteProductA.bind(null, id)}
+            confirm={{ title: `Delete “${p.name}”?`, body: `Its pack sizes, photos${stock ? ` and the ${stock} in stock` : ""} go too. This can’t be undone.`, yes: "Delete product", no: "Keep it", danger: true }}
+          >
+            <Icon name="trash" /> Delete product
+          </ActionButton>
+        )}
       </Part>
     </div>
   );

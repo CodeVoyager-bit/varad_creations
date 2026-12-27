@@ -40,6 +40,7 @@ export const AUDIT_WORDS: Record<string, string> = {
   "policy.draft": "Saved a page draft",
   "price.change": "Changed a price",
   "product.create": "Added a product",
+  "product.delete": "Deleted a product",
   "product.images": "Changed a product’s photos",
   "product.update": "Changed a product",
   "product.video.add": "Added a product video",

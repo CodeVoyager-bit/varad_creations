@@ -76,7 +76,11 @@ export async function buildQuote(input: CartLineInput[], opts: { userId?: string
     const p = v && productById.get(v.productId.toHexString());
     const cat = p && catById.get(p.categoryId.toHexString());
     const brand = p && brandById.get(p.brandId.toHexString());
-    if (!v || !p || !cat || !brand) continue;
+    if (!v || !p || !cat || !brand) {
+      // deleted since it went into the cart: said out loud, or it would quietly be left out of the order
+      views.push({ variantId: w.variantId, productId: "", slug: "", name: "", brand: "", variantLabel: "", mrpPaise: 0, unitPricePaise: 0, qty: w.qty, available: 0, issue: "unavailable" });
+      continue;
+    }
     const sellable = v.active && p.status === "active" && cat.visible && brand.visible;
     const view: QuoteLineView = {
       variantId: v._id.toHexString(),

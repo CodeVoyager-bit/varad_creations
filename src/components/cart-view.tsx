@@ -43,7 +43,7 @@ export function useQuote() {
   useEffect(() => {
     q?.lines.forEach((sv) => {
       const local = cart.get().lines.find((l) => l.variantId === sv.variantId);
-      if (local && local.pricePaise !== sv.unitPricePaise) cart.setQty({ ...local, pricePaise: sv.unitPricePaise, mrpPaise: sv.mrpPaise }, local.qty);
+      if (local && sv.unitPricePaise && local.pricePaise !== sv.unitPricePaise) cart.setQty({ ...local, pricePaise: sv.unitPricePaise, mrpPaise: sv.mrpPaise }, local.qty);
     });
   }, [q]);
   return { s, q: s.lines.length ? q : null, pending, error, retry: () => setTick((x) => x + 1) };

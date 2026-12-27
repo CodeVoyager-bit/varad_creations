@@ -1,5 +1,5 @@
-import { ObjectId } from "mongodb";
-import { C } from "@/lib/db";
+import { ObjectId, type ClientSession } from "mongodb";
+import { C, withTxn } from "@/lib/db";
 import type { BrandDoc, CategoryDoc, FoodInfo, NonFoodInfo, ProductDoc, VariantDoc } from "@/lib/types";
 import { AppError, audit, slugify, type Actor, randomToken } from "./core";
 import { removePublicFile, savePublicImage, savePublicVideo, VIDEOS_ON } from "./storage";
@@ -71,6 +71,7 @@ export async function saveProduct(actor: Actor, i: ProductInput) {
   if (!brand || !cat) throw new AppError("Choose a brand and category.");
   const id = i.id ? new ObjectId(i.id) : new ObjectId();
   const before = i.id ? await C.products.findOne({ _id: id }) : null;
+  if (i.id && !before) throw new AppError("This product was deleted."); // an old tab must not bring it back
   const slug = await uniqueSlug("products", i.slug || `${brand.name} ${i.name}`, id);
   const doc: Partial<ProductDoc> = {
     name: i.name.trim(),
@@ -101,6 +102,46 @@ export const MAX_PHOTOS = 12;
 export async function setProductImages(actor: Actor, id: string, field: "images" | "labelImages", urls: string[]) {
   await C.products.updateOne({ _id: new ObjectId(id) }, { $set: { [field]: urls.slice(0, MAX_PHOTOS), updatedAt: new Date() } });
   await audit(actor, "product.images", "product", id, `${field}: ${urls.length}`);
+}
+
+/**
+ * Any order ever, also one cancelled or changed since: each left a stock line with its number.
+ * A replacement the customer hasn't answered yet counts too.
+ */
+export async function everOrdered(packs: ObjectId[], session?: ClientSession) {
+  const pack = { $in: packs };
+  return (
+    !!(await C.movements.findOne({ variantId: pack, orderId: { $exists: true } }, { session })) ||
+    !!(await C.orders.findOne({ status: { $in: ["confirmed", "packing"] }, "substitution.status": "pending", "substitution.items.variantId": pack }, { session, projection: { _id: 1 } }))
+  );
+}
+
+/**
+ * For good, with its packs, stock and files; only while nobody has ordered it. An order placed at the same
+ * moment writes to the same pack, so MongoDB lets one of the two through and the other starts again and sees it.
+ */
+export async function deleteProduct(actor: Actor, id: string) {
+  const _id = ObjectId.isValid(id) ? new ObjectId(id) : null;
+  const { p, packs } = await withTxn(async (session) => {
+    const p = _id && (await C.products.findOne({ _id }, { session }));
+    if (!p) throw new AppError("This product was already deleted.");
+    const packs = await C.variants.find({ productId: p._id }, { session }).toArray();
+    const ids = packs.map((v) => v._id);
+    if (await everOrdered(ids, session)) throw new AppError("Customers have ordered this product, so it stays on record. Set it to Discontinued or Draft instead.");
+    // taken off the coupon's list, an empty list would mean "every product"
+    const coupon = await C.coupons.findOne({ eligibleProductIds: p._id }, { session, projection: { code: 1 } });
+    if (coupon) throw new AppError(`Coupon ${coupon.code} is set for this product. Change that coupon first, then delete the product.`);
+    const ofPacks = { variantId: { $in: ids } };
+    await C.batches.deleteMany(ofPacks, { session });
+    await C.movements.deleteMany(ofPacks, { session });
+    await C.priceHistory.deleteMany(ofPacks, { session });
+    await C.restockRequests.deleteMany(ofPacks, { session });
+    await C.variants.deleteMany({ _id: { $in: ids } }, { session });
+    await C.products.deleteOne({ _id: p._id }, { session });
+    return { p, packs };
+  });
+  await audit(actor, "product.delete", "product", id, p.name, { ...p, searchText: undefined, packs });
+  await Promise.all([...p.images, ...p.labelImages, ...(p.videos ?? []).flatMap((v) => [v.src, v.poster])].map(removePublicFile));
 }
 
 export const MAX_VIDEOS = 3;
@@ -153,6 +194,7 @@ export async function saveVariant(actor: Actor, i: VariantInput) {
   if (i.netQty !== undefined && !(i.netQty > 0 && Number.isFinite(i.netQty))) throw new AppError("Enter the pack size as a number, for example 250.");
   // Legal Metrology: never sell a pre-packaged commodity above its MRP
   if (i.pricePaise > i.mrpPaise) throw new AppError("Selling price can't be higher than the MRP printed on the pack.");
+  if (!(await C.products.findOne({ _id: new ObjectId(i.productId) }, { projection: { _id: 1 } }))) throw new AppError("This product was deleted.");
   const id = i.id ? new ObjectId(i.id) : new ObjectId();
   const before = i.id ? await C.variants.findOne({ _id: id }) : null;
   if (await C.variants.findOne({ sku: i.sku.trim(), _id: { $ne: id } })) throw new AppError("Another pack size already uses this SKU.");

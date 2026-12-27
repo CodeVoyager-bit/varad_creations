@@ -74,7 +74,8 @@ it("shortens a surname without cutting a character in half", () => {
 });
 
 it("refuses words where a number belongs, and saves nothing", async () => {
-  const pack = { productId: String(new ObjectId()), netQty: "250", netUnit: "g", mrp: "90", price: "85" };
+  const { insertedId } = await db.collection("products").insertOne({ slug: "sev" });
+  const pack = { productId: String(insertedId), netQty: "250", netUnit: "g", mrp: "90", price: "85" };
   expect(error(await saveVariantA(form({ ...pack, netQty: "abc" })))).toMatch(/pack size as a number/);
   expect(error(await saveVariantA(form({ ...pack, lowStockThreshold: "few" })))).toMatch(/isn't a whole number/);
   expect(await C.variants.countDocuments({})).toBe(0);
