@@ -14,11 +14,11 @@ export const RoundLogo = ({ name, className }: { name: string; className?: strin
 /** The shop's logo; an image uploaded in Admin → Settings takes its place. */
 export function Logo({ name, logoUrl }: { name: string; logoUrl?: string }) {
   return (
-    <Link href="/" className="inline-flex items-center gap-2" aria-label={`${name} home`}>
+    <Link href="/" className="inline-flex min-w-0 items-center gap-2" aria-label={`${name} home`}>
       {logoUrl ? (
         <Image src={logoUrl} alt={name} width={160} height={40} className="h-9 w-auto object-contain" preload />
       ) : (
-        <Image src="/brand/varad-logo.svg" alt="" width={147} height={44} className="h-11 w-auto max-w-none" preload />
+        <Image src="/brand/varad-logo.svg" alt="" width={147} height={44} className="h-11 w-auto object-contain" preload />
       )}
     </Link>
   );

@@ -32,12 +32,12 @@ export function PartnerStats({ r }: { r: PartnerRecord }) {
 /** Cash a partner says they handed over: the admin counts it and types what is really there. */
 export function CountHandover({ h }: { h: CashHandoverDoc }) {
   return (
-    <ActionForm draft={`count:${h._id}`} action={countHandoverA.bind(null, String(h._id))} className="grid gap-3 rounded-xl border border-saffron-400/50 bg-saffron-50 p-3">
+    <ActionForm draft={`count:${h._id}`} action={countHandoverA.bind(null, String(h._id))} className="grid grid-cols-1 gap-3 rounded-xl border border-saffron-400/50 bg-saffron-50 p-3">
       <p className="text-sm">
         <b>{h.partnerName}</b> says they handed over <b className="tabular-nums">{rupees(h.amountPaise)}</b> from {h.orderIds.length} {h.orderIds.length === 1 ? "order" : "orders"}
         <span className="block text-xs text-ink-500">{fmtDate(h.createdAt)}</span>
       </p>
-      <div className="grid gap-2 sm:grid-cols-[10rem_1fr_auto] sm:items-end">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:items-end">
         <Field label="Cash you counted (₹)">
           <Input name="received" inputMode="decimal" required defaultValue={(h.amountPaise / 100).toFixed(2)} />
         </Field>
@@ -57,7 +57,7 @@ export function Handovers({ list, admin }: { list: CashHandoverDoc[]; admin?: bo
       {list.map((h) => (
         <li key={String(h._id)} className="space-y-2 py-2">
           <div className="flex items-start justify-between gap-2">
-            <span>
+            <span className="min-w-0">
               <b className="tabular-nums">{rupees(h.amountPaise)}</b> · {h.orderIds.length} {h.orderIds.length === 1 ? "order" : "orders"}
               <span className="block text-xs text-ink-500">
                 Handed over {fmtDate(h.createdAt)}

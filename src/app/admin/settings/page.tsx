@@ -52,7 +52,7 @@ export default async function Settings() {
         <Button variant="secondary">Save</Button>
       </ActionForm>
       <ActionForm draft="settings" action={saveSettingsA} className="space-y-4" confirm={{ title: "Save business settings?", body: "Changes apply to the live shop straight away.", yes: "Save settings" }}>
-        <Card className="grid gap-3 p-4 sm:grid-cols-2">
+        <Card className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
           <h2 className="font-semibold sm:col-span-2">Identity</h2>
           <Field label="Business name">
             <Input name="businessName" defaultValue={s.businessName} required />
@@ -79,7 +79,7 @@ export default async function Settings() {
             <Input name="gstin" defaultValue={s.gstin} />
           </Field>
         </Card>
-        <Card className="grid gap-3 p-4 sm:grid-cols-2">
+        <Card className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
           <h2 className="font-semibold sm:col-span-2">Address & contact</h2>
           <Field label="Address line 1">
             <Input name="line1" defaultValue={s.address.line1} required />
@@ -118,7 +118,7 @@ export default async function Settings() {
             <Input name="mapsUrl" defaultValue={s.mapsUrl} />
           </Field>
         </Card>
-        <Card className="grid gap-3 p-4 sm:grid-cols-2">
+        <Card className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
           <h2 className="font-semibold sm:col-span-2">Grievance officer (shown on policy pages)</h2>
           <Field label="Name">
             <Input name="grievanceName" defaultValue={s.grievance.name} />
@@ -133,7 +133,7 @@ export default async function Settings() {
             <Input name="grievanceEmail" type="email" defaultValue={s.grievance.email} />
           </Field>
         </Card>
-        <Card className="grid gap-3 p-4 sm:grid-cols-2">
+        <Card className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
           <h2 className="font-semibold sm:col-span-2">UPI payee (shown to customers on the payment screen)</h2>
           <Field label="UPI ID (VPA)" hint="Use a business UPI ID (Google Pay for Business, PhonePe Business, Paytm for Business). UPI apps often refuse website payments to a personal one.">
             <Input name="upiVpa" defaultValue={s.upi.vpa} placeholder="name@bank" />
@@ -145,7 +145,7 @@ export default async function Settings() {
             <Input name="upiCheckTime" maxLength={60} defaultValue={s.upi.checkTime} />
           </Field>
         </Card>
-        <Card className="grid gap-3 p-4 sm:grid-cols-3">
+        <Card className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
           <h2 className="font-semibold sm:col-span-3">Delivery, payment windows & stock holds</h2>
           <Field label="Delivery fee ₹">
             <Input name="deliveryFee" defaultValue={rs(s.delivery.feePaise)} />
@@ -172,13 +172,13 @@ export default async function Settings() {
             <Input name="refundProcessingDays" type="number" defaultValue={s.policy.refundProcessingDays} />
           </Field>
         </Card>
-        <Card className="grid gap-3 p-4 sm:grid-cols-3">
+        <Card className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
           <h2 className="font-semibold sm:col-span-3">Service area</h2>
           <Field label="Area label" className="sm:col-span-3">
             <Input name="areasLabel" defaultValue={s.service.areasLabel} />
           </Field>
           <Field label="Serviceable pincodes" hint="Starter list for Pune + PCMC — verify against real routes." className="sm:col-span-3">
-            <Textarea name="pincodes" defaultValue={s.service.pincodes.join(", ")} rows={4} className="font-mono text-xs" />
+            <Textarea name="pincodes" defaultValue={s.service.pincodes.join(", ")} rows={4} className="font-mono md:text-xs" />
           </Field>
           <Field label="Centre latitude">
             <Input name="centerLat" defaultValue={s.service.center.lat} />
@@ -190,7 +190,7 @@ export default async function Settings() {
             <Input name="radiusKm" defaultValue={s.service.radiusKm} />
           </Field>
         </Card>
-        <Card className="grid gap-3 p-4">
+        <Card className="grid grid-cols-1 gap-3 p-4">
           <h2 className="font-semibold">Default search listing</h2>
           <Field label="Site title">
             <Input name="seoTitle" defaultValue={s.seo.title} maxLength={70} />

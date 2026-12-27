@@ -129,7 +129,7 @@ export function UpiPay({ orderId, amountPaise, payee, vpa, note, link, qr, check
 
       <details open={on === "desktop" || showQr} className="rounded-xl border border-cream-300 px-3 open:pb-3">
         <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-burgundy-700">{on === "desktop" ? "Scan with your phone" : "Use the QR code or UPI ID instead"}</summary>
-        <div className="grid items-center gap-4 pt-2 sm:grid-cols-[180px_1fr]" onClick={leaving}>
+        <div className="grid grid-cols-1 items-center gap-4 pt-2 sm:grid-cols-[180px_minmax(0,1fr)]" onClick={leaving}>
           <div className="text-center">
             {/* eslint-disable-next-line @next/next/no-img-element -- a data: image made for this order, nothing to optimise */}
             <img src={qr} alt={`UPI QR code to pay ${amount}`} width={176} height={176} className="mx-auto rounded-xl border border-cream-300" />

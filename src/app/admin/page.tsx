@@ -131,7 +131,7 @@ export default async function Overview() {
             </span>
             <Icon name="down" className="size-4 text-ink-500 transition-transform group-open:rotate-180" />
           </summary>
-          <ul className="mt-3 grid gap-x-6 gap-y-1 text-sm text-ink-700 sm:grid-cols-2">
+          <ul className="mt-3 grid grid-cols-1 gap-x-6 gap-y-1 text-sm text-ink-700 sm:grid-cols-2">
             {gaps.map((g) => (
               <li key={g} className="flex gap-2">
                 <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-saffron-500" />
@@ -145,7 +145,7 @@ export default async function Overview() {
         </details>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-[1.05fr_1.3fr_1.25fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1.3fr)_minmax(0,1.25fr)]">
         {/* money */}
         <section className="flex flex-col rounded-[1.5rem] bg-white p-5 ring-1 ring-black/5">
           <div className="flex items-center justify-between">
@@ -217,7 +217,7 @@ export default async function Overview() {
         </section>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <section className="rounded-[1.5rem] bg-white p-5 ring-1 ring-black/5">
           <h2 className="mb-3 text-sm font-medium text-ink-700">Watch list</h2>
           <ul className="space-y-1.5 text-sm">

@@ -56,7 +56,7 @@ export function PasswordForm() {
     <Card className="space-y-3 p-4">
       <h2 className="font-semibold">Change password</h2>
       <form
-        className="grid gap-3 sm:grid-cols-2"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();
           const form = e.currentTarget;
@@ -111,7 +111,7 @@ export function AddressBook({ user, addresses }: { user: { name: string; phone: 
     );
   return (
     <>
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {addresses.map((a) => (
           <li key={a.id} className="flex flex-col rounded-2xl bg-white text-sm shadow-[var(--shadow-card)]">
             <div className="flex gap-3 p-4">

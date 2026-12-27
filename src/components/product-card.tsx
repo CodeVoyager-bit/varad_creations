@@ -160,7 +160,7 @@ export function ProductCard({ p, morph }: { p: ShopProduct; morph?: boolean }) {
         )}
       </div>
       <Link href={`/p/${p.slug}`} tabIndex={-1} className="mt-4 flex flex-1 flex-col px-1 pb-1">
-        <span className="flex items-baseline gap-1.5 tabular-nums">
+        <span className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
           <b className="text-[15px] font-bold text-ink-900">{rupees(v0.pricePaise)}</b>
           {off > 0 && <s className="text-xs text-ink-500">{rupees(v0.mrpPaise)}</s>}
         </span>

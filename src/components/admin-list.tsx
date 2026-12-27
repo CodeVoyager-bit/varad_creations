@@ -28,7 +28,7 @@ export function ItemRow({ group, image, title, summary, hidden, children }: { gr
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-2 font-semibold text-ink-900">
-              {title} {hidden && <Badge>Hidden</Badge>}
+              <span className="min-w-0">{title}</span> {hidden && <Badge>Hidden</Badge>}
             </span>
             <span className="block text-sm text-ink-500">{summary}</span>
           </span>
@@ -51,7 +51,7 @@ export function MoreOptions({ label = "More options", children }: { label?: stri
         {label}
         <Icon name="down" className="size-4" />
       </summary>
-      <div className="grid gap-3 border-t border-cream-200 p-3 sm:grid-cols-2">{children}</div>
+      <div className="grid grid-cols-1 gap-3 border-t border-cream-200 p-3 sm:grid-cols-2">{children}</div>
     </details>
   );
 }

@@ -131,7 +131,7 @@ export default async function PackingSlip({ params }: PageProps<"/admin/orders/[
             <h2 id="pack-check" className="text-lg font-semibold text-ink-900">
               Before you close the bag
             </h2>
-            <ul className="mt-2 grid gap-2 text-ink-900 sm:grid-cols-2 print:grid-cols-2">
+            <ul className="mt-2 grid grid-cols-1 gap-2 text-ink-900 sm:grid-cols-2 print:grid-cols-2">
               {["Seal is not broken", "Label is easy to read", "Expiry date is fine", "Bill is in the bag"].map((x) => (
                 <li key={x} className="flex items-center gap-2.5">
                   <Icon name="check" className="size-5 shrink-0 text-leaf-600 print:hidden" />

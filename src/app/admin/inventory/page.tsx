@@ -66,14 +66,17 @@ export default async function Inventory({ searchParams }: PageProps<"/admin/inve
                 </div>
                 <ul className="mt-2 flex flex-wrap gap-2">
                   {w.requests.map((r) => (
-                    <li key={String(r._id)}>
+                    <li key={String(r._id)} className="max-w-full">
                       <a
                         href={`https://wa.me/${r.phone.replace(/\D/g, "")}?text=${encodeURIComponent(`Good news, ${r.name.trim().split(/\s+/)[0]}! ${w.product?.name ?? "Your item"} (${w.label}) is back in stock at ${settings.businessName}: ${siteUrl}/p/${w.product?.slug ?? ""}`)}`}
                         target="_blank"
                         rel="noopener"
-                        className="inline-flex items-center gap-1.5 rounded-full bg-leaf-50 px-3 py-1.5 text-sm font-semibold text-leaf-700 hover:bg-leaf-100"
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-leaf-50 px-3 py-1.5 text-sm font-semibold text-leaf-700 hover:bg-leaf-100"
                       >
-                        <Icon name="whatsapp" className="size-4" /> {r.name} · {fmtDate(r.createdAt)}
+                        <Icon name="whatsapp" className="size-4 shrink-0" />{" "}
+                        <span className="min-w-0">
+                          {r.name} · {fmtDate(r.createdAt)}
+                        </span>
                       </a>
                     </li>
                   ))}

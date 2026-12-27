@@ -157,7 +157,7 @@ export default async function EditProduct({ params, searchParams }: PageProps<"/
       )}
       <Card className="space-y-2 p-4">
         <h2 className="font-semibold">{todo.length ? `${todo.length} thing${todo.length === 1 ? "" : "s"} left before it sells well` : "All set — this product is ready to sell"}</h2>
-        <ul className="grid gap-1.5 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
           {checks.map(([done, text, to]) => (
             <li key={text}>
               <a href={to} className={`flex min-h-9 items-center gap-2 text-sm ${done ? "text-ink-500" : "font-semibold text-saffron-700"}`}>

@@ -20,7 +20,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
         Skip to content
       </a>
       <header style={{ viewTransitionName: "site-header" }} className="header-elevate no-print sticky top-0 z-30 border-b border-black/[0.06] bg-white/95 pt-[var(--safe-top)] backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 pb-2 pt-2.5 md:gap-5 md:py-3">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 pb-2 pt-2.5 md:py-3 lg:gap-5">
           <Logo name={s.businessName} logoUrl={s.logoUrl} />
           <div className="hidden min-w-0 max-w-56 lg:block">
             <LocationPill areasLabel={s.service.areasLabel} windowHours={s.delivery.windowHours} />
@@ -83,7 +83,7 @@ async function Footer({ s }: { s: PublicSettings }) {
         </p>
         <Skyline draw className="mt-6 h-auto w-full max-w-3xl text-ink-300" />
       </div>
-      <div className="mx-auto grid max-w-6xl gap-8 border-t border-black/[0.06] px-4 py-10 md:grid-cols-3">
+      <div className="mx-auto grid grid-cols-1 max-w-6xl gap-8 border-t border-black/[0.06] px-4 py-10 md:grid-cols-3">
         <div className="space-y-2 text-sm">
           {s.logoUrl ? <p className="font-display text-xl font-bold text-ink-900">{s.businessName}</p> : <RoundLogo name={s.businessName} className="-ml-1 size-44" />}
           <p>{s.tagline}.</p>

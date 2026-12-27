@@ -97,9 +97,9 @@ export function Choice({ label, name, options, defaultValue, required, hint, cla
       <legend className="mb-1 block text-sm font-medium text-ink-700">{label}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map(([value, text]) => (
-          <label key={value} className="cursor-pointer">
+          <label key={value} className="max-w-full cursor-pointer">
             <input type="radio" name={name} value={value} defaultChecked={value === picked} required={required} className="peer sr-only" />
-            <span className="flex min-h-11 items-center rounded-xl border border-cream-300 bg-white px-3.5 text-sm font-medium text-ink-700 transition-colors peer-checked:border-ink-900 peer-checked:bg-ink-900 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-saffron-500 md:min-h-9">
+            <span className="flex min-h-11 wrap-anywhere items-center rounded-xl border border-cream-300 bg-white px-3.5 text-sm font-medium text-ink-700 transition-colors peer-checked:border-ink-900 peer-checked:bg-ink-900 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-saffron-500 md:min-h-9">
               {text}
             </span>
           </label>
@@ -169,7 +169,7 @@ export function PageLoading() {
       </p>
       <StillLoading />
       <div className="h-8 w-48 animate-pulse rounded-lg bg-cream-200 motion-reduce:animate-none" />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="h-28 animate-pulse rounded-2xl bg-cream-200 motion-reduce:animate-none" style={{ animationDelay: `${i * 120}ms` }} />
         ))}

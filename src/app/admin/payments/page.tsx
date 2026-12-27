@@ -117,7 +117,10 @@ export default async function Payments({ searchParams }: PageProps<"/admin/payme
             <ActionForm key={pid} draft={`settle-cod:${pid}`} action={reconcile} resetOnSuccess confirm={{ title: "Have you received this money?", body: "The orders you ticked will be marked as settled.", yes: "Yes, received" }} className="mb-3 rounded-xl border border-cream-200 p-3">
               <div id={`cod-${pid}`}>
                 <p className="mb-1 flex items-center gap-2 font-semibold">
-                  <SelectAll name="ids" formId={`cod-${pid}`} /> {partnerName(pid)} · {rupees(list.reduce((a, o) => a + o.cod!.collectedPaise, 0))}
+                  <SelectAll name="ids" formId={`cod-${pid}`} />
+                  <span className="min-w-0">
+                    {partnerName(pid)} · {rupees(list.reduce((a, o) => a + o.cod!.collectedPaise, 0))}
+                  </span>
                 </p>
                 {list.map((o) => (
                   <label key={String(o._id)} className="flex min-h-11 items-center gap-3 py-1 text-sm md:min-h-8">
@@ -126,8 +129,8 @@ export default async function Payments({ searchParams }: PageProps<"/admin/payme
                   </label>
                 ))}
               </div>
-              <div className="mt-2 flex gap-2">
-                <input name="note" aria-label="Note about this cash" placeholder="Note (e.g. cash counted)" className="h-9 flex-1 rounded-lg border border-cream-300 px-2 text-sm" />
+              <div className="mt-2 flex flex-wrap gap-2">
+                <input name="note" aria-label="Note about this cash" placeholder="Note (e.g. cash counted)" className="h-11 min-w-0 flex-1 basis-48 rounded-lg border border-cream-300 px-2 text-base md:h-9 md:text-sm" />
                 <Button size="sm" variant="success">
                   Mark selected settled
                 </Button>

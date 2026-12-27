@@ -184,7 +184,7 @@ export function AccountMenu() {
         <span aria-hidden className="grid size-8 place-items-center rounded-full bg-burgundy-600 text-sm font-bold text-white">
           {user.first[0]?.toUpperCase()}
         </span>
-        <span className="hidden whitespace-nowrap xl:inline">Hi, {user.first}</span>
+        <span className="hidden max-w-32 truncate xl:inline-block">Hi, {user.first}</span>
       </Link>
     </span>
   );

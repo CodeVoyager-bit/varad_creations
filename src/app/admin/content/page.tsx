@@ -50,7 +50,7 @@ export default async function Content({ searchParams }: PageProps<"/admin/conten
       </Card>
 
       {page && draft && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Card className="p-4">
             <h2 className="mb-2 font-semibold">Edit draft: {page.label}</h2>
             <ActionForm draft={`page:${page.slug}`} action={savePolicyDraft.bind(null, page.slug)} className="space-y-2">
@@ -61,7 +61,7 @@ export default async function Content({ searchParams }: PageProps<"/admin/conten
                 <Input name="seoDescription" defaultValue={draft.seoDescription} maxLength={160} />
               </Field>
               <Field label="Body" hint="## Heading, ### Subheading, - list item, **bold**, [link](/path), {{placeholder}}">
-                <Textarea name="body" defaultValue={draft.body} rows={24} className="font-mono text-xs" />
+                <Textarea name="body" defaultValue={draft.body} rows={24} className="font-mono md:text-xs" />
               </Field>
               <Button size="sm">Save draft</Button>
             </ActionForm>

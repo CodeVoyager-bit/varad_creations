@@ -63,10 +63,10 @@ export default async function VariantStock({ params, searchParams }: PageProps<"
         ))}
       </div>
       {sellable !== v.available + v.reserved && <p className="text-sm font-semibold text-danger-600">Batch totals ({sellable}) differ from available + held ({v.available + v.reserved}). Do a stock count and adjust.</p>}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card className="p-4">
           <h2 className="mb-2 font-semibold">Receive stock</h2>
-          <ActionForm draft={`receive:${id}`} action={receiveStockA} resetOnSuccess className="grid gap-2 sm:grid-cols-2">
+          <ActionForm draft={`receive:${id}`} action={receiveStockA} resetOnSuccess className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <input type="hidden" name="variantId" value={id} />
             <Field label="Quantity (packs)">
               <Input name="qty" type="number" min={1} required />
@@ -85,7 +85,7 @@ export default async function VariantStock({ params, searchParams }: PageProps<"
         </Card>
         <Card className="p-4">
           <h2 className="mb-2 font-semibold">Correct a count</h2>
-          <ActionForm draft={`adjust:${id}`} action={adjustStockA} resetOnSuccess className="grid gap-2">
+          <ActionForm draft={`adjust:${id}`} action={adjustStockA} resetOnSuccess className="grid grid-cols-1 gap-2">
             <input type="hidden" name="variantId" value={id} />
             <Field label="Change (+ found, − missing)">
               <Input name="delta" type="number" required />
@@ -107,8 +107,8 @@ export default async function VariantStock({ params, searchParams }: PageProps<"
             <li key={String(b._id)} className="space-y-2 py-2 text-sm">
               <p className="flex flex-wrap items-center gap-2">
                 <Badge tone={b.status === "sellable" ? "good" : b.status === "returned" ? "warn" : "bad"}>{b.status}</Badge>
-                <b>{b.batchNo}</b> · {b.qty} pcs · {b.expiryDate ? `exp ${fmtDate(b.expiryDate, false)}` : "no expiry"} · received {fmtDate(b.receivedAt, false)}
-                {b.note && <span className="text-ink-500">· {b.note}</span>}
+                <b className="min-w-0">{b.batchNo}</b> · {b.qty} pcs · {b.expiryDate ? `exp ${fmtDate(b.expiryDate, false)}` : "no expiry"} · received {fmtDate(b.receivedAt, false)}
+                {b.note && <span className="min-w-0 text-ink-500">· {b.note}</span>}
               </p>
               {MOVES[b.status].length > 0 && (
                 <Disclosure label="Move units" draft={`move:${b._id}`}>

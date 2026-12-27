@@ -51,7 +51,7 @@ export default async function HomePage() {
       {front.announcement && <p className="bg-saffron-100 px-4 py-2 text-center text-sm font-medium text-saffron-700">{front.announcement}</p>}
 
       <section aria-label="Highlights" className="mx-auto max-w-6xl pt-3 md:px-4 md:pt-5">
-        <ul className="scrollbar-none flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 md:px-0 lg:grid lg:grid-cols-[1.45fr_1fr_1fr] lg:overflow-visible">
+        <ul className="scrollbar-none flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 md:px-0 lg:grid lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_minmax(0,1fr)] lg:overflow-visible">
           <li className="rise w-[88%] shrink-0 snap-start md:w-[60%] lg:w-auto">
             <Promo
               heading
@@ -142,7 +142,7 @@ export default async function HomePage() {
       <ProductRow title="Handpicked for you" href="/products" products={cards.filter((p) => p.featured)} />
 
       <section className="reveal mx-auto max-w-6xl px-4 py-6">
-        <div className="grid gap-4 rounded-3xl bg-white p-5 ring-1 ring-black/[0.06] md:grid-cols-3 md:p-6">
+        <div className="grid grid-cols-1 gap-4 rounded-3xl bg-white p-5 ring-1 ring-black/[0.06] md:grid-cols-3 md:p-6">
           {[
             { icon: "shield" as const, title: "Sealed, branded packs", body: "Packaged products from the brands you know — never loose or repacked." },
             {

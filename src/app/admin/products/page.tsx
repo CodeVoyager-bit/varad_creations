@@ -91,7 +91,7 @@ export default async function Products({ searchParams }: PageProps<"/admin/produ
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <b className="text-ink-900">{p.name}</b>
+                    <b className="min-w-0 text-ink-900">{p.name}</b>
                     <Badge tone={p.status === "active" ? "good" : p.status === "draft" ? "neutral" : "bad"}>{p.status === "active" ? "On sale" : p.status === "draft" ? "Draft" : "Discontinued"}</Badge>
                   </span>
                   <span className="block truncate text-sm text-ink-500">

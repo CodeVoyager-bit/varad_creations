@@ -112,9 +112,9 @@ export function Sheet({ title, button, buttonClass, children }: { title: string;
       </button>
       <dialog ref={ref} className="sheet" aria-label={title} onClick={(e) => (e.target === ref.current || (e.target as Element).closest("a")) && close()}>
         <div className="space-y-3 p-4">
-          <div className="flex items-center justify-between">
-            <p className="font-display text-lg font-bold">{title}</p>
-            <button type="button" onClick={close} aria-label="Close" className="grid size-11 cursor-pointer place-items-center rounded-full bg-cream-200">
+          <div className="flex items-center justify-between gap-3">
+            <p className="min-w-0 font-display text-lg font-bold">{title}</p>
+            <button type="button" onClick={close} aria-label="Close" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full bg-cream-200">
               <Icon name="close" className="size-4" />
             </button>
           </div>

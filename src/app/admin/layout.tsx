@@ -39,8 +39,8 @@ async function HeaderChips() {
         <span aria-hidden className="grid size-9 place-items-center rounded-full bg-gradient-to-br from-saffron-400 to-burgundy-600 text-sm font-bold text-white">
           {s.user.name.trim()[0]?.toUpperCase()}
         </span>
-        <span className="hidden leading-tight sm:block">
-          <b className="block text-sm text-ink-900">{s.user.name}</b>
+        <span className="hidden max-w-32 leading-tight sm:block">
+          <b className="block truncate text-sm text-ink-900">{s.user.name}</b>
           <span className="text-xs text-ink-500">Admin</span>
         </span>
       </Link>

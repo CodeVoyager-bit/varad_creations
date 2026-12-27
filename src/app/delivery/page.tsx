@@ -39,9 +39,9 @@ async function Home({ searchParams }: Pick<PageProps<"/delivery">, "searchParams
   const r = (await partnerRecords([user.id])).get(user.id)!;
   return (
     <div className="space-y-4">
-      <nav aria-label="Your deliveries" className="grid grid-cols-3 rounded-xl bg-white p-1 shadow-sm">
+      <nav aria-label="Your deliveries" className="flex flex-wrap rounded-xl bg-white p-1 shadow-sm">
         {TABS.map(([k, label]) => (
-          <Link key={k} href={k === "stops" ? "/delivery" : `/delivery?tab=${k}`} aria-current={tab === k ? "page" : undefined} className={cx("flex h-11 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold", tab === k ? "bg-ink-900 text-white" : "text-ink-700")}>
+          <Link key={k} href={k === "stops" ? "/delivery" : `/delivery?tab=${k}`} aria-current={tab === k ? "page" : undefined} className={cx("flex min-h-11 flex-auto flex-wrap content-center items-center justify-center gap-x-1.5 rounded-lg px-2 text-sm font-semibold", tab === k ? "bg-ink-900 text-white" : "text-ink-700")}>
             {label}
             {k === "cash" && r.cashPaise > 0 && <span className="tabular-nums opacity-80">{rupees(r.cashPaise)}</span>}
           </Link>
@@ -55,8 +55,10 @@ async function Home({ searchParams }: Pick<PageProps<"/delivery">, "searchParams
           <History id={user.id} size={size} />
         </>
       )}
-      <p className="flex items-center justify-between text-xs text-ink-500">
-        Signed in as {user.name} {user.partnerType === "temporary" && "(temporary access)"}
+      <p className="flex items-center justify-between gap-3 text-xs text-ink-500">
+        <span className="min-w-0">
+          Signed in as {user.name} {user.partnerType === "temporary" && "(temporary access)"}
+        </span>
         <SignOutButton />
       </p>
     </div>

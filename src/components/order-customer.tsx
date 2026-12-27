@@ -109,7 +109,7 @@ export function PaymentForm({ orderId, label, existingRef, proof, variant = "suc
           <fieldset>
             <legend className="font-semibold">Help us find it faster (optional)</legend>
             <p className="text-sm text-ink-700">Add any one of these. You don’t need both.</p>
-            <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+            <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
               {PROOF.map(([value, name, icon], i) => (
                 <Fragment key={value}>
                   {i > 0 && <span className="text-sm font-semibold text-ink-500">or</span>}

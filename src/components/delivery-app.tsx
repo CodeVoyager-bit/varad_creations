@@ -110,7 +110,7 @@ function StopCard({ s, n, sendsCodes }: { s: Stop; n: number; sendsCodes: boolea
         <span className="grid size-8 shrink-0 place-items-center rounded-full bg-cream-200 text-sm font-bold text-ink-700">{n}</span>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <p className="font-display text-lg font-semibold">{s.address.name}</p>
+            <p className="min-w-0 font-display text-lg font-semibold">{s.address.name}</p>
             {cod ? (
               <span className="text-right">
                 <b className="block text-lg tabular-nums">{rupees(s.amountToCollectPaise)}</b>
@@ -122,7 +122,7 @@ function StopCard({ s, n, sendsCodes }: { s: Stop; n: number; sendsCodes: boolea
           </div>
           <p className="mt-1 flex gap-1.5 text-sm text-ink-700">
             <Icon name="pin" className="mt-0.5 size-4 shrink-0" />
-            <span>
+            <span className="min-w-0">
               {s.address.flat}, {s.address.building}, {s.address.street}
               {s.address.landmark ? `, near ${s.address.landmark}` : ""}, {s.address.city} {s.address.pincode}
             </span>
@@ -143,7 +143,7 @@ function StopCard({ s, n, sendsCodes }: { s: Stop; n: number; sendsCodes: boolea
                 <span className="relative size-10 shrink-0 overflow-hidden rounded-lg bg-cream-50">
                   {it.image ? <Image src={it.image} alt="" fill sizes="40px" className="object-contain" /> : <PackArt name={it.name} brand={it.brand} className="size-full" />}
                 </span>
-                <span>
+                <span className="min-w-0">
                   <b>{it.qty} ×</b> {it.brand} {it.name} ({it.variantLabel})
                 </span>
               </label>

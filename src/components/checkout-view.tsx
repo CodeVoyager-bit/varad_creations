@@ -68,7 +68,7 @@ export function CheckoutView({ addresses, user, windowHours, upiMinutes, checkTi
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-[1fr_360px] md:items-start">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_360px] md:items-start">
       <div className="space-y-4">
         <section className="rounded-2xl bg-white p-4 shadow-[var(--shadow-card)]">
           <h2 className="mb-3 font-semibold">1. Delivery address</h2>

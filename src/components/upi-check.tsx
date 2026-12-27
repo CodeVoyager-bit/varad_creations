@@ -89,7 +89,7 @@ export function UpiRow({ o, sameAmount }: { o: PlainOrder; sameAmount?: boolean 
   return (
     <li className="space-y-2 border-b border-cream-200 py-3 last:border-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <p className="text-xl font-bold tabular-nums text-ink-900">{rupees(o.pricing.totalPaise)}</p>
           <p className="text-sm">
             <Link href={`/admin/orders/${o._id}`} className="font-semibold text-burgundy-700 hover:underline">

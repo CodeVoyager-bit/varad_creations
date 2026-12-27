@@ -42,7 +42,7 @@ export function PackLines({ orderId, step, title, lines, children }: { orderId: 
                   <span className="min-w-0 flex-1">
                     <b className="block text-base leading-snug text-ink-900">{l.name}</b>
                     <span className="block text-sm text-ink-700">
-                      {l.brand} · <b className="whitespace-nowrap">{l.label}</b>
+                      {l.brand} · <b>{l.label}</b>
                     </span>
                   </span>
                   {/* more than one is what gets missed, so it stands out */}

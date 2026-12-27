@@ -20,7 +20,7 @@ export function BillDoc({ o, s, back }: { o: PlainOrder; s: SettingsDoc; back: s
         <PrintButton />
       </div>
       <article className="bg-white p-4 text-sm shadow-[var(--shadow-card)] sm:p-6 print:p-0 print:shadow-none">
-        <header className="grid grid-cols-[1fr_auto] gap-x-4 border-b border-cream-300 pb-4">
+        <header className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 border-b border-cream-300 pb-4">
           <div>{s.logoUrl ? <Image src={s.logoUrl} alt="" width={160} height={40} className="mb-2 h-10 w-auto object-contain" loading="eager" /> : <RoundLogo name="" className="mb-2 size-24 sm:size-28" />}</div>
           <div className="text-right">
             <h1 className="text-lg font-semibold">Bill / Cash memo</h1>
@@ -43,7 +43,7 @@ export function BillDoc({ o, s, back }: { o: PlainOrder; s: SettingsDoc; back: s
             {s.gstin && <p>GSTIN: {s.gstin}</p>}
           </div>
         </header>
-        <section className="grid gap-4 py-4 sm:grid-cols-2">
+        <section className="grid grid-cols-1 gap-4 py-4 sm:grid-cols-2">
           <div>
             <p className="font-semibold">Deliver to</p>
             {addressLines(o.address).map((l) => (
@@ -56,6 +56,7 @@ export function BillDoc({ o, s, back }: { o: PlainOrder; s: SettingsDoc; back: s
             {o.refundedPaise > 0 && <p>Refunded: {rupees(o.refundedPaise)}</p>}
           </div>
         </section>
+        <div className="overflow-x-auto print:overflow-visible">
         <table className="w-full border-collapse">
           <thead>
             <tr className="border-y border-cream-300 text-left">
@@ -69,7 +70,7 @@ export function BillDoc({ o, s, back }: { o: PlainOrder; s: SettingsDoc; back: s
           <tbody>
             {o.items.map((i, k) => (
               <tr key={k} className="border-b border-cream-200">
-                <td className="py-1.5">
+                <td className="min-w-28 py-1.5 wrap-anywhere">
                   {i.brand} {i.name} ({i.variantLabel})
                 </td>
                 <td className="py-1.5 pl-2 text-right">{rupees(i.mrpPaise)}</td>
@@ -80,6 +81,7 @@ export function BillDoc({ o, s, back }: { o: PlainOrder; s: SettingsDoc; back: s
             ))}
           </tbody>
         </table>
+        </div>
         <div className="ml-auto mt-3 max-w-xs">
           <Bill p={o.pricing} />
         </div>

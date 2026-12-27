@@ -227,7 +227,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
                 </ActionButton>
               )}
               {o.status === "packing" && !swapping && (
-                <div className="grid gap-2">
+                <div className="grid grid-cols-1 gap-2">
                   <ButtonLink block size="lg" href={slip}>
                     Continue packing
                   </ButtonLink>
@@ -251,7 +251,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
                       <span className="mt-1 block">{o.delivery.codeSentAt ? `Sent to their phone by WhatsApp or SMS, ${fmtDate(o.delivery.codeSentAt)}.` : "Not sent to their phone. They see it on their order page."}</span>
                     </p>
                   )}
-                  <div className="grid gap-2">
+                  <div className="grid grid-cols-1 gap-2">
                     <Disclosure block label="Mark it delivered yourself" draft={`delivered:${o._id}`}>
                   <ActionForm draft={`delivered:${o._id}`} action={adminDelivered.bind(null, o._id)} className="space-y-2">
                     {o.paymentMethod === "cod" && o.paymentStatus === "cod_due" && (
@@ -316,7 +316,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
                 <ActionForm draft={`swap:${o._id}`} action={proposeSub.bind(null, o._id)} resetOnSuccess className="space-y-2 text-sm">
                   <p className="text-ink-500">Change quantities (0 removes) or pick a replacement. The customer must approve before anything changes.</p>
                   {o.items.map((it, i) => (
-                    <div key={i} className="grid gap-2 sm:grid-cols-[1fr_90px_1fr]">
+                    <div key={i} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_90px_minmax(0,1fr)]">
                       <span className="self-center">
                         {it.name} ({it.variantLabel})
                       </span>

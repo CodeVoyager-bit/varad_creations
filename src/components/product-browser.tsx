@@ -59,7 +59,7 @@ export function ProductBrowser({ products, facet }: { products: ShopProduct[]; f
           <input type="checkbox" checked={onlyInStock} onChange={(e) => setOnlyInStock(e.target.checked)} className="accent-burgundy-600" />
           In stock only
         </label>
-        <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort products" className="ml-auto !h-9 !w-auto rounded-full text-sm">
+        <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort products" className="ml-auto !h-9 !w-auto rounded-full md:text-sm">
           {SORTS.map(([value, label]) => (
             <option key={value} value={value}>
               {label}

@@ -29,7 +29,7 @@ export default async function Reports({ searchParams }: PageProps<"/admin/report
           <button className="col-span-2 h-11 rounded-xl bg-burgundy-600 px-4 font-semibold text-white md:h-10">Apply</button>
         </form>
       </div>
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <Card className="p-4 text-sm">
           <h2 className="mb-2 font-semibold">Orders placed (excluding cancelled)</h2>
           <dl className="space-y-1">
@@ -43,7 +43,7 @@ export default async function Reports({ searchParams }: PageProps<"/admin/report
                 ["Order value (billed)", r.totals?.total ?? 0, true],
               ] as const
             ).map(([l, v, m]) => (
-              <div key={l} className="flex justify-between">
+              <div key={l} className="flex justify-between gap-3">
                 <dt>{l}</dt>
                 <dd className="font-semibold tabular-nums">{m ? rupees(v) : v}</dd>
               </div>
@@ -60,7 +60,7 @@ export default async function Reports({ searchParams }: PageProps<"/admin/report
               ["Refunds initiated", ev("refund_initiated")],
               ["Refunds completed", ev("refund_completed")],
             ].map(([l, e]) => (
-              <div key={l as string} className="flex justify-between">
+              <div key={l as string} className="flex justify-between gap-3">
                 <dt>{l as string}</dt>
                 <dd className="font-semibold tabular-nums">
                   {rupees((e as { amount: number } | undefined)?.amount ?? 0)} <span className="text-xs text-ink-500">({(e as { n: number } | undefined)?.n ?? 0})</span>
@@ -78,7 +78,7 @@ export default async function Reports({ searchParams }: PageProps<"/admin/report
         <Card className="p-4 text-sm">
           <h2 className="mb-2 font-semibold">Orders by status</h2>
           {r.byStatus.map((s) => (
-            <p key={s._id} className="flex justify-between">
+            <p key={s._id} className="flex justify-between gap-3">
               <span>{ORDER_LABEL[s._id as OrderStatus]}</span>
               <span className="tabular-nums">
                 {s.n} · {rupees(s.value)}
@@ -89,7 +89,7 @@ export default async function Reports({ searchParams }: PageProps<"/admin/report
         <Card className="p-4 text-sm">
           <h2 className="mb-2 font-semibold">Stock movements (units)</h2>
           {r.moves.map((m) => (
-            <p key={m._id} className="flex justify-between">
+            <p key={m._id} className="flex justify-between gap-3">
               <span>{m._id}</span>
               <span className="tabular-nums">{m.qty}</span>
             </p>
@@ -98,8 +98,8 @@ export default async function Reports({ searchParams }: PageProps<"/admin/report
         <Card className="p-4 text-sm md:col-span-2">
           <h2 className="mb-2 font-semibold">Top products</h2>
           {r.top.map((t) => (
-            <p key={t._id} className="flex justify-between">
-              <span>{t._id}</span>
+            <p key={t._id} className="flex justify-between gap-3">
+              <span className="min-w-0">{t._id}</span>
               <span className="tabular-nums">
                 {t.qty} · {rupees(t.value)}
               </span>

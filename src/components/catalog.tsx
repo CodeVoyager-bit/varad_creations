@@ -17,7 +17,7 @@ export function PageMotion({ children }: { children: React.ReactNode }) {
 export function SectionHeader({ title, eyebrow, href, linkLabel = "See all" }: { title: string; eyebrow?: string; href?: string; linkLabel?: string }) {
   return (
     <div className="mb-3 flex items-end justify-between gap-3">
-      <div>
+      <div className="min-w-0">
         {eyebrow && <p className="mb-0.5 text-[13px] font-medium text-ink-500">{eyebrow}</p>}
         <h2 className="font-display text-xl font-bold tracking-[-0.01em] text-ink-900 md:text-[1.375rem]">{title}</h2>
       </div>
@@ -91,7 +91,7 @@ export function CategoryTiles({ categories }: { categories: ShopCategory[] }) {
               <span className="relative grid aspect-square w-full place-items-center overflow-hidden rounded-2xl bg-[var(--color-tile)] transition-[scale,background-color] duration-300 group-hover:bg-saffron-50 group-active:scale-[0.96] *:transition-transform *:duration-500 *:ease-out group-hover:*:-translate-y-1 group-hover:*:scale-110 group-hover:*:-rotate-3 motion-reduce:*:transform-none">
                 <CategoryArt c={c} />
               </span>
-              <span className="line-clamp-2 text-xs font-semibold leading-tight text-ink-900 sm:text-[13px]">{c.name}</span>
+              <span className="line-clamp-2 max-w-full text-xs font-semibold leading-tight text-ink-900 sm:text-[13px]">{c.name}</span>
             </Link>
           </li>
         ))}
@@ -116,7 +116,7 @@ export function BrandCards({ brands, grid }: { brands: ShopBrand[]; grid?: boole
                   <span className="font-display text-3xl font-bold text-burgundy-600">{b.name[0]}</span>
                 )}
               </span>
-              <span className="line-clamp-1 text-[13px] font-bold leading-tight text-ink-900">{b.name}</span>
+              <span className="line-clamp-1 max-w-full text-[13px] font-bold leading-tight text-ink-900">{b.name}</span>
               {b.productCount ? <span className="-mt-1.5 text-xs text-ink-500">{b.productCount} product{b.productCount === 1 ? "" : "s"}</span> : null}
             </Link>
           </li>

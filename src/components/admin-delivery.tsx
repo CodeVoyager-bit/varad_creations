@@ -9,20 +9,20 @@ export function BatchCreator({ action, orders, partners }: { action: (fd: FormDa
   const [invite, setInvite] = useState<Record<string, string> | null>(null);
   return (
     <div className="space-y-3">
-      <ActionForm draft="batch" action={action} onDone={(r) => setInvite((r.ok && r.data?.link && r.data) || null)} className="grid gap-3">
+      <ActionForm draft="batch" action={action} onDone={(r) => setInvite((r.ok && r.data?.link && r.data) || null)} className="grid grid-cols-1 gap-3">
         <fieldset className="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-cream-200 p-2">
           <legend className="px-1 text-sm font-semibold">Orders ready for dispatch</legend>
           {orders.length ? (
             orders.map((o) => (
               <label key={o.id} className="flex min-h-11 items-center gap-3 rounded-lg px-1 py-1 text-sm hover:bg-cream-50 md:min-h-8">
-                <input type="checkbox" name="orderIds" value={o.id} className="size-4 shrink-0 accent-burgundy-600" /> {o.label}
+                <input type="checkbox" name="orderIds" value={o.id} className="size-4 shrink-0 accent-burgundy-600" /> <span className="min-w-0">{o.label}</span>
               </label>
             ))
           ) : (
             <p className="p-2 text-sm text-ink-500">No unassigned orders are ready.</p>
           )}
         </fieldset>
-        <div className="flex gap-2" role="radiogroup" aria-label="Partner type">
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Partner type">
           {(["permanent", "temporary"] as const).map((t) => (
             <label key={t} className={`flex cursor-pointer items-center gap-2 rounded-xl border-2 px-3 py-2 text-sm font-semibold ${type === t ? "border-burgundy-600 bg-burgundy-50" : "border-cream-300 bg-white"}`}>
               <input type="radio" name="partnerType" value={t} checked={type === t} onChange={() => setType(t)} className="sr-only" />
@@ -33,7 +33,7 @@ export function BatchCreator({ action, orders, partners }: { action: (fd: FormDa
         {type === "permanent" ? (
           <Choice label="Partner" name="partnerId" required options={partners.map((p) => [p.id, p.name] as const)} />
         ) : (
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <Field label="Name">
               <Input name="tempName" required />
             </Field>

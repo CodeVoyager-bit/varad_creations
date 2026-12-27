@@ -76,6 +76,13 @@ body {
   background: var(--color-cream-100);
   color: var(--color-ink-900);
   font-family: var(--font-sans);
+  /* a long word, link or name wraps instead of making the page wider than the phone */
+  overflow-wrap: break-word;
+}
+
+/* browsers never let these get narrower than their longest line */
+fieldset {
+  min-width: 0;
 }
 
 :focus-visible {

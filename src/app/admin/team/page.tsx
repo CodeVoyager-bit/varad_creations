@@ -87,7 +87,7 @@ export default async function Team({ searchParams }: PageProps<"/admin/team">) {
                 ) : (
                   <div className="flex flex-wrap items-start gap-2">
                     <Disclosure label="Change role">
-                      <ActionForm action={setTeamRoleA.bind(null, id)} confirm={{ title: `Change what ${u.name} can do?`, body: "They are signed out and sign in again.", yes: "Change role" }} className="grid gap-3">
+                      <ActionForm action={setTeamRoleA.bind(null, id)} confirm={{ title: `Change what ${u.name} can do?`, body: "They are signed out and sign in again.", yes: "Change role" }} className="grid grid-cols-1 gap-3">
                         <RolePicker roles={(["delivery", "admin", "customer"] as const).filter((r) => r !== u.role)} />
                         <Button size="sm" className="justify-self-start">Save role</Button>
                       </ActionForm>
@@ -122,7 +122,7 @@ export default async function Team({ searchParams }: PageProps<"/admin/team">) {
                   <span className="text-ink-500">{u.phoneNumber}</span>
                 </span>
                 <Sheet title={`Add ${u.name} as`} button={<>Add<span className="sr-only"> {u.name} to the team</span></>} buttonClass="h-11 shrink-0 cursor-pointer rounded-xl border border-burgundy-600/30 px-4 text-sm font-semibold text-burgundy-700 hover:bg-burgundy-50">
-                  <ActionForm action={setTeamRoleA.bind(null, String(u._id))} className="grid gap-3">
+                  <ActionForm action={setTeamRoleA.bind(null, String(u._id))} className="grid grid-cols-1 gap-3">
                     <p className="text-sm text-ink-500">{u.phoneNumber}</p>
                     <RolePicker roles={["delivery", "admin"]} />
                     <Button block>Add to team</Button>
@@ -139,7 +139,7 @@ export default async function Team({ searchParams }: PageProps<"/admin/team">) {
 
       <details className="rounded-[var(--radius-card)] bg-white p-4 shadow-[var(--shadow-card)]">
         <summary className="cursor-pointer font-semibold">Not in the list? Create a new account</summary>
-        <ActionForm draft="team" action={addTeamMemberA} resetOnSuccess confirm={{ title: "Give this mobile number the role you picked?", yes: "Add to team" }} className="mt-3 grid gap-3 sm:grid-cols-2">
+        <ActionForm draft="team" action={addTeamMemberA} resetOnSuccess confirm={{ title: "Give this mobile number the role you picked?", yes: "Add to team" }} className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <RolePicker roles={["delivery", "admin"]} />
           </div>

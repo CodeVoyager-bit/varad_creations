@@ -60,7 +60,7 @@ export default async function Delivery({ searchParams }: PageProps<"/admin/deliv
             const c = counts.find((x) => x._id === String(b._id));
             return (
               <li key={String(b._id)} className="flex items-center justify-between gap-2 py-2 text-sm">
-                <span>
+                <span className="min-w-0">
                   <Link href={`/admin/delivery/${b._id}`} className="font-semibold text-burgundy-700 hover:underline">
                     {b.code}
                   </Link>{" "}

@@ -12,8 +12,8 @@ export type PlainOrder = Jsonify<OrderDoc>;
 export function StatusBadges({ o }: { o: Pick<PlainOrder, "status" | "paymentStatus"> }) {
   return (
     <span className="inline-flex flex-wrap gap-1.5">
-      <Badge tone={orderTone(o.status)}>{isUnconfirmedUpi(o) ? "Not confirmed yet" : ORDER_LABEL[o.status]}</Badge>
-      <Badge tone={paymentTone(o.paymentStatus)}>{PAYMENT_LABEL[o.paymentStatus]}</Badge>
+      <Badge tone={orderTone(o.status)} className="whitespace-normal!">{isUnconfirmedUpi(o) ? "Not confirmed yet" : ORDER_LABEL[o.status]}</Badge>
+      <Badge tone={paymentTone(o.paymentStatus)} className="whitespace-normal!">{PAYMENT_LABEL[o.paymentStatus]}</Badge>
     </span>
   );
 }
@@ -35,7 +35,7 @@ export function OrderRow({ o }: { o: Pick<PlainOrder, "_id" | "number" | "status
         {o.items.length > 1 && <span className="absolute -bottom-1.5 -right-1.5 rounded-full bg-ink-900 px-1.5 text-[11px] font-bold leading-5 text-white">+{o.items.length - 1}</span>}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex justify-between gap-3 font-semibold">
+        <span className="flex flex-wrap justify-between gap-x-3 font-semibold">
           <span>#{o.number}</span>
           <span className="tabular-nums">{rupees(o.pricing.totalPaise)}</span>
         </span>
@@ -73,7 +73,7 @@ export function ItemList({ items }: { items: Jsonify<OrderItem>[] }) {
 
 export function Bill({ p }: { p: Pricing | Jsonify<Pricing> }) {
   return (
-    <dl className="space-y-1 text-sm">
+    <dl className="space-y-1 text-sm [&>div]:gap-3 [&_dt]:min-w-0">
       <div className="flex justify-between">
         <dt className="text-ink-700">Item total</dt>
         <dd className="tabular-nums">{rupees(p.subtotalPaise)}</dd>
@@ -117,7 +117,8 @@ export function Tracker({ o }: { o: PlainOrder }) {
   if (o.status === "cancelled")
     return (
       <p className="flex items-center gap-2 rounded-xl bg-danger-50 px-3 py-2 text-sm text-danger-600">
-        <Icon name="close" className="size-4" /> Cancelled{o.cancelReason ? ` — ${o.cancelReason}` : ""}
+        <Icon name="close" className="size-4 shrink-0" />
+        <span className="min-w-0">Cancelled{o.cancelReason ? ` — ${o.cancelReason}` : ""}</span>
       </p>
     );
   const waiting = isUnconfirmedUpi(o);

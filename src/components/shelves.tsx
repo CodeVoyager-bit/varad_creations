@@ -188,7 +188,7 @@ function View({ categories, active, products, sub: want }: Props & { sub: string
                       type="button"
                       aria-pressed={on}
                       onClick={() => setPicked(on ? picked.filter((x) => x !== slug) : [...picked, slug])}
-                      className={cx("min-h-11 cursor-pointer rounded-full border px-3.5 text-sm font-semibold", on ? "border-burgundy-600 bg-burgundy-600 text-white" : "border-cream-300 bg-white text-ink-700")}
+                      className={cx("min-h-11 max-w-full cursor-pointer rounded-full border px-3.5 text-sm font-semibold", on ? "border-burgundy-600 bg-burgundy-600 text-white" : "border-cream-300 bg-white text-ink-700")}
                     >
                       {name}
                     </button>
@@ -221,7 +221,7 @@ function View({ categories, active, products, sub: want }: Props & { sub: string
             )}
           </div>
           {next && (
-            <Link href={next.href} onClick={"onClick" in next ? next.onClick : undefined} className="mx-auto mt-6 flex min-h-12 w-fit items-center gap-1 rounded-full border border-burgundy-600/30 bg-white px-5 text-center text-sm font-semibold text-burgundy-700 hover:bg-burgundy-50">
+            <Link href={next.href} onClick={"onClick" in next ? next.onClick : undefined} className="mx-auto mt-6 flex min-h-12 w-fit wrap-anywhere items-center gap-1 rounded-full border border-burgundy-600/30 bg-white px-5 text-center text-sm font-semibold text-burgundy-700 hover:bg-burgundy-50">
               Next: {next.name} <Icon name="chevron" className="size-4 shrink-0" />
             </Link>
           )}

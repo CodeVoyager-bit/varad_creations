@@ -197,7 +197,7 @@ export default async function ProductPage({ params }: PageProps<"/p/[slug]">) {
                 {p.brand.name}
               </Link>
               <div className="mt-1 flex items-start justify-between gap-3">
-                <h1 className="font-display text-2xl font-extrabold leading-tight tracking-[-0.02em] md:text-[1.75rem]">{p.name}</h1>
+                <h1 className="min-w-0 font-display text-2xl font-extrabold leading-tight tracking-[-0.02em] md:text-[1.75rem]">{p.name}</h1>
                 <div className="flex shrink-0 gap-2">
                   <ShareButton title={`${p.brand.name} ${p.name}`} path={`/p/${p.slug}`} store={s.businessName} />
                   <SaveButton id={p.id} name={p.name} />

@@ -28,7 +28,7 @@ export default async function Partner({ params, searchParams }: PageProps<"/admi
         ← Delivery
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-[1.75rem] font-semibold tracking-tight text-ink-900">
             {u.name} {u.partnerType === "temporary" && <Badge tone="warn">temporary</Badge>} {u.disabled && <Badge tone="bad">paused</Badge>}
           </h1>
@@ -43,13 +43,13 @@ export default async function Partner({ params, searchParams }: PageProps<"/admi
       <PartnerStats r={r} />
       <Card className="space-y-3 p-4">
         <h2 className="flex justify-between gap-2 font-semibold">
-          Cash with {u.name} <span className="tabular-nums">{rupees(r.cashPaise)}</span>
+          <span className="min-w-0">Cash with {u.name}</span> <span className="tabular-nums">{rupees(r.cashPaise)}</span>
         </h2>
         {held.length > 0 && (
           <>
             <ul className="divide-y divide-cream-100 text-sm">
               {held.map((o) => (
-                <li key={String(o._id)} className="grid grid-cols-[1fr_1.4fr_auto] gap-2 py-1.5">
+                <li key={String(o._id)} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] gap-2 py-1.5">
                   <Link href={`/admin/orders/${o._id}`} className="font-semibold text-burgundy-700 hover:underline">
                     #{o.number}
                   </Link>

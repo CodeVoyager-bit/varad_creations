@@ -176,7 +176,7 @@ export function CartView({ suggestions = [] }: { suggestions?: ShopProduct[] }) 
   // signed out, a coupon can fail only because we don't know who they are yet, so never block sign-in on it
   const blocked = !q || issues.size > 0 || (q.signedIn && q.quote.coupon && !q.quote.coupon.ok);
   return (
-    <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_360px] md:items-start">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_360px] md:items-start">
       <div className="min-w-0 space-y-3">
         {q && <FreeDeliveryBar q={q} />}
         <section className="rounded-2xl bg-white px-4 shadow-[var(--shadow-card)]">

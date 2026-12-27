@@ -51,7 +51,7 @@ export default async function Reviews({ searchParams }: { searchParams: Promise<
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2 text-sm">
                       <Stars value={r.rating} />
-                      <b>{r.name}</b>
+                      <b className="min-w-0">{r.name}</b>
                       <span className="text-ink-500">{fmtDate(r.createdAt)}</span>
                     </p>
                     <p className="mt-0.5 text-sm text-ink-700">

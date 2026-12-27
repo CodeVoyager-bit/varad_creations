@@ -43,7 +43,7 @@ function CouponForm({ c, cats, brands, products }: { c?: CouponDoc; cats: Named[
     <ActionForm draft={`coupon:${c?._id ?? "new"}`} action={saveCouponA} resetOnSuccess={!c} className="space-y-6">
       {c && <input type="hidden" name="id" value={String(c._id)} />}
       <Section title="Discount">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Code">
             <Input name="code" defaultValue={c?.code} required autoComplete="off" spellCheck={false} placeholder="e.g. DIWALI50…" className="font-mono uppercase" />
           </Field>
@@ -60,7 +60,7 @@ function CouponForm({ c, cats, brands, products }: { c?: CouponDoc; cats: Named[
         </Field>
       </Section>
       <Section title="Limits & dates">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label="Minimum eligible subtotal ₹">
             <Input name="minSubtotal" inputMode="decimal" defaultValue={c ? c.minSubtotalPaise / 100 : 0} />
           </Field>
@@ -88,7 +88,7 @@ function CouponForm({ c, cats, brands, products }: { c?: CouponDoc; cats: Named[
         <p className="text-xs text-ink-500">Nothing selected anywhere = every product. Otherwise an item qualifies if it matches any selected category, brand or product.</p>
       </Section>
       <Section title="Rules">
-        <div className="grid gap-2 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
           <Toggle name="active" label="Active" hint="Customers can apply it" defaultChecked={c ? c.active : true} />
           <Toggle name="firstOrderOnly" label="First order only" hint="New customers only" defaultChecked={c?.firstOrderOnly} />
           <Toggle name="showOnStorefront" label="Show on homepage" hint="Listed under Offers" defaultChecked={c?.showOnStorefront} />
@@ -125,7 +125,7 @@ export default async function Coupons({ searchParams }: { searchParams: Promise<
       {coupons.map((c) => (
         <Card key={String(c._id)} className="space-y-2 p-4">
           <p className="flex flex-wrap items-center gap-2">
-            <b className="font-mono text-lg">{c.code}</b>
+            <b className="min-w-0 font-mono text-lg">{c.code}</b>
             <Badge tone={c.active ? "good" : "neutral"}>{c.active ? "active" : "inactive"}</Badge>
             <span className="text-sm text-ink-500">
               {c.type === "fixed" ? rupees(c.value) : `${c.value}%`} off · used {c.usedCount}
