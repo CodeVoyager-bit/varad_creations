@@ -46,6 +46,7 @@ const nextConfig: NextConfig = {
     // only for the old Atlas copy of the data, whose photos still point at Cloudinary
     remotePatterns: [new URL("https://res.cloudinary.com/tqtz6tzq/image/upload/**")],
     minimumCacheTTL: 2678400, // uploads get a new file name when they change
+    contentDispositionType: "inline", // "Open image in new tab" shows the photo; Next's default downloads it. Safe: no SVGs
   },
   async headers() {
     return [
