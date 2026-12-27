@@ -47,9 +47,9 @@ export function ProductRow({ title, eyebrow, href, products, morph }: { title: s
   );
 }
 
-export function ProductGrid({ products }: { products: ShopProduct[] }) {
+export function ProductGrid({ products, className = "grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5" }: { products: ShopProduct[]; className?: string }) {
   return (
-    <ul className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+    <ul className={`grid ${className}`}>
       {products.map((p) => (
         <li key={p.id} className="reveal">
           <ProductCard p={p} morph />

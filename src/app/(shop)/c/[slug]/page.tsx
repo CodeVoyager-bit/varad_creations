@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { Breadcrumbs, JsonLd, PageMotion } from "@/components/catalog";
-import { ProductBrowser } from "@/components/product-browser";
+import { JsonLd, PageMotion } from "@/components/catalog";
+import { Shelves } from "@/components/shelves";
 import { siteUrl } from "@/lib/site";
 import { getCatalog, getRedirect, getSettings, toCard } from "@/server/storefront";
 
@@ -21,7 +21,7 @@ async function load(slug: string) {
     if (to) permanentRedirect(to);
     notFound();
   }
-  return { cat, products: products.filter((p) => p.category.slug === slug && p.status === "active").map(toCard) };
+  return { cat, categories: categories.filter((c) => c.productCount || c === cat), products: products.filter((p) => p.category.slug === slug && p.status === "active").map(toCard) };
 }
 
 export async function generateMetadata({ params }: PageProps<"/c/[slug]">): Promise<Metadata> {
@@ -34,10 +34,10 @@ export async function generateMetadata({ params }: PageProps<"/c/[slug]">): Prom
 }
 
 export default async function CategoryPage({ params }: PageProps<"/c/[slug]">) {
-  const { cat, products } = await load((await params).slug);
+  const { cat, categories, products } = await load((await params).slug);
   return (
     <PageMotion>
-      <div className="mx-auto max-w-6xl px-4 py-4">
+      <div>
         <JsonLd
           data={{
             "@context": "https://schema.org",
@@ -49,12 +49,7 @@ export default async function CategoryPage({ params }: PageProps<"/c/[slug]">) {
             ],
           }}
         />
-        <Breadcrumbs items={[{ name: "Home", href: "/" }, { name: "Categories", href: "/categories" }, { name: cat.name }]} />
-        <h1 className="font-display text-[1.75rem] font-extrabold tracking-[-0.02em] text-ink-900">{cat.name}</h1>
-        {cat.description && <p className="mt-1 max-w-2xl text-sm text-ink-500">{cat.description}</p>}
-        <div className="mt-4">
-          <ProductBrowser products={products} facet="brand" />
-        </div>
+        <Shelves categories={categories} active={cat} products={products} />
       </div>
     </PageMotion>
   );

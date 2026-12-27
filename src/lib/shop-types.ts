@@ -21,6 +21,8 @@ export interface ShopProduct {
   name: string;
   brand: { name: string; slug: string };
   category: { name: string; slug: string };
+  /** its shelf inside the category (lib/subcategories.ts) */
+  sub: { name: string; slug: string };
   image?: string;
   bestseller: boolean;
   featured: boolean;
@@ -44,6 +46,13 @@ export interface ShopProductDetail extends ShopProduct {
   updatedAt: string;
 }
 
+export interface ShopSub {
+  slug: string;
+  name: string;
+  count: number;
+  packImage?: string;
+}
+
 export interface ShopCategory {
   id: string;
   slug: string;
@@ -53,6 +62,7 @@ export interface ShopCategory {
   /** its best-ranked product's photo (bestsellers first), used when no image is uploaded */
   packImage?: string;
   productCount?: number;
+  subs?: ShopSub[];
   seo?: { title?: string; description?: string };
 }
 export type ShopBrand = ShopCategory & { logo?: string };

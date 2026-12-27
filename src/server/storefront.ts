@@ -2,6 +2,7 @@ import "server-only";
 import { ObjectId } from "mongodb";
 import { cacheLife, cacheTag } from "next/cache";
 import { C } from "@/lib/db";
+import { shelfOf, shelvesOf } from "@/lib/subcategories";
 import type { ShopBrand, ShopCategory, ShopProduct, ShopProductDetail, ShopReview } from "@/lib/shop-types";
 import type { PolicyContent, StorefrontContent, VariantDoc } from "@/lib/types";
 import { rupees } from "@/lib/money";
@@ -80,6 +81,7 @@ export async function getCatalog() {
       name: p.name,
       brand: { name: brand.name, slug: brand.slug },
       category: { name: cat.name, slug: cat.slug },
+      sub: shelfOf(cat.slug, p.name, p.subcategory),
       image: p.images[0],
       images: p.images,
       labelImages: p.labelImages,
@@ -114,6 +116,7 @@ export async function getCatalog() {
     const mine = ranked.filter((p) => p.category.slug === c.slug);
     c.productCount = mine.length;
     c.packImage = mine.find((p) => p.image)?.image;
+    c.subs = shelvesOf(c.slug, mine);
   }
   for (const b of shopBrands) {
     const mine = ranked.filter((p) => p.brand.slug === b.slug);
@@ -152,6 +155,7 @@ export const toCard = (p: ShopProductDetail): ShopProduct => ({
   name: p.name,
   brand: p.brand,
   category: p.category,
+  sub: p.sub,
   image: p.image,
   bestseller: p.bestseller,
   featured: p.featured,

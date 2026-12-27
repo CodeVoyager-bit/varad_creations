@@ -127,7 +127,7 @@ export function BottomNav() {
     <nav aria-label="Primary" style={{ viewTransitionName: "bottom-nav" }} className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-black/[0.06] bg-white/95 pb-[var(--safe-bottom)] backdrop-blur md:hidden">
       <ul className="grid grid-cols-5 pt-1">
         {NAV.map((n) => {
-          const active = n.href === "/" ? path === "/" : path.startsWith(n.href) || (n.href === "/account" && AUTH_PAGES.some((p) => path.startsWith(p)));
+          const active = n.href === "/" ? path === "/" : path.startsWith(n.href) || (n.href === "/categories" && path.startsWith("/c/")) || (n.href === "/account" && AUTH_PAGES.some((p) => path.startsWith(p)));
           const signedOut = n.href === "/account" && !pending && !user;
           return (
             <li key={n.href}>
@@ -199,7 +199,7 @@ export function CartBar() {
   const n = countOf(s);
   if (!n || HIDE_BAR.some((p) => path.startsWith(p)) || path.startsWith("/orders/")) return null;
   return (
-    <div style={{ viewTransitionName: "cart-bar" }} className="no-print fixed inset-x-0 bottom-[calc(3.5rem+var(--safe-bottom))] z-20 animate-[bar-in_420ms_cubic-bezier(.2,.9,.3,1.15)] px-3 pb-2 md:bottom-4 md:left-auto md:right-4 md:w-96">
+    <div data-cart-bar style={{ viewTransitionName: "cart-bar" }} className="no-print fixed inset-x-0 bottom-[calc(3.5rem+var(--safe-bottom))] z-20 animate-[bar-in_420ms_cubic-bezier(.2,.9,.3,1.15)] px-3 pb-2 md:bottom-4 md:left-auto md:right-4 md:w-96">
       <Link href="/cart" className="flex h-14 items-center justify-between rounded-2xl bg-burgundy-600 px-4 text-white shadow-lg shadow-burgundy-800/30 transition-transform active:scale-[0.98]">
         <span className="flex items-center gap-3 font-semibold">
           <Icon name="cart" className="size-5" />

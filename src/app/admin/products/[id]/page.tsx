@@ -10,6 +10,7 @@ import { ProductVideos } from "@/components/product-videos";
 import { Badge, Button, ButtonLink, Card, Choice, Field, Icon, Input, Notice, Textarea } from "@/components/ui";
 import { C } from "@/lib/db";
 import { rupees } from "@/lib/money";
+import { shelfNames, shelfOf } from "@/lib/subcategories";
 import { requireAdmin } from "@/lib/session";
 import type { ProductDoc, VariantDoc } from "@/lib/types";
 import { everOrdered, MAX_VIDEOS } from "@/server/catalog-admin";
@@ -113,6 +114,8 @@ export default async function EditProduct({ params, searchParams }: PageProps<"/
     ["countryOfOrigin", "Country of origin"],
   ];
   const cat = cats.find((c) => c._id.equals(p.categoryId));
+  const auto = shelfOf(cat?.slug ?? "", p.name).name;
+  const shelves = [...new Set([...shelfNames(cat?.slug ?? ""), ...(await C.products.distinct("subcategory", { categoryId: p.categoryId }))])].filter(Boolean);
   const checks: [done: boolean, text: string, to: string][] = [
     [p.images.length > 0, "Photo added", "#photos"],
     [variants.some((v) => v.active), "Pack size and price set", "#price"],
@@ -247,6 +250,14 @@ export default async function EditProduct({ params, searchParams }: PageProps<"/
             </Field>
             <Choice label="Brand *" name="brandId" required defaultValue={String(p.brandId)} options={brands.map((b) => [String(b._id), b.name] as const)} />
             <Choice label="Category *" name="categoryId" required defaultValue={String(p.categoryId)} options={cats.map((c) => [String(c._id), c.visible ? c.name : `${c.name} (hidden)`] as const)} />
+            <Field label="Subcategory" hint={`Where it sits inside the category. Empty: the shop goes by the name (${auto}).`}>
+              <Input name="subcategory" list="shelves" defaultValue={p.subcategory} maxLength={30} placeholder={auto} autoComplete="off" />
+              <datalist id="shelves">
+                {shelves.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+            </Field>
             <Choice label="Is it for sale?" name="status" defaultValue={p.status} options={[["draft", "Draft (hidden)"], ["active", "On sale"], ["discontinued", "Discontinued"]]} hint="Discontinued keeps the page but stops sales." />
             <Field label="Description">
               <Textarea name="description" defaultValue={p.description} rows={3} />

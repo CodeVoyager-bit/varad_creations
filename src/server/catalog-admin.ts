@@ -53,6 +53,8 @@ export interface ProductInput {
   slug?: string;
   brandId: string;
   categoryId: string;
+  /** left out = as it was */
+  subcategory?: string;
   kind: "food" | "nonfood";
   description: string;
   status: ProductDoc["status"];
@@ -78,6 +80,7 @@ export async function saveProduct(actor: Actor, i: ProductInput) {
     slug,
     brandId: brand._id,
     categoryId: cat._id,
+    ...(i.subcategory !== undefined && { subcategory: i.subcategory.trim().slice(0, 30) }),
     kind: i.kind,
     description: i.description,
     status: i.status,

@@ -79,6 +79,8 @@ export interface ProductDoc {
   name: string;
   brandId: ObjectId;
   categoryId: ObjectId;
+  /** The shelf inside the category; empty = worked out from the name (lib/subcategories.ts). */
+  subcategory?: string;
   kind: "food" | "nonfood";
   description: string;
   images: string[];

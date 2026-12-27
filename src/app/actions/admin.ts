@@ -216,6 +216,7 @@ export async function saveProductA(fd: FormData) {
       slug: opt(fd, "slug"),
       brandId: str(fd, "brandId"),
       categoryId: str(fd, "categoryId"),
+      subcategory: str(fd, "subcategory"),
       kind: str(fd, "kind") === "nonfood" ? "nonfood" : "food",
       description: str(fd, "description"),
       status: (["draft", "active", "discontinued"].includes(str(fd, "status")) ? str(fd, "status") : "draft") as "draft",
