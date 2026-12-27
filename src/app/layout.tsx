@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { getSettings } from "@/server/storefront";
 import { Suspense } from "react";
-import { ColourTest } from "@/components/colour-test";
 import { ConfirmBox } from "@/components/confirm-box";
 import { NavProgress } from "@/components/nav-progress";
 import { SwRegister } from "@/components/sw-register";
@@ -36,13 +35,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-IN" className={`${body.variable} ${heading.variable} h-full antialiased`} suppressHydrationWarning /* the colour test below sets data-colour */>
+    <html lang="en-IN" className={`${body.variable} ${heading.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
-        {/* colour test: before anything is painted, so that the other colour never flashes */}
-        <script dangerouslySetInnerHTML={{ __html: `try{var c=localStorage.getItem("test-colour")||(new URLSearchParams(location.search).has("colour")?"blue":"");if(c){document.documentElement.dataset.colour=c;localStorage.setItem("test-colour",c)}}catch(e){}` }} />
         {children}
         <ConfirmBox />
-        <ColourTest />
         <SwRegister />
         {/* reads the address, which is request data */}
         <Suspense>
