@@ -11,6 +11,8 @@ import { getCatalog, getOffers, getSettings, getStorefront, toCard } from "@/ser
 
 export const metadata = { alternates: { canonical: "/" } };
 
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 export default async function HomePage() {
   const [s, { categories, brands, products }, front, offers] = await Promise.all([getSettings(), getCatalog(), getStorefront(), getOffers()]);
   const live = products.filter((p) => p.status === "active");
@@ -26,7 +28,7 @@ export default async function HomePage() {
   const promos = shelves.slice(1, 3).map((c) => ({
     href: `/c/${c.slug}`,
     title: `${c.name} favourites`,
-    sub: c.description ?? `${own(c).length} picks from ${new Set(own(c).map((p) => p.brand.slug)).size} brands`,
+    sub: c.description ?? `${count(own(c).length, "pick")} from ${count(new Set(own(c).map((p) => p.brand.slug)).size, "brand")}`,
     packs: packsOf(c.slug),
   }));
   // the "upvas" collection is the coloured block, not a row
