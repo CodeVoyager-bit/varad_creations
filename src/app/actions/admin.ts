@@ -9,7 +9,7 @@ import { fromIstInput } from "@/lib/ist";
 import { rupees, toPaise } from "@/lib/money";
 import { actorOf, requireAdmin } from "@/lib/session";
 import type { BatchStatus, CouponDoc, PolicyContent, StorefrontContent } from "@/lib/types";
-import { autoSku, deleteProduct, MAX_PHOTOS, quickAddProduct, removeProductVideo, saveBrand, saveCategory, saveProduct, saveRedirect, saveVariant, setProductImages } from "@/server/catalog-admin";
+import { autoSku, deleteProduct, deleteVariant, MAX_PHOTOS, quickAddProduct, removeProductVideo, saveBrand, saveCategory, saveProduct, saveRedirect, saveVariant, setProductImages } from "@/server/catalog-admin";
 import { AppError, audit, normalizePhone } from "@/server/core";
 import { createBatch, markDelivered, markFailed, reissueInvite, revokeBatch } from "@/server/delivery";
 import { adjustStock, moveBatch, receiveStock } from "@/server/inventory";
@@ -279,6 +279,12 @@ export async function deleteProductA(id: string) {
   if (r.ok) redirect("/admin/products");
   return r;
 }
+
+export const deleteVariantA = async (id: string) =>
+  admin(async (a) => {
+    await deleteVariant(a, id);
+    updateTag(TAGS.catalog);
+  });
 
 export const uploadProductImage = async (id: string, field: "images" | "labelImages", fd: FormData) =>
   admin(async (a) => {

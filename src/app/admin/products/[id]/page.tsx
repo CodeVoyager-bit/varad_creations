@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ObjectId } from "mongodb";
-import { deleteProductA, editProductImages, saveProductA, saveVariantA, uploadProductImage } from "@/app/actions/admin";
+import { deleteProductA, deleteVariantA, editProductImages, saveProductA, saveVariantA, uploadProductImage } from "@/app/actions/admin";
 import { ActionButton, ActionForm, UploadForm } from "@/components/admin-ui";
 import { AddPanel, MoreOptions } from "@/components/admin-list";
 import { ChipSelect } from "@/components/chip-select";
@@ -84,7 +84,8 @@ export default async function EditProduct({ params, searchParams }: PageProps<"/
     C.categories.find({}).sort({ sortOrder: 1 }).toArray(),
     C.variants.find({ productId: new ObjectId(id) }).sort({ sortOrder: 1 }).toArray(),
   ]);
-  const ordered = await everOrdered(variants.map((v) => v._id));
+  const packOrdered = await Promise.all(variants.map((v) => everOrdered([v._id])));
+  const ordered = packOrdered.some(Boolean);
   const stock = variants.reduce((n, v) => n + v.available, 0);
   const f = p.food ?? {};
   const n = p.nonFood ?? {};
@@ -186,7 +187,7 @@ export default async function EditProduct({ params, searchParams }: PageProps<"/
 
       <Part id="price" title="Price and stock" hint="Each size you sell is a pack. Selling price can never be higher than the MRP on the pack.">
         <div className="space-y-2">
-          {variants.map((v) => (
+          {variants.map((v, i) => (
             <Card key={String(v._id)} className="p-3">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="min-w-0 flex-1">
@@ -209,6 +210,20 @@ export default async function EditProduct({ params, searchParams }: PageProps<"/
                   <VariantForm productId={id} v={v} count={variants.length} />
                 </div>
               </details>
+              {variants.length > 1 &&
+                (packOrdered[i] ? (
+                  <p className="text-sm text-ink-500">Customers have ordered this pack, so it can’t be deleted. To stop selling it, untick “Sell this pack”.</p>
+                ) : (
+                  <ActionButton
+                    size="sm"
+                    variant="ghost"
+                    className="-ml-3 !text-danger-600"
+                    action={deleteVariantA.bind(null, String(v._id))}
+                    confirm={{ title: `Delete the ${v.label} pack?`, body: `${v.available ? `The ${v.available} in stock go too. ` : ""}This can’t be undone.`, yes: "Delete pack", no: "Keep it", danger: true }}
+                  >
+                    <Icon name="trash" /> Delete this pack
+                  </ActionButton>
+                ))}
             </Card>
           ))}
         </div>

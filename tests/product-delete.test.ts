@@ -5,7 +5,7 @@ import { ObjectId } from "mongodb";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { C, client, db, ensureIndexes } from "@/lib/db";
 import { DEFAULT_SETTINGS } from "@/lib/settings-defaults";
-import { deleteProduct, quickAddProduct, saveProduct, saveVariant } from "@/server/catalog-admin";
+import { deleteProduct, deleteVariant, quickAddProduct, saveProduct, saveVariant } from "@/server/catalog-admin";
 import type { Actor } from "@/server/core";
 import { buildQuote, cancelOrder, confirmOrder, placeOrder, proposeSubstitution } from "@/server/orders";
 
@@ -89,4 +89,23 @@ it("never lets an order through for a product deleted at the same moment", async
     expect([order.status, gone.status].sort()).toEqual(["fulfilled", "rejected"]);
     expect(await C.products.countDocuments({ _id: p._id })).toBe(order.status === "fulfilled" ? 1 : 0);
   }
+});
+
+it("deletes one pack size nobody ordered, and keeps the last one and an ordered one", async () => {
+  const p = await add();
+  const second = async (label: string) => new ObjectId(await saveVariant(admin, { productId: p.id, label, sku: `${p.id}-${label}`, mrpPaise: 30000, pricePaise: 30000, lowStockThreshold: 5, active: true, sortOrder: 1 }));
+  await expect(deleteVariant(admin, p.pack.toHexString())).rejects.toThrow("only pack");
+  const big = await second("1 kg");
+  await buy(p.pack);
+  await expect(deleteVariant(admin, p.pack.toHexString())).rejects.toThrow("have ordered");
+  await deleteVariant(admin, big.toHexString());
+  expect(await C.variants.countDocuments({ productId: p._id })).toBe(1);
+  expect(await C.priceHistory.countDocuments({ variantId: big })).toBe(0);
+  await expect(deleteVariant(admin, big.toHexString())).rejects.toThrow("already deleted");
+
+  // two packs deleted at the same moment still leave one
+  const q = await add();
+  const other = new ObjectId(await saveVariant(admin, { productId: q.id, label: "1 kg", sku: `${q.id}-1`, mrpPaise: 100, pricePaise: 100, lowStockThreshold: 5, active: true, sortOrder: 1 }));
+  await Promise.allSettled([deleteVariant(admin, q.pack.toHexString()), deleteVariant(admin, other.toHexString())]);
+  expect(await C.variants.countDocuments({ productId: q._id })).toBe(1);
 });

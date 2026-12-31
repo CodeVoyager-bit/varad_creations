@@ -153,6 +153,27 @@ export async function deleteProduct(actor: Actor, id: string) {
   await Promise.all([...p.images, ...p.labelImages, ...(p.videos ?? []).flatMap((v) => [v.src, v.poster])].map(removePublicFile));
 }
 
+/** One pack size with its stock, while nobody has ordered it. A product keeps at least one. */
+export async function deleteVariant(actor: Actor, id: string) {
+  const _id = ObjectId.isValid(id) ? new ObjectId(id) : null;
+  const v = await withTxn(async (session) => {
+    const v = _id && (await C.variants.findOne({ _id }, { session }));
+    if (!v) throw new AppError("This pack size was already deleted.");
+    // writing to the product makes two packs deleted at once take turns, so they can't both be "not the last"
+    await C.products.updateOne({ _id: v.productId }, { $set: { updatedAt: new Date() } }, { session });
+    if ((await C.variants.countDocuments({ productId: v.productId }, { session })) < 2) throw new AppError("This is the only pack size. Delete the product instead, or add another size first.");
+    if (await everOrdered([v._id], session)) throw new AppError("Customers have ordered this pack, so it stays on record. Untick “Sell this pack” instead.");
+    const ofPack = { variantId: v._id };
+    await C.batches.deleteMany(ofPack, { session });
+    await C.movements.deleteMany(ofPack, { session });
+    await C.priceHistory.deleteMany(ofPack, { session });
+    await C.restockRequests.deleteMany(ofPack, { session });
+    await C.variants.deleteOne({ _id: v._id }, { session });
+    return v;
+  });
+  await audit(actor, "variant.delete", "variant", id, v.label, v);
+}
+
 export const MAX_VIDEOS = 3;
 
 /** A video after the product's photos, with a still from it as its preview. Needs a photo first: a product never opens on a video. */

@@ -73,6 +73,7 @@ export const AUDIT_WORDS: Record<string, string> = {
   "user.disable": "Paused someone’s sign-in",
   "user.enable": "Let someone sign in again",
   "variant.create": "Added a pack size",
+  "variant.delete": "Deleted a pack size",
   "variant.update": "Changed a pack size",
 };
 
